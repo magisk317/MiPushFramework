@@ -1,30 +1,30 @@
 include:
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: "fde2ec9c0129a05830435aea005f8ee45b3720d6"
+    ref: "adfc22b56b8ac8455a01ba5e7adc7ca44f66c4f6"
     file: /.gitlab/ci/android.yml
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: "fde2ec9c0129a05830435aea005f8ee45b3720d6"
+    ref: "adfc22b56b8ac8455a01ba5e7adc7ca44f66c4f6"
     file: /.gitlab/ci/android-release.yml
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: "fde2ec9c0129a05830435aea005f8ee45b3720d6"
+    ref: "adfc22b56b8ac8455a01ba5e7adc7ca44f66c4f6"
     file: /.gitlab/ci/telegram.yml
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: "fde2ec9c0129a05830435aea005f8ee45b3720d6"
+    ref: "adfc22b56b8ac8455a01ba5e7adc7ca44f66c4f6"
     file: /.gitlab/ci/renovate.yml
 
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: "fde2ec9c0129a05830435aea005f8ee45b3720d6"
+    ref: "adfc22b56b8ac8455a01ba5e7adc7ca44f66c4f6"
     file: /.gitlab/ci/cancel-mr-pipelines.yml
   # Utility-job anchor (alpine, pinned): update:anip-bundle extends it instead of
   # pinning its own image; sync:github gets it through the mirror anchor.
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: "fde2ec9c0129a05830435aea005f8ee45b3720d6"
+    ref: "adfc22b56b8ac8455a01ba5e7adc7ca44f66c4f6"
     file: /.gitlab/ci/utility.yml
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: "fde2ec9c0129a05830435aea005f8ee45b3720d6"
+    ref: "adfc22b56b8ac8455a01ba5e7adc7ca44f66c4f6"
     file: /.gitlab/ci/github-sync.yml
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: "fde2ec9c0129a05830435aea005f8ee45b3720d6"
+    ref: "adfc22b56b8ac8455a01ba5e7adc7ca44f66c4f6"
     file: /.gitlab/ci/readme-badges.yml
 
 workflow:
@@ -58,7 +58,7 @@ variables:
   # response with a bash regex instead; af0295f additionally writes the
   # allocated code to .magisk-version-code as a durable handoff for staging;
   # the stager also prefers MAGISK_VERSION_CODE when the export is present.
-  MAGISK_CI_TOOLKIT_REF: "fde2ec9c0129a05830435aea005f8ee45b3720d6"
+  MAGISK_CI_TOOLKIT_REF: "adfc22b56b8ac8455a01ba5e7adc7ca44f66c4f6"
   # Quality-stage jobs (test/detekt/compat/boundaries) read this tag so the
   # quality stage can move off a busy host.
   # All Android jobs (test/build/bundle/publish) read these tags, which both
@@ -107,7 +107,7 @@ variables:
   # Must be a commit SHA: the MiPushZygisk repository carries no tags, so a tag ref
   # here fails the fetch outright. Bump it together with the MiPushZygisk release
   # (module.prop version/versionCode must stay in sync with libs.versions.toml).
-  MIPUSH_ZYGISK_REF: "05d7e907bad6bc3eb3df95c2cfc3ea73f43e72e1"
+  MIPUSH_ZYGISK_REF: "f51c8d8d4e991dda0b1664fae5cbd0fdad9195b5"
   MIPUSH_ZYGISK_NDK_VERSION: "r30"
   MIPUSH_ZYGISK_NDK_REVISION: "30.0.16248370"
   MIPUSH_ZYGISK_NDK_HOME: "/opt/android-sdk/ndk/30.0.16248370"
