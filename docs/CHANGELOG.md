@@ -2,6 +2,18 @@
 
 本日志记录了项目近期的主要变更。
 
+---
+
+## [v27.1.0]
+
+- 版本：`versionCode 25` / `versionName 27.1.0`。
+- `[feat]` 注册过期自动重注册，注销与成对 OTA 加固。
+- `[feat]` manager 界面改版，双轨风格统一。
+- `[fix]` 修复通知分组、渠道加载与图标显示。#153 #154 #155
+- `[fix]` 修复伪设备误注入系统服务致软重启。#159
+- `[deps]` 升级 Kotlin、Gradle、AGP 与相关依赖。
+
+> Full Changelog: https://gitlab.com/magisk3171/MiPushFramework/-/compare/v1.1.5...v27.1.0
 
 ---
 ## [v1.1.5] - 2026-11-28
