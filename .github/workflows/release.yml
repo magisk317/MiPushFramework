@@ -238,7 +238,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 90
     env:
-      MIPUSH_ZYGISK_REF: f51c8d8d4e991dda0b1664fae5cbd0fdad9195b5
+      MIPUSH_ZYGISK_REF: 1f1c3ecc112b8b21238866c7368cc7087237625a
     steps:
       - name: Configure GitLab submodule credentials
         env:

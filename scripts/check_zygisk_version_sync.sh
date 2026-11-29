@@ -96,9 +96,10 @@ esac
 zygisk_dir="$RESOLVED_ZYGISK_DIR"
 build_script="$zygisk_dir/build.sh"
 cargo_toml="$zygisk_dir/module/Cargo.toml"
+cargo_lock="$zygisk_dir/module/Cargo.lock"
 module_prop="$zygisk_dir/magisk/module.prop"
 
-if [[ ! -f "$build_script" || ! -f "$cargo_toml" || ! -f "$module_prop" ]]; then
+if [[ ! -f "$build_script" || ! -f "$cargo_toml" || ! -f "$cargo_lock" || ! -f "$module_prop" ]]; then
   echo "ERROR: MiPushZygisk source is missing expected version files under $zygisk_dir" >&2
   exit 1
 fi
@@ -115,6 +116,17 @@ else
 fi
 
 cargo_version="$(extract_toml_value "version" "$cargo_toml")"
+lock_version="$(awk '
+  /^\[\[package\]\]$/ { in_package=1; package_name=""; next }
+  in_package && /^name = / { package_name=$0; next }
+  in_package && /^version = / && package_name == "name = \"mipush_zygisk\"" {
+    value=$0
+    sub(/^version = \"/, "", value)
+    sub(/\"$/, "", value)
+    print value
+    exit
+  }
+' "$cargo_lock")"
 module_version="$(read_prop_value "version" "$module_prop")"
 module_code="$(read_prop_value "versionCode" "$module_prop")"
 expected_module_version="v$expected_version_name"
@@ -127,6 +139,13 @@ if [[ "$cargo_version" == "$expected_version_name" ]]; then
   echo "PASS: Zygisk Cargo version matches $expected_version_name"
 else
   echo "FAIL: Zygisk Cargo version mismatch. got '$cargo_version', expected '$expected_version_name'" >&2
+  fail=1
+fi
+
+if [[ "$lock_version" == "$cargo_version" ]]; then
+  echo "PASS: Zygisk Cargo.lock version matches $cargo_version"
+else
+  echo "FAIL: Zygisk Cargo.lock version mismatch. got '$lock_version', expected '$cargo_version'" >&2
   fail=1
 fi
 
