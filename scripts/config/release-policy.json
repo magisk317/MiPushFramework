@@ -10,6 +10,7 @@
     "check_non_ascii_subject_allowlist",
     "check_release_tag_push_contract",
     "check_zygisk_version_sync",
-    "check_zygisk_source_pin"
+    "check_zygisk_source_pin",
+    "check_axis_gate"
   ]
 }
