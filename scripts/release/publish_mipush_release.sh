@@ -395,8 +395,33 @@ resolve_commit_sha() {
   fi
 }
 
+read_release_version_code() {
+  # The release build resolves its versionCode once (resolve_play_release.sh in
+  # android:release:apk) and carries it downstream in play-release.env. Recording
+  # that number in build-info.json is what keeps the in-app release source on the
+  # allocator axis instead of regressing to the tag pipeline iid.
+  local strict="${1:-strict}"
+  local env_file="$ROOT_DIR/play-release.env"
+  if [[ ! -f "$env_file" ]]; then
+    if [[ "$strict" == "strict" ]]; then
+      echo "ERROR: play-release.env is missing; cannot record the release version axis" >&2
+      return 1
+    fi
+    echo "WARNING: play-release.env not found; build-info.json will carry no versionCode" >&2
+    return 0
+  fi
+  local code
+  code="$(sed -nE 's/^MAGISK_PLAY_VERSION_CODE="?([0-9]+)"?$/\1/p' "$env_file" | head -n 1)"
+  if [[ -z "$code" ]]; then
+    echo "ERROR: play-release.env carries no MAGISK_PLAY_VERSION_CODE" >&2
+    return 1
+  fi
+  printf '%s\n' "$code"
+}
+
 generate_build_info() {
   local output_dir="$1"
+  local version_code="${2:-}"
   local output_file="$output_dir/build-info.json"
   local commit_sha
   commit_sha="$(resolve_commit_sha)"
@@ -405,7 +430,7 @@ generate_build_info() {
     return 1
   fi
 
-  python3 - "$output_dir" "$output_file" "$commit_sha" <<'PY'
+  python3 - "$output_dir" "$output_file" "$commit_sha" "$version_code" <<'PY'
 import hashlib
 import json
 import os
@@ -417,6 +442,7 @@ from pathlib import Path
 output_dir = Path(sys.argv[1])
 output_file = Path(sys.argv[2])
 commit_sha = sys.argv[3]
+version_code = sys.argv[4] if len(sys.argv) > 4 else ""
 assets = []
 for asset_path in sorted(output_dir.iterdir(), key=lambda item: item.name):
     if not asset_path.is_file() or asset_path == output_file:
@@ -473,6 +499,8 @@ payload = {
     "ci": ci,
     "assets": assets,
 }
+if version_code:
+    payload["versionCode"] = int(version_code)
 output_file.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
 PY
 }
@@ -480,9 +508,10 @@ PY
 prepare_release_assets() {
   local tag_name="$1"
   local output_dir="$2"
+  local version_code="${3:-}"
   collect_and_validate_release_assets "$tag_name"
   copy_assets "$output_dir" "${release_assets[@]}"
-  generate_build_info "$output_dir"
+  generate_build_info "$output_dir" "$version_code"
 }
 
 verify_existing_package_asset() {
@@ -548,15 +577,21 @@ publish_gitlab_release() {
     return 1
   fi
 
-  local tag_name notes_file asset_dir package_name
+  local tag_name notes_file asset_dir package_name release_version_code
   tag_name="$(release_tag)"
   notes_file="${MAGISK_RELEASE_NOTES_FILE:-release-notes.md}"
   asset_dir="${MAGISK_GITLAB_RELEASE_ASSET_DIR:-release-assets}"
   package_name="${MAGISK_GITLAB_RELEASE_PACKAGE_NAME:-mipush-release}"
 
+  # Verify the version axis BEFORE anything is published: a release whose
+  # recorded versionCode sits at or below the beta CI watermark (or the previous
+  # release) is invisible to every client that runs an allocator-scale build.
+  release_version_code="$(read_release_version_code strict)"
+  bash "$ROOT_DIR/scripts/release/verify_release_version_axis.sh" "$release_version_code"
+
   generate_release_notes "$tag_name" "$notes_file" gitlab
 
-  prepare_release_assets "$tag_name" "$asset_dir"
+  prepare_release_assets "$tag_name" "$asset_dir" "$release_version_code"
 
   MAGISK_RELEASE_NOTES_FILE="$notes_file" \
   MAGISK_RELEASE_NAME="$tag_name" \
@@ -581,7 +616,7 @@ case "$mode" in
     if [[ -z "$validation_asset_dir" ]]; then
       make_tmp_dir validation_asset_dir
     fi
-    prepare_release_assets "$current_tag" "$validation_asset_dir"
+    prepare_release_assets "$current_tag" "$validation_asset_dir" "$(read_release_version_code lenient)"
     echo "Validated release asset set and build metadata: $current_tag"
     ;;
   gitlab-release)
