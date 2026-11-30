@@ -505,12 +505,40 @@ output_file.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
 PY
 }
 
+generate_zygisk_update_channel() {
+  # The Zygisk module is installed by KernelSU/Magisk, not by our app, so the
+  # only way it learns about a release is the updateJson URL baked into its
+  # module.prop. The manifest must therefore ship with the same release as the
+  # zips: generated from the packaged module.prop, attached as a release asset.
+  local tag_name="$1"
+  local output_dir="$2"
+  local carry_forward="${3:-false}"
+  local notes_file="${MAGISK_RELEASE_NOTES_FILE:-release-notes.md}"
+  local generator="$ROOT_DIR/scripts/release/gen_zygisk_update_json.sh"
+  if [[ ! -f "$generator" ]]; then
+    echo "ERROR: missing $generator" >&2
+    return 1
+  fi
+  local -a args=(--tag "$tag_name" --asset-dir "$output_dir")
+  if [[ -f "$notes_file" ]]; then
+    args+=(--notes "$notes_file")
+  fi
+  if [[ "$carry_forward" == "true" ]]; then
+    args+=(--carry-forward)
+  fi
+  bash "$generator" "${args[@]}"
+}
+
 prepare_release_assets() {
   local tag_name="$1"
   local output_dir="$2"
   local version_code="${3:-}"
+  local carry_forward="${4:-false}"
   collect_and_validate_release_assets "$tag_name"
   copy_assets "$output_dir" "${release_assets[@]}"
+  # Must run before build-info.json: the manifest and its changelog are release
+  # assets too and are hashed with the rest of the directory.
+  generate_zygisk_update_channel "$tag_name" "$output_dir" "$carry_forward"
   generate_build_info "$output_dir" "$version_code"
 }
 
@@ -591,7 +619,7 @@ publish_gitlab_release() {
 
   generate_release_notes "$tag_name" "$notes_file" gitlab
 
-  prepare_release_assets "$tag_name" "$asset_dir" "$release_version_code"
+  prepare_release_assets "$tag_name" "$asset_dir" "$release_version_code" true
 
   MAGISK_RELEASE_NOTES_FILE="$notes_file" \
   MAGISK_RELEASE_NAME="$tag_name" \
