@@ -83,53 +83,6 @@ release_tag() {
   fi
 }
 
-append_download_table() {
-  local tag_name="$1"
-  local output_file="$2"
-  local platform="${3:-source}"
-  local base_url abi message label badge_label prefix suffix color badge_url asset_url
-  local -a abis=(arm64-v8a armeabi-v7a universal)
-  local -a abi_short=(arm64 armv7 universal)
-  local -a assets=(
-    "MiPush|MiPush|.apk|1E88E5"
-    "XMSF-normal|normal_xmsf|.apk|2E7D32"
-    "XMSF-vc105|vc105_xmsf|.apk|EF6C00"
-    "Zygisk|MiPushZygisk|.zip|6A1B9A"
-  )
-
-  case "$platform" in
-    github|source)
-      base_url="https://github.com/${GITHUB_REPOSITORY:-magisk317/MiPushFramework}/releases/download/${tag_name}"
-      ;;
-    gitlab)
-      base_url="${CI_PROJECT_URL:-https://gitlab.com/magisk3171/MiPushFramework}/-/releases/${tag_name}/downloads"
-      ;;
-    *)
-      return 0
-      ;;
-  esac
-
-  {
-    printf '\n**Download based on your ABI:**\n\n'
-    printf '| 架构 | MiPush 管理器 | XMSF 运行时 (normal) | XMSF 运行时 (vc105) | MiPushZygisk 模块 |\n'
-    printf '| :--- | :---: | :---: | :---: | :---: |\n'
-    for i in "${!abis[@]}"; do
-      abi="${abis[$i]}"
-      message="${abi_short[$i]}"
-      printf '| %s' "$abi"
-      for spec in "${assets[@]}"; do
-        IFS='|' read -r label prefix suffix color <<< "$spec"
-        badge_label="${label//-/--}"
-        asset_url="${base_url}/${abi}_${prefix}_${tag_name}_release${suffix}"
-        badge_url="https://img.shields.io/badge/${badge_label}-${message}-${color}?logo=android&logoColor=white"
-        printf ' | [![%s-%s](%s)](%s)' "$label" "$message" "$badge_url" "$asset_url"
-      done
-      printf ' |\n'
-    done
-    printf '\n'
-  } >> "$output_file"
-}
-
 generate_release_notes() {
   local tag_name="$1"
   local output_file="$2"
@@ -139,6 +92,8 @@ generate_release_notes() {
   # surface (GitLab, GitHub, Xposed-Modules-Repo) renders the same two-badge
   # channel row (GitHub -> GitLab) followed by the changelog section. Google
   # Play distribution has stopped, so the Play badge is omitted.
+  # The ABI download table moved into the toolkit driver too (2026-12-01):
+  # same generator for all repos, column config stays project-local here.
   local toolkit_dir script
   toolkit_dir="$("$ROOT_DIR/scripts/resolve_ci_toolkit.sh")"
   script="${toolkit_dir}/release/release_notes.sh"
@@ -151,10 +106,13 @@ generate_release_notes() {
     --gitlab-project-url "${CI_PROJECT_URL:-https://gitlab.com/magisk3171/MiPushFramework}"
     --changelog "${MAGISK_RELEASE_CHANGELOG_FILE:-docs/CHANGELOG.md}"
     --output "$output_file"
+    --table-head "架构|MiPush 管理器|XMSF 运行时 (normal)|XMSF 运行时 (vc105)|MiPushZygisk 模块"
+    --table-abis "arm64-v8a=arm64,armeabi-v7a=armv7,universal=universal"
+    --table-columns "MiPush|MiPush|.apk|1E88E5,XMSF-normal|normal_xmsf|.apk|2E7D32,XMSF-vc105|vc105_xmsf|.apk|EF6C00,Zygisk|MiPushZygisk|.zip|6A1B9A"
   )
   case "$platform" in
-    github) args+=(--generate-github-notes) ;;
-    gitlab|source) ;;
+    github) args+=(--generate-github-notes --table-source github) ;;
+    gitlab|source) args+=(--table-source gitlab) ;;
     *)
       echo "ERROR: unsupported release-notes platform: $platform" >&2
       return 2
@@ -162,8 +120,6 @@ generate_release_notes() {
   esac
 
   bash "$script" "${args[@]}"
-
-  append_download_table "$tag_name" "$output_file" "$platform"
 }
 
 find_if_dir() {
