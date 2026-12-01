@@ -59,6 +59,12 @@ object FakeDevice {
             return
         }
 
+        // Generic provider compatibility follows the loaded MiPush capability, independently of
+        // the optional package profile.
+        if (ModuleCompatRegistry.shouldInstallGenericProviderGate(lpparam.classLoader)) {
+            DouyinMiuiGateHook.install(lpparam)
+        }
+
         val profile = ModuleCompatRegistry.resolveProfile(packageName, processName, lpparam.classLoader)
         if (profile == null) {
             XLog.d(TAG, "skip fake() without profile for $packageName in process=$processName")
@@ -81,14 +87,6 @@ object FakeDevice {
             XLog.d(TAG, "registration-only profile active for $packageName in process=$processName")
             emit(result = "ok", reason = "registration_only", pipelineCount = 0)
             return
-        }
-
-        // ByteDance's MiPush provider gate is a Java-class capability check
-        // (ToolUtils.isMiui resolves miui.os.Build). Property spoofing cannot provide a class,
-        // and the guard below would otherwise skip every pipeline on genuine or spoofed Xiaomi
-        // brand values, so this exact-predicate hook installs ahead of the guard as well.
-        if (HookPipelineId.DOUYIN in pipelines) {
-            DouyinMiuiGateHook.install(lpparam)
         }
 
         val skipPropertySpoofing =

@@ -1,6 +1,7 @@
 package io.github.magisk317.mipush.hook.fakedevice.compat
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -158,6 +159,33 @@ class ModuleCompatRegistryTest {
             profile!!.hookPipelines,
         )
         assertTrue(profile.isAutoDetected)
+    }
+
+    @Test
+    fun `registry enables the generic provider gate for an unprofiled mipush app`() {
+        val loader = object : ClassLoader() {
+            override fun loadClass(name: String?): Class<*> {
+                if (name == "com.xiaomi.mipush.sdk.MiPushClient") {
+                    return String::class.java
+                }
+                throw ClassNotFoundException(name)
+            }
+        }
+
+        assertTrue(
+            ModuleCompatRegistry.shouldInstallGenericProviderGate(loader),
+        )
+    }
+
+    @Test
+    fun `registry ignores non Xiaomi vendor components for generic provider gate`() {
+        val loader = object : ClassLoader() {
+            override fun loadClass(name: String?): Class<*> {
+                if (name == "org.android.agoo.xiaomi.MiPushBroadcastReceiver") return String::class.java
+                throw ClassNotFoundException(name)
+            }
+        }
+        assertFalse(ModuleCompatRegistry.shouldInstallGenericProviderGate(loader))
     }
 
     @Test
