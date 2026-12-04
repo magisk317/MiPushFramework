@@ -445,8 +445,11 @@ telegram:ci:
     # without the rolling pin; the toolkit after_script hook relays a pointer
     # into the legacy room (MAGISK_TELEGRAM_LEGACY_NOTICE_* project variables).
     MAGISK_TELEGRAM_PIN: "false"
+  # The marker is a successful-delivery receipt. Do not try to upload it after
+  # the notification script fails, because that creates a misleading secondary
+  # "No files to upload" failure on top of the real relay error.
   artifacts:
-    when: always
+    when: on_success
     expire_in: 14 days
     paths:
       - ci-dist/telegram-announcement.txt
