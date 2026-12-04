@@ -156,6 +156,17 @@ internal object SystemUiNotificationPolicy {
     }
 
     /**
+     * A zero-resource synthetic summary cannot be left to SystemUI's native inflater. Unlike a
+     * valid copied launcher glyph, it has no drawable to load and can cancel the whole group.
+     */
+    fun shouldRepairSyntheticAutogroupSummaryIcon(
+        iconType: Int,
+        resId: Int,
+        notificationFlags: Int,
+    ): Boolean = isSyntheticAutogroupSummaryNotification(notificationFlags) &&
+        isZeroResourceSmallIcon(iconType, resId)
+
+    /**
      * Whether getSmallIcon should replace a broken/generic RESOURCE icon instead of forcing it.
      *
      * - resId=0 AUTOGROUP → white status-bar block

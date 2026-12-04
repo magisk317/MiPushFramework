@@ -25,6 +25,7 @@ import io.github.magisk317.xposed.currentApplication
 import io.github.magisk317.xposed.callMethod
 import io.github.magisk317.xposed.findClass
 import io.github.magisk317.xposed.getHookObjectField
+import io.github.magisk317.xposed.setHookObjectField
 import io.github.magisk317.xposed.hook
 import io.github.magisk317.xposed.hookAllMethods
 import io.github.magisk317.xposed.hookMethod
@@ -204,9 +205,18 @@ class HookSystemUI : BaseHook() {
                             SystemUiNotificationPolicy.isSyntheticAutogroupSummaryNotification(
                                 notification.flags,
                             )
+                        val mustRepairSyntheticSummaryIcon =
+                            SystemUiNotificationPolicy.shouldRepairSyntheticAutogroupSummaryIcon(
+                                iconType = iconType,
+                                resId = resId,
+                                notificationFlags = notification.flags,
+                            )
                         fun brokenResourceFallback(): Icon? =
                             monochromeFallback()
-                                ?: if (!isSyntheticAutogroupSummary || isMiPushManaged) {
+                                ?: if (!isSyntheticAutogroupSummary ||
+                                    isMiPushManaged ||
+                                    mustRepairSyntheticSummaryIcon
+                                ) {
                                     StatusBarMonochromeIconPolicy.applicationIconForPackageOrNull(
                                         context = context,
                                         packageName = owner,
@@ -225,6 +235,13 @@ class HookSystemUI : BaseHook() {
                         ) {
                             val fallback = brokenResourceFallback()
                             if (fallback != null) {
+                                repairSyntheticAutogroupSummarySmallIcon(
+                                    notification = notification,
+                                    iconType = iconType,
+                                    resId = resId,
+                                    notificationFlags = notification.flags,
+                                    fallback = fallback,
+                                )
                                 result = fallback
                                 return@doBefore
                             }
@@ -659,16 +676,34 @@ class HookSystemUI : BaseHook() {
                             }
                             if (isSyntheticAutogroupSummary) {
                                 autogroupSummaryIconResolver.clear(sbn)
+                                val mustRepairSyntheticSummaryIcon =
+                                    SystemUiNotificationPolicy.shouldRepairSyntheticAutogroupSummaryIcon(
+                                        iconType = iconType,
+                                        resId = resId,
+                                        notificationFlags = notification.flags,
+                                    )
                                 // Keep the established explicit icon-pack and managed fallback
-                                // behavior. Child inheritance is only for an unmanaged pack miss.
+                                // behavior. A zero-resource summary is different: it has no
+                                // native drawable and must be repaired before SystemUI inflates it.
                                 val summaryIcon = iconPackIcon()
-                                    ?: if (isMiPushManaged) {
+                                    ?: if (isMiPushManaged || mustRepairSyntheticSummaryIcon) {
                                         monochromeSilhouette()
+                                            ?: StatusBarMonochromeIconPolicy.applicationIconForPackageOrNull(
+                                                context = systemUiContext,
+                                                packageName = owner,
+                                            )
                                             ?: StatusBarMonochromeIconPolicy.frameworkAndroidLogoIconOrNull()
                                     } else {
                                         null
                                     }
                                 if (summaryIcon != null) {
+                                    repairSyntheticAutogroupSummarySmallIcon(
+                                        notification = notification,
+                                        iconType = iconType,
+                                        resId = resId,
+                                        notificationFlags = notification.flags,
+                                        fallback = summaryIcon,
+                                    )
                                     markSubstitutedStatusBarGlyph(
                                         entry = entry,
                                         descriptor = descriptor,
@@ -678,7 +713,8 @@ class HookSystemUI : BaseHook() {
                                     XLog.d(
                                         TAG,
                                         "status bar icon source=autogroup owner=$owner " +
-                                            "managed=$isMiPushManaged",
+                                            "managed=$isMiPushManaged " +
+                                            "repaired=$mustRepairSyntheticSummaryIcon",
                                     )
                                     return@runCatching
                                 }
@@ -885,6 +921,31 @@ class HookSystemUI : BaseHook() {
     }
 
 
+
+    /**
+     * Repairs only the known-invalid synthetic summary object. Valid unmanaged summaries stay
+     * untouched so SystemUI retains its native launcher/header behavior.
+     */
+    private fun repairSyntheticAutogroupSummarySmallIcon(
+        notification: Notification,
+        iconType: Int,
+        resId: Int,
+        notificationFlags: Int,
+        fallback: Icon,
+    ) {
+        if (!SystemUiNotificationPolicy.shouldRepairSyntheticAutogroupSummaryIcon(
+                iconType = iconType,
+                resId = resId,
+                notificationFlags = notificationFlags,
+            )
+        ) {
+            return
+        }
+        runCatching<Unit> { setHookObjectField(notification, "mSmallIcon", fallback) }
+            .onFailure {
+                XLog.e(TAG, "Failed to repair synthetic autogroup summary smallIcon", it)
+            }
+    }
 
     /**
      * Records whether the status-bar descriptor for [entry]/[descriptor] carries a glyph this

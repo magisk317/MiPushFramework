@@ -112,6 +112,33 @@ class ResourceSmallIconGuardTest {
     }
 
     @Test
+    fun `zero resource synthetic summary requires repair`() {
+        assertTrue(
+            SystemUiNotificationPolicy.shouldRepairSyntheticAutogroupSummaryIcon(
+                iconType = ICON_TYPE_RESOURCE,
+                resId = 0,
+                notificationFlags = FLAG_GROUP_SUMMARY or FLAG_AUTOGROUP_SUMMARY,
+            ),
+        )
+        assertFalse(
+            SystemUiNotificationPolicy.shouldRepairSyntheticAutogroupSummaryIcon(
+                iconType = ICON_TYPE_RESOURCE,
+                resId = APP_RES_ID,
+                notificationFlags = FLAG_GROUP_SUMMARY or FLAG_AUTOGROUP_SUMMARY,
+            ),
+            "A valid copied launcher glyph must retain native unmanaged-summary behavior.",
+        )
+        assertFalse(
+            SystemUiNotificationPolicy.shouldRepairSyntheticAutogroupSummaryIcon(
+                iconType = ICON_TYPE_RESOURCE,
+                resId = 0,
+                notificationFlags = FLAG_GROUP_SUMMARY,
+            ),
+            "Only platform-generated summaries use this repair path.",
+        )
+    }
+
+    @Test
     fun `non-resource icon types are always loadable`() {
         for (type in intArrayOf(ICON_TYPE_BITMAP, ICON_TYPE_URI, ICON_TYPE_ADAPTIVE_BITMAP, -1)) {
             assertTrue(
