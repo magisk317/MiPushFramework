@@ -60,14 +60,24 @@ class RegistrationRevocationCoordinatorTest {
         RegistrationDataStoreHolder.current = store
         rootRequests = 0
         cleanupRequests = 0
-        RegistrationStateUpdaterHolder.current = object : RegistrationStateUpdater { override fun markUnregistered(application: RuntimeRegisteredApplicationRow): Boolean { row = row.copy(registeredType = RegisteredAppRegisteredType.Unregistered); return true } }
+        RegistrationStateUpdaterHolder.current = object : RegistrationStateUpdater {
+            override fun markUnregistered(application: RuntimeRegisteredApplicationRow): Boolean {
+                row = row.copy(registeredType = RegisteredAppRegisteredType.Unregistered)
+                return true
+            }
+        }
         context = diskPreferencesContext(directory)
         every { context.getString(any()) } answers { "resource-${firstArg<Int>()}" }
         every { context.getSystemService(Context.NOTIFICATION_SERVICE) } returns mockk<NotificationManager>(relaxed = true)
         originalLogLevel = XLog.getLogLevel()
         XLog.setLogLevel(Int.MAX_VALUE)
         RegistrationRootAccessHolder.current = object : RegistrationRootAccess { override fun request(): Boolean { rootRequests++; return true } }
-        RegistrationCleanupHolder.current = object : RegistrationCleanup { override fun remove(context: Context, packageName: String, userId: Int): Boolean { cleanupRequests++; return true } }
+        RegistrationCleanupHolder.current = object : RegistrationCleanup {
+            override fun remove(context: Context, packageName: String, userId: Int): Boolean {
+                cleanupRequests++
+                return true
+            }
+        }
         PushShellBridgeHolder.install(bridge)
         every { bridge.rememberedAppId(any(), packageName) } answers { appId }
         every { bridge.forgetRegisteredPackage(any(), packageName) } answers { appId = null }
@@ -206,7 +216,12 @@ class RegistrationRevocationCoordinatorTest {
         val reopened = diskPreferencesContext(directory)
         every { reopened.getString(any()) } answers { "resource-${firstArg<Int>()}" }
         every { reopened.getSystemService(Context.NOTIFICATION_SERVICE) } returns mockk<NotificationManager>(relaxed = true)
-        RegistrationCleanupHolder.current = object : RegistrationCleanup { override fun remove(context: Context, packageName: String, userId: Int): Boolean { cleanupRequests++; return true } }
+        RegistrationCleanupHolder.current = object : RegistrationCleanup {
+            override fun remove(context: Context, packageName: String, userId: Int): Boolean {
+                cleanupRequests++
+                return true
+            }
+        }
 
         assertTrue(RegistrationApprovalCoordinator.setPolicy(reopened, packageName, RegisteredAppType.DENY).succeeded)
         assertFalse(RegistrationRevocationJournal.hasPending(diskPreferencesContext(directory), packageName, userId))

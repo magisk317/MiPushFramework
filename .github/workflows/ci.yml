@@ -42,6 +42,19 @@ jobs:
           # a JVM older than the target, and GitLab never sees that because its
           # runner image already ships 27 -- only a GitHub-hosted runner does.
           java-version: '27'
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+          fi
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "::error::sdkmanager not found; cannot accept Android SDK licenses"
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null
       - name: Detekt
         uses: ./.magisk-ci-toolkit/.github/actions/run-gradle-with-retry
         with:
@@ -97,6 +110,19 @@ jobs:
           # a JVM older than the target, and GitLab never sees that because its
           # runner image already ships 27 -- only a GitHub-hosted runner does.
           java-version: '27'
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+          fi
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "::error::sdkmanager not found; cannot accept Android SDK licenses"
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null
       - name: Decode keystore for the signing plugin
         run: |
           set -euo pipefail
@@ -208,6 +234,19 @@ jobs:
           # See the detekt job: the project targets Java 27, the toolkit defaults to 26,
           # and only a GitHub-hosted runner notices.
           java-version: '27'
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+          fi
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "::error::sdkmanager not found; cannot accept Android SDK licenses"
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null
       - name: Derive the GitLab-equivalent ref slug
         id: slug
         shell: bash
@@ -271,6 +310,19 @@ jobs:
           # a JVM older than the target, and GitLab never sees that because its
           # runner image already ships 27 -- only a GitHub-hosted runner does.
           java-version: '27'
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+          fi
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "::error::sdkmanager not found; cannot accept Android SDK licenses"
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null
       - name: Require release signing
         if: env.HAS_RELEASE_SIGNING != 'true'
         run: |
@@ -544,6 +596,19 @@ jobs:
           # a JVM older than the target, and GitLab never sees that because its
           # runner image already ships 27 -- only a GitHub-hosted runner does.
           java-version: '27'
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+          fi
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "::error::sdkmanager not found; cannot accept Android SDK licenses"
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null
       - name: Verify shared compat
         run: |
           set -euo pipefail

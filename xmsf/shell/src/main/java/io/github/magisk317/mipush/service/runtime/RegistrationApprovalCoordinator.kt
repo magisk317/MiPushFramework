@@ -88,7 +88,12 @@ object RegistrationApprovalCoordinator {
         return PackageRegistrationGuard.withPackage(packageName, userId) { approveLocked(context, packageName, userId, dataStore) }
     }
 
-    private fun approveLocked(context: Context, packageName: String, userId: Int, dataStore: RegistrationDataStore = RegistrationDataStoreHolder.current): ManagerRegistrationResult {
+    private fun approveLocked(
+        context: Context,
+        packageName: String,
+        userId: Int,
+        dataStore: RegistrationDataStore = RegistrationDataStoreHolder.current,
+    ): ManagerRegistrationResult {
         if (RegistrationRevocationJournal.hasPending(context, packageName, userId)) {
             return ManagerRegistrationResult(false, context.getString(R.string.unregister_cleanup_pending))
         }
