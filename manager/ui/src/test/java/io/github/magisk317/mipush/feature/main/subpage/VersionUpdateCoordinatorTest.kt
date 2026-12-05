@@ -6,14 +6,12 @@ import io.github.magisk317.mipush.manager.xmsfdelivery.XmsfInstallResult
 import io.github.magisk317.mipush.manager.xmsfdelivery.XmsfLatestCheck
 import io.github.magisk317.mipush.manager.xmsfdelivery.XmsfRuntimeManifest
 import io.github.magisk317.mipush.manager.xmsfdelivery.XmsfStatus
-import io.github.magisk317.uikit.update.AppUpdateChecker
-import io.github.magisk317.uikit.update.AppUpdateController
-import io.github.magisk317.uikit.update.UpdateCheckResult
-import io.github.magisk317.uikit.update.UpdateManifest
-import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import io.github.magisk317.uikit.update.AppUpdateController
+import io.github.magisk317.uikit.update.UpdateCheckResult
+import io.github.magisk317.uikit.update.UpdateManifest
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -22,6 +20,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class VersionUpdateCoordinatorTest {
+
 
     @Test
     fun `both targets available install the runtime first and then open the manager dialog`() =
@@ -34,7 +33,7 @@ class VersionUpdateCoordinatorTest {
                     XmsfInstallResult.Installed()
                 },
             )
-            val controller = mockk<AppUpdateController>(relaxed = true)
+            val controller = mockk<VersionUpdateController>(relaxed = true)
             val coordinator = coordinator(
                 manager = UpdateCheckResult.Available(managerManifest("2.0.0"), 1900, "1.0.9", force = false),
                 controller = controller,
@@ -51,7 +50,7 @@ class VersionUpdateCoordinatorTest {
 
     @Test
     fun `paired check exposes one transaction and start adopts the checked manager`() = runBlocking {
-        val controller = mockk<AppUpdateController>(relaxed = true)
+        val controller = mockk<VersionUpdateController>(relaxed = true)
         val journal = InMemoryPairedOtaJournal()
         val coordinator = coordinator(
             manager = UpdateCheckResult.Available(managerManifest("2.0.0"), 1900, "1.0.9", force = true),
@@ -89,7 +88,7 @@ class VersionUpdateCoordinatorTest {
         )
         val coordinator = coordinator(
             manager = UpdateCheckResult.UpToDate,
-            controller = mockk(relaxed = true),
+            controller = mockk<VersionUpdateController>(relaxed = true),
             delivery = delivery,
             journal = journal,
             installedVersionCode = 2000,
@@ -110,7 +109,7 @@ class VersionUpdateCoordinatorTest {
 
     @Test
     fun `only the runtime available installs it and leaves the manager dialog alone`() = runBlocking {
-        val controller = mockk<AppUpdateController>(relaxed = true)
+        val controller = mockk<VersionUpdateController>(relaxed = true)
         val coordinator = coordinator(
             manager = UpdateCheckResult.UpToDate,
             controller = controller,
@@ -126,7 +125,7 @@ class VersionUpdateCoordinatorTest {
 
     @Test
     fun `only the manager available skips the runtime install and opens the dialog`() = runBlocking {
-        val controller = mockk<AppUpdateController>(relaxed = true)
+        val controller = mockk<VersionUpdateController>(relaxed = true)
         val delivery = FakeXmsfDelivery(latest = XmsfLatestCheck.UpToDate)
         val coordinator = coordinator(
             manager = UpdateCheckResult.Available(managerManifest("2.0.0"), 1900, "1.0.9", force = false),
@@ -143,7 +142,7 @@ class VersionUpdateCoordinatorTest {
 
     @Test
     fun `nothing available installs nothing and reports both rows up to date`() = runBlocking {
-        val controller = mockk<AppUpdateController>(relaxed = true)
+        val controller = mockk<VersionUpdateController>(relaxed = true)
         val coordinator = coordinator(
             manager = UpdateCheckResult.UpToDate,
             controller = controller,
@@ -159,7 +158,7 @@ class VersionUpdateCoordinatorTest {
 
     @Test
     fun `runtime install failure blocks the manager update`() = runBlocking {
-        val controller = mockk<AppUpdateController>(relaxed = true)
+        val controller = mockk<VersionUpdateController>(relaxed = true)
         val coordinator = coordinator(
             manager = UpdateCheckResult.Available(managerManifest("2.0.0"), 1900, "1.0.9", force = false),
             controller = controller,
@@ -180,7 +179,7 @@ class VersionUpdateCoordinatorTest {
 
     @Test
     fun `manager check failure reports the row and skips the dialog`() = runBlocking {
-        val controller = mockk<AppUpdateController>(relaxed = true)
+        val controller = mockk<VersionUpdateController>(relaxed = true)
         val coordinator = coordinator(
             manager = UpdateCheckResult.Failed("no source reachable"),
             controller = controller,
@@ -195,7 +194,7 @@ class VersionUpdateCoordinatorTest {
 
     @Test
     fun `checkBoth never installs and never opens the dialog`() = runBlocking {
-        val controller = mockk<AppUpdateController>(relaxed = true)
+        val controller = mockk<VersionUpdateController>(relaxed = true)
         val delivery = FakeXmsfDelivery(latest = XmsfLatestCheck.Available(runtimeManifest("1.0.10")))
         val coordinator = coordinator(
             manager = UpdateCheckResult.Available(managerManifest("2.0.0"), 1900, "1.0.9", force = false),
@@ -213,7 +212,7 @@ class VersionUpdateCoordinatorTest {
 
     @Test
     fun `unsupported delivery reports unsupported and never installs the runtime`() = runBlocking {
-        val controller = mockk<AppUpdateController>(relaxed = true)
+        val controller = mockk<VersionUpdateController>(relaxed = true)
         val delivery = FakeXmsfDelivery(latest = XmsfLatestCheck.Unsupported, installsDirectly = false)
         val coordinator = coordinator(
             manager = UpdateCheckResult.UpToDate,
@@ -242,7 +241,7 @@ class VersionUpdateCoordinatorTest {
         )
         val coordinator = coordinator(
             manager = UpdateCheckResult.UpToDate,
-            controller = mockk(relaxed = true),
+            controller = mockk<VersionUpdateController>(relaxed = true),
             delivery = delivery,
         )
         coordinatorRef.set(coordinator)
@@ -255,14 +254,14 @@ class VersionUpdateCoordinatorTest {
 
     private fun coordinator(
         manager: UpdateCheckResult,
-        controller: AppUpdateController,
+        controller: VersionUpdateController,
         delivery: FakeXmsfDelivery,
         journal: InMemoryPairedOtaJournal = InMemoryPairedOtaJournal(),
         installedVersionCode: Int = 0,
     ): VersionUpdateCoordinator {
-        val checker = mockk<AppUpdateChecker> {
-            coEvery { check(any()) } returns manager
-            every { currentVersionCode() } returns installedVersionCode
+        val checker = object : VersionUpdateChecker {
+            override suspend fun check(skippedVersionCode: Int): UpdateCheckResult = manager
+            override fun currentVersionCode(): Int = installedVersionCode
         }
         return VersionUpdateCoordinator(
             checker = checker,

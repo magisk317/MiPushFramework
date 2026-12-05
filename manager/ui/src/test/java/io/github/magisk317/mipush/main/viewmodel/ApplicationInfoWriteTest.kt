@@ -9,6 +9,7 @@ import io.github.magisk317.mipush.manager.application.ManagerRegistrationResult
 import io.github.magisk317.mipush.manager.application.ManagerForceRegisterResult
 import io.github.magisk317.mipush.manager.application.ManagerUnregisterResult
 import io.github.magisk317.mipush.manager.application.RemoteApplicationDetailSource
+import io.github.magisk317.mipush.manager.client.ManagerRuntimeClient
 import io.github.magisk317.mipush.manager.notification.NotificationChannelReadResult
 import io.github.magisk317.mipush.manager.notification.NotificationChannelReadStatus
 import io.github.magisk317.mipush.manager.notification.RemoteNotificationChannelSource
@@ -46,8 +47,7 @@ class ApplicationInfoWriteTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         every { context.getString(any()) } returns "Action failed"
         val source = mockk<RemoteApplicationDetailSource>(relaxed = true)
-        val channels = mockk<RemoteNotificationChannelSource>()
-        coEvery { channels.load(any()) } returns NotificationChannelReadResult.Unavailable(NotificationChannelReadStatus.FAILED)
+        val channels = RemoteNotificationChannelSource(mockk<ManagerRuntimeClient>(relaxed = true))
         coEvery { gateway.getApplication(any(), any(), any()) } returns unregistered
         vm = ApplicationInfoViewModel(gateway, source, channels, mockk(relaxed = true), context)
         vm.setApplicationInfo(original)

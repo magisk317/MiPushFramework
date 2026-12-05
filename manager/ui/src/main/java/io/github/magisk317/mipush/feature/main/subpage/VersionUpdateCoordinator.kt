@@ -116,6 +116,40 @@ internal class SharedPreferencesPairedOtaJournal(context: Context) : PairedOtaJo
     }
 }
 
+internal interface VersionUpdateChecker {
+    suspend fun check(skippedVersionCode: Int = 0): UpdateCheckResult
+    fun currentVersionCode(): Int
+}
+
+internal interface VersionUpdateController {
+    val state: kotlinx.coroutines.flow.StateFlow<io.github.magisk317.uikit.update.UpdateUiState>
+    fun adoptAvailable(result: UpdateCheckResult.Available)
+    fun check(userInitiated: Boolean = false)
+    fun download()
+    fun install(context: Context)
+    fun retry()
+}
+
+internal class AppUpdateControllerAdapter(
+    private val delegate: AppUpdateController,
+) : VersionUpdateController {
+    override val state = delegate.state
+    override fun adoptAvailable(result: UpdateCheckResult.Available) = delegate.adoptAvailable(result)
+    override fun check(userInitiated: Boolean) = delegate.check(userInitiated)
+    override fun download() = delegate.download()
+    override fun install(context: Context) = delegate.install(context)
+    override fun retry() = delegate.retry()
+}
+
+internal class AppUpdateCheckerAdapter(
+    private val delegate: AppUpdateChecker,
+) : VersionUpdateChecker {
+    override suspend fun check(skippedVersionCode: Int): UpdateCheckResult =
+        delegate.check(skippedVersionCode)
+
+    override fun currentVersionCode(): Int = delegate.currentVersionCode()
+}
+
 /**
  * Single coordinator for the two update targets this app has: itself (through
  * the dialog-driven [AppUpdateController]) and the XMSF runtime (in-process
@@ -142,8 +176,8 @@ internal class SharedPreferencesPairedOtaJournal(context: Context) : PairedOtaJo
  * racing it.
  */
 internal class VersionUpdateCoordinator(
-    private val checker: AppUpdateChecker,
-    private val controller: AppUpdateController,
+    private val checker: VersionUpdateChecker,
+    private val controller: VersionUpdateController,
     private val pairedOtaJournal: PairedOtaJournal,
     private val deliveryProvider: () -> XmsfDelivery,
 ) {

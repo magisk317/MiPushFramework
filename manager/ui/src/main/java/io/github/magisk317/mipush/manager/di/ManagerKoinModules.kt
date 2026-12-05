@@ -26,6 +26,8 @@ import io.github.magisk317.mipush.main.viewmodel.RemoteIconLibrarySource
 import io.github.magisk317.mipush.main.viewmodel.RemoteIconResourcesUpdateRequester
 import io.github.magisk317.mipush.main.viewmodel.EventListViewModel
 import io.github.magisk317.mipush.feature.main.subpage.VersionUpdateCoordinator
+import io.github.magisk317.mipush.feature.main.subpage.AppUpdateCheckerAdapter
+import io.github.magisk317.mipush.feature.main.subpage.AppUpdateControllerAdapter
 import io.github.magisk317.mipush.feature.main.subpage.PairedOtaJournal
 import io.github.magisk317.mipush.feature.main.subpage.SharedPreferencesPairedOtaJournal
 import io.github.magisk317.mipush.main.viewmodel.OverviewViewModel
@@ -235,8 +237,8 @@ val managerKoinModule = module {
     single {
         val preferences = get<PreferenceRepository>()
         VersionUpdateCoordinator(
-            checker = get(),
-            controller = get(),
+            checker = AppUpdateCheckerAdapter(get()),
+            controller = AppUpdateControllerAdapter(get()),
             pairedOtaJournal = get(),
             // The flavor-specific delivery is resolved reflectively; the lambda
             // defers construction until the first check actually needs it. The
