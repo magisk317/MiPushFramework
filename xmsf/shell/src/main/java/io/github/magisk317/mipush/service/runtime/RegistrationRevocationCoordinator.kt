@@ -1,31 +1,29 @@
 package io.github.magisk317.mipush.service
 
+import io.github.magisk317.mipush.common.utils.Utils
+
 import android.content.Context
 import com.xiaomi.xmsf.R
-import io.github.magisk317.mipush.common.utils.Utils
-import io.github.magisk317.mipush.compat.RegistrationStateStore
 import io.github.magisk317.mipush.manager.application.ManagerRegistrationResult
-import io.github.magisk317.mipush.platform.support.PermissionUtils
 import io.github.magisk317.mipush.push.bridge.PushShellBridgeHolder
 import io.github.magisk317.mipush.push.pipeline.MiPushRuntimeBridge
 import io.github.magisk317.mipush.runtime.PushRuntime
 import io.github.magisk317.mipush.runtime.PushRuntimePendingPacketStore
 import io.github.magisk317.mipush.runtime.PushRuntimeRegistrationTaskStore
 import io.github.magisk317.mipush.runtime.android.PackageRegistrationGuard
-import io.github.magisk317.mipush.runtime.store.db.RegisteredApplicationDb
 import io.github.magisk317.mipush.runtime.store.kmp.RegisteredAppRegisteredType
 import io.github.magisk317.mipush.runtime.store.kmp.RegisteredAppType
-import io.github.magisk317.mipush.utils.RegistrationHelper
 import io.github.magisk317.xposed.logging.XLog
 
 /** Deny is the single entry for revoking an existing registration and blocking future requests. */
 internal object RegistrationRevocationCoordinator {
     fun deny(context: Context, packageName: String): ManagerRegistrationResult {
-        val userId = Utils.requireValidUserId(Utils.myUserId())
+        val dataStore = RegistrationDataStoreHolder.current
+        val userId = dataStore.currentUserId()
         return PackageRegistrationGuard.withPackage(packageName, userId) {
-            val application = RegisteredApplicationDb.getRegisteredApplication(packageName)
-                ?: RegisteredApplicationDb.registerApplication(packageName)
-            if (!RegisteredApplicationDb.setRegistrationPolicy(packageName, RegisteredAppType.DENY, userId)) {
+            val application = dataStore.getRegisteredApplication(packageName, userId)
+                ?: dataStore.registerApplication(packageName, userId)
+            if (!dataStore.setRegistrationPolicy(packageName, RegisteredAppType.DENY, userId)) {
                 return@withPackage result(context, false, R.string.registration_policy_failed)
             }
             // Revoke drained snapshots before any fallible report, prompt, or root cleanup.
@@ -47,10 +45,10 @@ internal object RegistrationRevocationCoordinator {
                 registration.reportAppAbsent(context, packageName, appId, "manager_deny")
             }.getOrDefault(false)
             if (!accepted) return@withPackage result(context, false, R.string.unregister_report_failed)
-            if (!runCatching { PermissionUtils.requestRootAccess() }.getOrDefault(false)) {
+            if (!runCatching { RegistrationRootAccessHolder.current.request() }.getOrDefault(false)) {
                 return@withPackage result(context, false, R.string.unregister_requires_root)
             }
-            val wiped = runCatching { RegistrationHelper(context, packageName).removeMiPushData(userId) }
+            val wiped = runCatching { RegistrationCleanupHolder.current.remove(context, packageName, userId) }
                 .getOrDefault(false)
             if (!wiped) return@withPackage result(context, false, R.string.unregister_partial)
             val cleaned = runCatching {
@@ -60,11 +58,7 @@ internal object RegistrationRevocationCoordinator {
                 MiPushRuntimeBridge.clearPackageTransientState(packageName, userId)
                 check(PushShellBridgeHolder.packageState().clearPackageDataShellState(context, packageName, userId) == 0)
                 registration.markPackageUnregistered(context, packageName)
-                RegistrationStateStore.updateIfChanged(
-                    application = RegisteredApplicationDb.getRegisteredApplication(packageName) ?: application,
-                    nextType = RegisteredAppRegisteredType.Unregistered,
-                    source = RegistrationStateStore.Source.MANUAL,
-                )
+                RegistrationStateUpdaterHolder.current.markUnregistered(dataStore.getRegisteredApplication(packageName, userId) ?: application)
                 registration.forgetRegisteredPackage(context, packageName)
                 PushRuntime.observeUnregistration(
                     packageName = packageName,

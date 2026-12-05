@@ -6,7 +6,7 @@ import io.github.magisk317.mipush.common.utils.logI
 import io.github.magisk317.mipush.common.utils.logV
 import io.github.magisk317.mipush.common.utils.logW
 
-import io.github.magisk317.mipush.runtime.store.db.RegisteredApplicationDb
+import io.github.magisk317.mipush.service.RegistrationDataStoreHolder
 import io.github.magisk317.mipush.runtime.core.registration.RegistrationPolicyGate
 import io.github.magisk317.mipush.runtime.core.registration.RegistrationPolicyDecision
 import io.github.magisk317.mipush.runtime.android.PackageRegistrationGuard
@@ -33,13 +33,14 @@ object RegistrationStateStore {
         source: Source
     ): Boolean {
         return PackageRegistrationGuard.withPackage(application.packageName, application.userId) {
-            val latest = RegisteredApplicationDb.getRegisteredApplication(application.packageName) ?: application
+            val store = RegistrationDataStoreHolder.current
+            val latest = store.getRegisteredApplication(application.packageName, application.userId) ?: application
             if (source != Source.MANUAL && RegistrationPolicyGate.decide(latest.type, latest.blocked) != RegistrationPolicyDecision.Allow) return@withPackage false
             val oldType = latest.registeredType
             val changed = oldType != nextType
             if (changed) {
                 val updated = latest.copy(registeredType = nextType)
-                RegisteredApplicationDb.update(updated)
+                store.update(updated)
                 logI(
                     "registration state changed pkg=${application.packageName}, ${labelOf(oldType)} -> ${labelOf(nextType)}, source=$source"
                 )

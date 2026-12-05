@@ -627,8 +627,10 @@ object MiPushRuntimeBridge {
         packageName: String,
         transition: ConfirmedRegistrationTransition,
     ) {
-        PackageRegistrationGuard.withPackage(packageName, Utils.requireValidUserId(Utils.myUserId())) {
-            val latest = RegisteredApplicationDb.getRegisteredApplication(packageName)
+        val registrationBridge = PushShellBridgeHolder.registration()
+        val userId = registrationBridge.currentUserId()
+        PackageRegistrationGuard.withPackage(packageName, userId) {
+            val latest = registrationBridge.registeredApplication(packageName, userId)
             if (latest != null && RegistrationPolicyGate.decide(latest.type, latest.blocked) != RegistrationPolicyDecision.Allow) return@withPackage
 
             when (transition.registeredType) {

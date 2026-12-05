@@ -5,21 +5,17 @@ import android.content.Context
 import android.content.Intent
 import com.xiaomi.xmsf.R
 import io.github.magisk317.mipush.app.di.XmsfManagerApplicationGateway
-import io.github.magisk317.mipush.common.utils.Utils
-import io.github.magisk317.mipush.platform.support.PermissionUtils
 import io.github.magisk317.mipush.push.bridge.PushShellBridge
 import io.github.magisk317.mipush.push.bridge.PushShellBridgeHolder
 import io.github.magisk317.mipush.runtime.PushRuntime
 import io.github.magisk317.mipush.runtime.PushRuntimePendingPacketStore
 import io.github.magisk317.mipush.runtime.PushRuntimeRegistrationTaskStore
 import io.github.magisk317.mipush.runtime.android.PackageRegistrationGuard
-import io.github.magisk317.mipush.runtime.store.db.RegisteredApplicationDb
 import io.github.magisk317.mipush.runtime.store.kmp.RegisteredAppRegisteredType
 import io.github.magisk317.mipush.runtime.store.kmp.RegisteredAppType
 import io.github.magisk317.mipush.runtime.store.kmp.RuntimePendingRegistrationRow
 import io.github.magisk317.mipush.runtime.store.kmp.RuntimeRegisteredApplicationRow
 import io.github.magisk317.mipush.testing.diskPreferencesContext
-import io.github.magisk317.mipush.utils.RegistrationHelper
 import io.github.magisk317.xposed.logging.XLog
 import io.mockk.*
 import kotlinx.coroutines.runBlocking
@@ -33,48 +29,50 @@ import java.nio.file.Path
 class RegistrationRevocationCoordinatorTest {
     @TempDir lateinit var directory: Path
     private val packageName = "target.app"
-    private val userId = 7
+    private val userId = 0
     private lateinit var context: Context
     private val bridge = mockk<PushShellBridge>(relaxed = true)
     private var row = application()
     private var appId: String? = "registered-app-id"
     private var pending: RuntimePendingRegistrationRow? = null
     private var originalLogLevel = 0
+    private var rootRequests = 0
+    private var cleanupRequests = 0
+    private val store = object : RegistrationDataStore {
+        override fun currentUserId() = userId
+        override fun getRegisteredApplication(packageName: String, userId: Int) = row
+        override fun registerApplication(packageName: String, userId: Int) = row
+        override fun setRegistrationPolicy(packageName: String, type: Int, userId: Int, clearPending: Boolean): Boolean {
+            row = row.copy(type = type, blocked = type == RegisteredAppType.DENY)
+            if (type != RegisteredAppType.ASK && clearPending) pending = null
+            PackageRegistrationGuard.recordPolicyMutation(packageName, userId)
+            return true
+        }
+        override fun getPendingRegistration(packageName: String, userId: Int) = pending
+        var failSave = false
+        override fun savePendingRegistration(request: RuntimePendingRegistrationRow) { if (failSave) throw IllegalStateException("disk unavailable"); pending = request }
+        override fun update(application: RuntimeRegisteredApplicationRow): Long { row = application; return 1L }
+        override fun clearPendingRegistration(packageName: String, userId: Int): Int { pending = null; return 1 }
+    }
 
     @BeforeEach
     fun setUp() {
+        RegistrationDataStoreHolder.current = store
+        rootRequests = 0
+        cleanupRequests = 0
+        RegistrationStateUpdaterHolder.current = object : RegistrationStateUpdater { override fun markUnregistered(application: RuntimeRegisteredApplicationRow): Boolean { row = row.copy(registeredType = RegisteredAppRegisteredType.Unregistered); return true } }
         context = diskPreferencesContext(directory)
         every { context.getString(any()) } answers { "resource-${firstArg<Int>()}" }
         every { context.getSystemService(Context.NOTIFICATION_SERVICE) } returns mockk<NotificationManager>(relaxed = true)
-        mockkStatic(Utils::class, RegisteredApplicationDb::class, PermissionUtils::class)
-        mockkObject(PushShellBridgeHolder)
-        mockkConstructor(RegistrationHelper::class)
         originalLogLevel = XLog.getLogLevel()
         XLog.setLogLevel(Int.MAX_VALUE)
-        every { Utils.myUserId() } returns userId
-        every { Utils.requireValidUserId(userId) } returns userId
-        every { Utils.removeRegSec(packageName, userId) } just Runs
-        every { Utils.removeLastReceiveTime(packageName, userId) } just Runs
-        every { PermissionUtils.requestRootAccess() } returns true
-        every { anyConstructed<RegistrationHelper>().removeMiPushData(userId) } returns true
-        every { PushShellBridgeHolder.registration() } returns bridge
-        every { PushShellBridgeHolder.packageState() } returns bridge
+        RegistrationRootAccessHolder.current = object : RegistrationRootAccess { override fun request(): Boolean { rootRequests++; return true } }
+        RegistrationCleanupHolder.current = object : RegistrationCleanup { override fun remove(context: Context, packageName: String, userId: Int): Boolean { cleanupRequests++; return true } }
+        PushShellBridgeHolder.install(bridge)
         every { bridge.rememberedAppId(any(), packageName) } answers { appId }
         every { bridge.forgetRegisteredPackage(any(), packageName) } answers { appId = null }
         every { bridge.reportAppAbsent(any(), packageName, any(), any()) } returns true
         every { bridge.flushAppAbsentBeforeRegister(any(), packageName) } returns true
-        every { RegisteredApplicationDb.getRegisteredApplication(packageName) } answers { row }
-        every { RegisteredApplicationDb.update(any()) } answers { row = firstArg(); 1L }
-        every { RegisteredApplicationDb.setRegistrationPolicy(packageName, any(), userId, any()) } answers {
-            val type = secondArg<Int>()
-            row = row.copy(type = type, blocked = type == RegisteredAppType.DENY)
-            if (type != RegisteredAppType.ASK && arg<Boolean>(3)) pending = null
-            PackageRegistrationGuard.recordPolicyMutation(packageName, userId)
-            true
-        }
-        every { RegisteredApplicationDb.getPendingRegistration(packageName, userId) } answers { pending }
-        every { RegisteredApplicationDb.savePendingRegistration(any()) } answers { pending = firstArg() }
-        every { RegisteredApplicationDb.clearPendingRegistration(packageName, userId) } answers { pending = null; 1 }
         PushRuntime.clearStateForTests()
         PushRuntimePendingPacketStore.clearForTests()
         PushRuntimeRegistrationTaskStore.clearForTests()
@@ -82,6 +80,10 @@ class RegistrationRevocationCoordinatorTest {
 
     @AfterEach
     fun tearDown() {
+        RegistrationDataStoreHolder.resetForTests()
+        RegistrationRootAccessHolder.resetForTests()
+        RegistrationCleanupHolder.resetForTests()
+        RegistrationStateUpdaterHolder.resetForTests()
         unmockkAll()
         PushRuntime.clearStateForTests()
         PushRuntimePendingPacketStore.clearForTests()
@@ -110,8 +112,8 @@ class RegistrationRevocationCoordinatorTest {
         assertEquals(RegisteredAppRegisteredType.Unregistered, row.registeredType)
         assertNull(appId)
         assertFalse(RegistrationRevocationJournal.hasPending(diskPreferencesContext(directory), packageName, userId))
-        verify(exactly = 1) { PermissionUtils.requestRootAccess() }
-        verify(exactly = 1) { anyConstructed<RegistrationHelper>().removeMiPushData(userId) }
+        assertEquals(1, rootRequests)
+        assertEquals(1, cleanupRequests)
     }
 
     @Test
@@ -126,8 +128,8 @@ class RegistrationRevocationCoordinatorTest {
         assertEquals(RegisteredAppType.DENY, row.type)
         assertTrue(row.blocked)
         assertEquals(RegisteredAppRegisteredType.NotRegistered, row.registeredType)
-        verify(exactly = 0) { PermissionUtils.requestRootAccess() }
-        verify(exactly = 0) { anyConstructed<RegistrationHelper>().removeMiPushData(any()) }
+        assertEquals(0, rootRequests)
+        assertEquals(0, cleanupRequests)
         verify(exactly = 0) { bridge.reportAppAbsent(any(), any(), any(), any()) }
     }
 
@@ -140,8 +142,8 @@ class RegistrationRevocationCoordinatorTest {
         assertTrue(row.blocked)
         assertEquals(RegisteredAppRegisteredType.NotRegistered, row.registeredType)
         assertFalse(RegistrationRevocationJournal.hasPending(context, packageName, userId))
-        verify(exactly = 0) { PermissionUtils.requestRootAccess() }
-        verify(exactly = 0) { anyConstructed<RegistrationHelper>().removeMiPushData(any()) }
+        assertEquals(0, rootRequests)
+        assertEquals(0, cleanupRequests)
         verify(exactly = 0) { bridge.reportAppAbsent(any(), any(), any(), any()) }
     }
 
@@ -176,7 +178,7 @@ class RegistrationRevocationCoordinatorTest {
         assertTrue(row.blocked)
         assertEquals(RegisteredAppRegisteredType.Registered, row.registeredType)
         assertEquals("registered-app-id", RegistrationRevocationJournal.pendingAppId(diskPreferencesContext(directory), packageName, userId))
-        verify(exactly = 0) { PermissionUtils.requestRootAccess() }
+        assertEquals(0, rootRequests)
         every { bridge.reportAppAbsent(any(), packageName, any(), any()) } returns true
 
         assertTrue(RegistrationApprovalCoordinator.setPolicy(context, packageName, RegisteredAppType.DENY).succeeded)
@@ -185,26 +187,26 @@ class RegistrationRevocationCoordinatorTest {
 
     @Test
     fun `root denial leaves app denied and prevents allowing before revocation is completed`() {
-        every { PermissionUtils.requestRootAccess() } returns false
+        RegistrationRootAccessHolder.current = object : RegistrationRootAccess { override fun request() = false }
         val denied = RegistrationApprovalCoordinator.setPolicy(context, packageName, RegisteredAppType.DENY)
         assertFalse(denied.succeeded)
         assertTrue(row.blocked)
         assertEquals(RegisteredAppRegisteredType.Registered, row.registeredType)
         assertFalse(RegistrationApprovalCoordinator.setPolicy(context, packageName, RegisteredAppType.ALLOW).succeeded)
         assertFalse(RegistrationApprovalCoordinator.setPolicy(context, packageName, RegisteredAppType.ASK).succeeded)
-        verify(exactly = 0) { anyConstructed<RegistrationHelper>().removeMiPushData(any()) }
+        assertEquals(0, rootRequests)
     }
 
     @Test
     fun `partial app cleanup remains retryable after reopening preferences`() {
-        every { anyConstructed<RegistrationHelper>().removeMiPushData(userId) } returns false
+        RegistrationCleanupHolder.current = object : RegistrationCleanup { override fun remove(context: Context, packageName: String, userId: Int) = false }
         assertFalse(RegistrationApprovalCoordinator.setPolicy(context, packageName, RegisteredAppType.DENY).succeeded)
         assertEquals(RegisteredAppRegisteredType.Registered, row.registeredType)
         assertNotNull(appId)
         val reopened = diskPreferencesContext(directory)
         every { reopened.getString(any()) } answers { "resource-${firstArg<Int>()}" }
         every { reopened.getSystemService(Context.NOTIFICATION_SERVICE) } returns mockk<NotificationManager>(relaxed = true)
-        every { anyConstructed<RegistrationHelper>().removeMiPushData(userId) } returns true
+        RegistrationCleanupHolder.current = object : RegistrationCleanup { override fun remove(context: Context, packageName: String, userId: Int): Boolean { cleanupRequests++; return true } }
 
         assertTrue(RegistrationApprovalCoordinator.setPolicy(reopened, packageName, RegisteredAppType.DENY).succeeded)
         assertFalse(RegistrationRevocationJournal.hasPending(diskPreferencesContext(directory), packageName, userId))
@@ -230,7 +232,7 @@ class RegistrationRevocationCoordinatorTest {
         assertTrue(RegistrationApprovalCoordinator.setPolicy(context, packageName, RegisteredAppType.DENY).succeeded)
         assertTrue(RegistrationApprovalCoordinator.setPolicy(context, packageName, RegisteredAppType.ASK).succeeded)
         pending = RuntimePendingRegistrationRow(userId, packageName, byteArrayOf(3), false, 1, 200)
-        every { PermissionUtils.requestRootAccess() } answers { error("approval must not request root") }
+        RegistrationRootAccessHolder.current = object : RegistrationRootAccess { override fun request() = error("approval must not request root") }
         mockkConstructor(Intent::class)
         every { anyConstructed<Intent>().setAction(any()) } answers { self as Intent }
         every { anyConstructed<Intent>().putExtra(any(), any<String>()) } answers { self as Intent }

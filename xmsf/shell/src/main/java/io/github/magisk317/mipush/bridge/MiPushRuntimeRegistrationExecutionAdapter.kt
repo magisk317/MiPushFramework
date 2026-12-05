@@ -2,6 +2,8 @@ package io.github.magisk317.mipush.bridge
 
 import io.github.magisk317.mipush.runtime.core.registration.RegistrationPolicyGate
 import io.github.magisk317.mipush.runtime.core.registration.RegistrationPolicyDecision
+import io.github.magisk317.mipush.service.RegistrationDataStore
+import io.github.magisk317.mipush.service.RegistrationDataStoreHolder
 import io.github.magisk317.mipush.runtime.android.PackageRegistrationGuard
 import io.github.magisk317.mipush.runtime.store.db.RegisteredApplicationDb
 import android.content.Context
@@ -29,6 +31,7 @@ import io.github.magisk317.mipush.runtime.service.RegistrationPayloadRepair
 internal class MiPushRuntimeRegistrationExecutionAdapter(
     private val appContext: Context,
     private val observationSink: PushRuntimeRegistrationChannelObservationSink,
+    private val registrationStore: RegistrationDataStore = RegistrationDataStoreHolder.current,
 ) {
     // The registration/channel observers below only want to track packages the framework serves,
     // which is why they filter out system packages. But xmsf itself is an updated system app
@@ -84,7 +87,7 @@ internal class MiPushRuntimeRegistrationExecutionAdapter(
         )
     }
 
-    private fun currentUserId(): Int = Utils.requireValidUserId(Utils.myUserId())
+    private fun currentUserId(): Int = registrationStore.currentUserId()
 
     fun repairRegistrationPayload(context: Context, packageName: String): PushRegistrationPayloadRepairResult? =
         RegistrationPayloadRepair.repair(context, packageName)
@@ -111,7 +114,10 @@ internal class MiPushRuntimeRegistrationExecutionAdapter(
     }
 
     fun dispatchRegistrationTasks(source: String, dispatcher: Any?) {
-        PushRuntimeRegistrationTaskStore.dispatchAll(source, dispatcher = { packageName, intent ->
+        PushRuntimeRegistrationTaskStore.dispatchAll(
+            source = source,
+            androidUserId = currentUserId(),
+            dispatcher = { packageName, intent ->
             PackageRegistrationGuard.withPackage(packageName, currentUserId()) {
                 if (!registrationAllowed(packageName)) {
                     PushRuntimeRegistrationTaskStore.clear(packageName, currentUserId())
@@ -158,7 +164,7 @@ internal class MiPushRuntimeRegistrationExecutionAdapter(
     }
 
     private fun registrationAllowed(packageName: String): Boolean {
-        val row = RegisteredApplicationDb.getRegisteredApplication(packageName) ?: return true
+        val row = registrationStore.getRegisteredApplication(packageName, currentUserId()) ?: return true
         return RegistrationPolicyGate.decide(row.type, row.blocked) == RegistrationPolicyDecision.Allow
     }
 

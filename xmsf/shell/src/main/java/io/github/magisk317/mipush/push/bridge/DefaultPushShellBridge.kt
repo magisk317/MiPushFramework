@@ -24,6 +24,10 @@ import com.xiaomi.xmsf.stock.StockSurfaceSupport
 import org.apache.thrift.TBase
 
 object DefaultPushShellBridge : PushShellBridge {
+    override fun currentUserId(): Int = io.github.magisk317.mipush.service.RegistrationDataStoreHolder.current.currentUserId()
+
+    override fun registeredApplication(packageName: String, userId: Int): RuntimeRegisteredApplicationRow? =
+        io.github.magisk317.mipush.service.RegistrationDataStoreHolder.current.getRegisteredApplication(packageName, userId)
     override fun ensurePushServiceCreated(pushService: com.xiaomi.push.service.XMPushServiceCore) {
         XMPushServiceLifecycleBridge.ensureCreated(pushService)
     }
@@ -289,7 +293,7 @@ object DefaultPushShellBridge : PushShellBridge {
 
     override fun flushAppAbsentBeforeRegister(context: Context, packageName: String): Boolean {
         if (io.github.magisk317.mipush.service.RegistrationRevocationJournal.hasPending(
-                context, packageName, Utils.requireValidUserId(Utils.myUserId()),
+                context, packageName, io.github.magisk317.mipush.service.RegistrationDataStoreHolder.current.currentUserId(),
             )) return false
         val pending = context.getSharedPreferences(PENDING_APP_ABSENT_PREFS, 0)
         if (!pending.contains(packageName)) return true

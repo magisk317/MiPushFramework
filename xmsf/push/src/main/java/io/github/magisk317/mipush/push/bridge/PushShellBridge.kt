@@ -47,6 +47,8 @@ interface PushShellPayloadBridge {
 }
 
 interface PushShellRegistrationBridge {
+    fun currentUserId(): Int
+    fun registeredApplication(packageName: String, userId: Int): RuntimeRegisteredApplicationRow?
     fun updateRegistrationState(application: RuntimeRegisteredApplicationRow, nextType: Int)
     fun forgetPendingRegistration(context: Context, packageName: String)
     fun queuePendingAppAbsent(context: Context, packageName: String, appId: String)
@@ -87,6 +89,11 @@ object PushShellBridgeHolder {
 
     @JvmStatic
     fun peek(): PushShellBridge? = installed
+
+    @JvmStatic
+    fun resetForTests() {
+        installed = null
+    }
 
     @JvmStatic
     fun require(): PushShellBridge = checkNotNull(installed) {

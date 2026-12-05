@@ -9,7 +9,6 @@ import androidx.core.app.NotificationCompat
 import com.xiaomi.push.service.PushConstants
 import com.xiaomi.push.service.XMPushServiceCore
 import com.xiaomi.xmsf.R
-import io.github.magisk317.mipush.common.utils.Utils
 import io.github.magisk317.mipush.manager.application.ManagerRegistrationResult
 import io.github.magisk317.mipush.platform.support.ManagerUiEntryPoints
 import io.github.magisk317.mipush.push.bridge.PushShellBridgeHolder
@@ -19,7 +18,6 @@ import io.github.magisk317.mipush.runtime.android.PackageRegistrationGuard
 import io.github.magisk317.mipush.runtime.core.RegistrationThrottle
 import io.github.magisk317.mipush.runtime.core.registration.RegistrationPolicyDecision
 import io.github.magisk317.mipush.runtime.core.registration.RegistrationPolicyGate
-import io.github.magisk317.mipush.runtime.store.db.RegisteredApplicationDb
 import io.github.magisk317.mipush.runtime.store.kmp.RegisteredAppType
 import io.github.magisk317.mipush.runtime.store.kmp.RuntimePendingRegistrationRow
 import io.github.magisk317.xposed.logging.XLog
@@ -31,19 +29,20 @@ object RegistrationApprovalCoordinator {
 
     fun intercept(context: Context, packageName: String?, payload: ByteArray?, envChanged: Boolean, envType: Int): Boolean {
         if (packageName.isNullOrBlank() || payload == null || payload.isEmpty()) return true
-        val userId = Utils.requireValidUserId(Utils.myUserId())
+        val dataStore = RegistrationDataStoreHolder.current
+        val userId = dataStore.currentUserId()
         return PackageRegistrationGuard.withPackage(packageName, userId) {
-            val row = RegisteredApplicationDb.getRegisteredApplication(packageName)
-                ?: RegisteredApplicationDb.registerApplication(packageName)
+            val row = dataStore.getRegisteredApplication(packageName, userId)
+                ?: dataStore.registerApplication(packageName, userId)
             when (RegistrationPolicyGate.decide(row.type, row.blocked)) {
                 RegistrationPolicyDecision.Allow -> {
-                    RegisteredApplicationDb.clearPendingRegistration(packageName, userId)
+                    dataStore.clearPendingRegistration(packageName, userId)
                     false
                 }
                 RegistrationPolicyDecision.Deny -> true
                 RegistrationPolicyDecision.Ask -> {
-                    val first = RegisteredApplicationDb.getPendingRegistration(packageName, userId) == null
-                    RegisteredApplicationDb.savePendingRegistration(
+                    val first = dataStore.getPendingRegistration(packageName, userId) == null
+                    dataStore.savePendingRegistration(
                         RuntimePendingRegistrationRow(userId, packageName, payload, envChanged, envType, System.currentTimeMillis()),
                     )
                     if (first) showPrompt(context, packageName)
@@ -58,21 +57,22 @@ object RegistrationApprovalCoordinator {
         if (type !in setOf(RegisteredAppType.ASK, RegisteredAppType.ALLOW, RegisteredAppType.DENY)) {
             return ManagerRegistrationResult(false, context.getString(R.string.registration_policy_invalid))
         }
-        val userId = Utils.requireValidUserId(Utils.myUserId())
+        val dataStore = RegistrationDataStoreHolder.current
+        val userId = dataStore.currentUserId()
         return PackageRegistrationGuard.withPackage(packageName, userId) {
             if (RegistrationRevocationJournal.hasPending(context, packageName, userId)) {
                 return@withPackage ManagerRegistrationResult(false, context.getString(R.string.unregister_cleanup_pending))
             }
-            RegisteredApplicationDb.getRegisteredApplication(packageName)
-                ?: RegisteredApplicationDb.registerApplication(packageName)
-            if (type == RegisteredAppType.ALLOW && RegisteredApplicationDb.getPendingRegistration(packageName, userId) != null) {
-                return@withPackage approveLocked(context, packageName, userId)
+            dataStore.getRegisteredApplication(packageName, userId)
+                ?: dataStore.registerApplication(packageName, userId)
+            if (type == RegisteredAppType.ALLOW && dataStore.getPendingRegistration(packageName, userId) != null) {
+                return@withPackage approveLocked(context, packageName, userId, dataStore)
             }
             if (type == RegisteredAppType.ALLOW &&
                 !PushShellBridgeHolder.registration().flushAppAbsentBeforeRegister(context, packageName)) {
                 return@withPackage ManagerRegistrationResult(false, context.getString(R.string.unregister_pending))
             }
-            val updated = RegisteredApplicationDb.setRegistrationPolicy(packageName, type, userId)
+            val updated = dataStore.setRegistrationPolicy(packageName, type, userId)
             if (updated && type != RegisteredAppType.ALLOW) {
                 PushRuntimePendingPacketStore.discardPackage(packageName, userId)
                 PushRuntimeRegistrationTaskStore.clear(packageName, userId)
@@ -83,20 +83,21 @@ object RegistrationApprovalCoordinator {
     }
 
     fun approve(context: Context, packageName: String): ManagerRegistrationResult {
-        val userId = Utils.requireValidUserId(Utils.myUserId())
-        return PackageRegistrationGuard.withPackage(packageName, userId) { approveLocked(context, packageName, userId) }
+        val dataStore = RegistrationDataStoreHolder.current
+        val userId = dataStore.currentUserId()
+        return PackageRegistrationGuard.withPackage(packageName, userId) { approveLocked(context, packageName, userId, dataStore) }
     }
 
-    private fun approveLocked(context: Context, packageName: String, userId: Int): ManagerRegistrationResult {
+    private fun approveLocked(context: Context, packageName: String, userId: Int, dataStore: RegistrationDataStore = RegistrationDataStoreHolder.current): ManagerRegistrationResult {
         if (RegistrationRevocationJournal.hasPending(context, packageName, userId)) {
             return ManagerRegistrationResult(false, context.getString(R.string.unregister_cleanup_pending))
         }
-        val pending = RegisteredApplicationDb.getPendingRegistration(packageName, userId)
+        val pending = dataStore.getPendingRegistration(packageName, userId)
             ?: return ManagerRegistrationResult(false, context.getString(R.string.registration_request_missing))
         if (!PushShellBridgeHolder.registration().flushAppAbsentBeforeRegister(context, packageName)) {
             return ManagerRegistrationResult(false, context.getString(R.string.unregister_pending))
         }
-        if (!RegisteredApplicationDb.setRegistrationPolicy(packageName, RegisteredAppType.ALLOW, userId, clearPending = false)) {
+        if (!dataStore.setRegistrationPolicy(packageName, RegisteredAppType.ALLOW, userId, clearPending = false)) {
             return ManagerRegistrationResult(false, context.getString(R.string.registration_policy_failed))
         }
         RegistrationThrottle.reset(packageName)
@@ -111,8 +112,8 @@ object RegistrationApprovalCoordinator {
             context.startService(intent) != null
         }.onFailure { XLog.w("RegistrationApproval: approved request dispatch failed", it) }.getOrDefault(false)
         if (!accepted) {
-            RegisteredApplicationDb.setRegistrationPolicy(packageName, RegisteredAppType.ASK, userId)
-            RegisteredApplicationDb.savePendingRegistration(pending)
+            dataStore.setRegistrationPolicy(packageName, RegisteredAppType.ASK, userId)
+            dataStore.savePendingRegistration(pending)
             return ManagerRegistrationResult(false, context.getString(R.string.registration_dispatch_failed))
         }
         dismissPrompt(context, packageName)

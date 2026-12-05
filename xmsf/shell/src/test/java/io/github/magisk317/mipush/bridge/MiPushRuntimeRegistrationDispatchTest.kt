@@ -3,10 +3,11 @@ package io.github.magisk317.mipush.bridge
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import io.github.magisk317.mipush.common.utils.Utils
 import io.github.magisk317.mipush.runtime.android.AndroidPushRuntime
+import io.github.magisk317.mipush.service.RegistrationDataStore
+import io.github.magisk317.mipush.runtime.store.kmp.RuntimePendingRegistrationRow
+import io.github.magisk317.mipush.runtime.store.kmp.RuntimeRegisteredApplicationRow
 import io.github.magisk317.mipush.runtime.android.PushRuntimeRegistrationTaskStore
-import io.github.magisk317.mipush.runtime.store.db.RegisteredApplicationDb
 import io.mockk.*
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -15,14 +16,20 @@ import org.junit.jupiter.api.Test
 
 class MiPushRuntimeRegistrationDispatchTest {
     private val context = mockk<Context>()
-    private val adapter = MiPushRuntimeRegistrationExecutionAdapter(context, mockk(relaxed = true))
+    private val store = object : RegistrationDataStore {
+        override fun currentUserId() = 0
+        override fun getRegisteredApplication(packageName: String, userId: Int) = null
+        override fun registerApplication(packageName: String, userId: Int) = error("unused")
+        override fun setRegistrationPolicy(packageName: String, type: Int, userId: Int, clearPending: Boolean) = true
+        override fun getPendingRegistration(packageName: String, userId: Int) = null
+        override fun savePendingRegistration(request: RuntimePendingRegistrationRow) = Unit
+        override fun clearPendingRegistration(packageName: String, userId: Int) = 0
+        override fun update(application: RuntimeRegisteredApplicationRow) = 1L
+    }
+    private val adapter = MiPushRuntimeRegistrationExecutionAdapter(context, mockk(relaxed = true), store)
 
     @BeforeEach
     fun setUp() {
-        mockkStatic(Utils::class, RegisteredApplicationDb::class)
-        every { Utils.myUserId() } returns 0
-        every { Utils.requireValidUserId(0) } returns 0
-        every { RegisteredApplicationDb.getRegisteredApplication("test.app") } returns null
         AndroidPushRuntime.clearStateForTests()
         PushRuntimeRegistrationTaskStore.clearForTests()
         PushRuntimeRegistrationTaskStore.cache("test.app", Intent("register"), "test", androidUserId = 0)
@@ -32,7 +39,7 @@ class MiPushRuntimeRegistrationDispatchTest {
     fun tearDown() {
         PushRuntimeRegistrationTaskStore.clearForTests()
         AndroidPushRuntime.clearStateForTests()
-        unmockkStatic(Utils::class, RegisteredApplicationDb::class)
+
     }
 
     @Test
