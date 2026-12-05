@@ -1,8 +1,8 @@
 package com.xiaomi.smack
 
 import android.content.Context
+import com.xiaomi.test.TestNetworkContext
 import android.os.SystemClock
-import com.xiaomi.channel.commonutils.network.Network
 import com.xiaomi.push.service.IPushRuntimeObserver
 import com.xiaomi.push.service.IPushServiceAction
 import com.xiaomi.push.service.PushShortConnectionPlan
@@ -21,7 +21,9 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.io.IOException
 import java.net.Socket
+import java.net.SocketAddress
 
 class SocketConnectionPolicyWiringTest {
     private lateinit var observer: IPushRuntimeObserver
@@ -30,14 +32,11 @@ class SocketConnectionPolicyWiringTest {
 
     @BeforeEach
     fun setUp() {
-        mockkStatic(Network::class)
         mockkStatic(SystemClock::class)
         every { SystemClock.elapsedRealtime() } returns 1_000L
-        every { Network.hasNetwork(any()) } returns true
-        every { Network.getActiveConnPoint(any()) } returns "wifi"
         observer = mockk(relaxed = true)
         action = mockk(relaxed = true)
-        context = mockk(relaxed = true)
+        context = TestNetworkContext(networkAvailable = true, wifi = true)
         every { action.runtimeObserver } returns observer
     }
 
@@ -124,10 +123,14 @@ class SocketConnectionPolicyWiringTest {
 
         override fun createSocket(): Socket {
             createdSocketCount += 1
-            return mockk(relaxed = true) {
-                if (socketFails) {
-                    every { connect(any(), any()) } throws java.io.IOException("connect failed")
-                }
+            return TestSocket(socketFails)
+        }
+
+        private class TestSocket(
+            private val fails: Boolean,
+        ) : Socket() {
+            override fun connect(endpoint: SocketAddress?, timeout: Int) {
+                if (fails) throw IOException("connect failed")
             }
         }
 
