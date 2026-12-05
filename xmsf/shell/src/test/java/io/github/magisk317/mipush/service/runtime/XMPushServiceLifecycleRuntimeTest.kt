@@ -1,28 +1,21 @@
 package io.github.magisk317.mipush.service.runtime
 
 import com.xiaomi.push.service.PushClientsManager
-import io.mockk.Runs
-import io.mockk.every
-import io.mockk.just
-import io.mockk.mockk
-import io.mockk.slot
-import io.mockk.verify
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 class XMPushServiceLifecycleRuntimeTest {
     @Test
     fun `product listener appends channel tracking without replacing stock listeners`() {
-        val manager = mockk<PushClientsManager>(relaxed = true)
-        val listener = slot<PushClientsManager.ClientChangeListener>()
+        val manager = newManager()
         val syncSources = mutableListOf<String>()
-        every { manager.addClientChangeListener(capture(listener)) } just Runs
         val runtime = XMPushServiceLifecycleRuntime(syncSources::add)
 
         runtime.configureClientChangeListener(manager)
-        listener.captured.onChange()
+        val listener = getRegisteredListener(manager)
+        listener.onChange()
 
-        verify(exactly = 0) { manager.removeAllClientChangeListeners() }
+        assertEquals(1, getRegisteredListeners(manager).size)
         assertEquals(
             listOf(
                 "XMPushServiceLifecycleRuntime.configureClientChangeListener",
@@ -34,20 +27,39 @@ class XMPushServiceLifecycleRuntimeTest {
 
     @Test
     fun `close removes only the product listener and blocks late callbacks`() {
-        val manager = mockk<PushClientsManager>(relaxed = true)
-        val listener = slot<PushClientsManager.ClientChangeListener>()
+        val manager = newManager()
         val syncSources = mutableListOf<String>()
-        every { manager.addClientChangeListener(capture(listener)) } just Runs
         val runtime = XMPushServiceLifecycleRuntime(syncSources::add)
         runtime.configureClientChangeListener(manager)
+        val listener = getRegisteredListener(manager)
 
         runtime.close()
-        listener.captured.onChange()
+        listener.onChange()
 
-        verify(exactly = 1) { manager.removeClientChangeListener(listener.captured) }
+        assertEquals(0, getRegisteredListeners(manager).size)
         assertEquals(
             listOf("XMPushServiceLifecycleRuntime.configureClientChangeListener"),
             syncSources,
         )
     }
+
+    private fun newManager(): PushClientsManager {
+        val constructor = PushClientsManager::class.java.getDeclaredConstructor()
+        constructor.isAccessible = true
+        return constructor.newInstance()
+    }
+
+    private fun getRegisteredListeners(manager: PushClientsManager): List<PushClientsManager.ClientChangeListener> {
+        val field = PushClientsManager::class.java.getDeclaredField("clients")
+        field.isAccessible = true
+        val collection = field.get(manager)
+        val listeners = collection.javaClass.getDeclaredField("clientChangeListeners")
+        listeners.isAccessible = true
+        @Suppress("UNCHECKED_CAST")
+        return (listeners.get(collection) as List<PushClientsManager.ClientChangeListener>).toList()
+    }
+
+    private fun getRegisteredListener(manager: PushClientsManager): PushClientsManager.ClientChangeListener =
+        getRegisteredListeners(manager).single()
+
 }
