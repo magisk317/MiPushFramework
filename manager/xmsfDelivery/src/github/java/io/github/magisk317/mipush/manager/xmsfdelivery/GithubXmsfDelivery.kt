@@ -63,9 +63,15 @@ class GithubXmsfDelivery(
         if (BuildConfig.DEBUG || BuildConfig.IS_CI_BUILD) {
             Log.i(TAG, "runtime channel: trackCi=$gate variant=${flavor.label}")
         }
+        val registryProbe = registryProbeFactory(flavor)
+        val ciProbe = if (gate) ciProbeFactory(flavor) else null
         return XmsfLatestProbeChain(
-            ciArtifacts = if (gate) ciProbeFactory(flavor) else null,
-            registry = registryProbeFactory(flavor),
+            ciArtifacts = ciProbe?.let { probe -> { hostCode, managerCode ->
+                probe.fetchLatestCompatible(hostCode, managerCode)
+            } },
+            registry = { hostCode, managerCode ->
+                registryProbe.fetchLatestCompatible(hostCode, managerCode)
+            },
         )
     }
 

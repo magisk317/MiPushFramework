@@ -1,7 +1,5 @@
 package io.github.magisk317.mipush.manager.xmsfdelivery
 
-import io.mockk.coEvery
-import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -13,26 +11,22 @@ class XmsfLatestProbeChainTest {
 
     @Test
     fun `ci artifacts answer wins and is flagged`() = runBlocking {
-        val ci = mockk<XmsfCiArtifactProbe>()
-        val registry = mockk<XmsfRuntimeLatestProbe>()
-        coEvery { ci.fetchLatestCompatible(any()) } returns manifest("1.1.1-20261022_025631")
+        val expected = manifest("1.1.1-20261022_025631")
+        val result = XmsfLatestProbeChain(
+            ciArtifacts = { _, _ -> expected },
+            registry = { _, _ -> error("registry must not be queried when CI answers") },
+        ).fetchLatestCompatible(HOST_VERSION_CODE)
 
-        val result = XmsfLatestProbeChain(ci, registry).fetchLatestCompatible(HOST_VERSION_CODE)
-
-        assertEquals("1.1.1-20261022_025631", result.manifest.versionName)
+        assertEquals(expected.versionName, result.manifest.versionName)
         assertTrue(result.fromCiArtifacts)
-        io.mockk.coVerify(exactly = 0) { registry.fetchLatestCompatible(any()) }
     }
 
     @Test
     fun `ci failure falls back to the registry`() = runBlocking {
-        val ci = mockk<XmsfCiArtifactProbe>()
-        val registry = mockk<XmsfRuntimeLatestProbe>()
-        coEvery { ci.fetchLatestCompatible(any()) } throws
-            IllegalStateException("ci artifacts probe failed: HTTP 404")
-        coEvery { registry.fetchLatestCompatible(any()) } returns manifest("1.1.0")
-
-        val result = XmsfLatestProbeChain(ci, registry).fetchLatestCompatible(HOST_VERSION_CODE)
+        val result = XmsfLatestProbeChain(
+            ciArtifacts = { _, _ -> error("ci artifacts probe failed: HTTP 404") },
+            registry = { _, _ -> manifest("1.1.0") },
+        ).fetchLatestCompatible(HOST_VERSION_CODE)
 
         assertEquals("1.1.0", result.manifest.versionName)
         assertFalse(result.fromCiArtifacts)
@@ -40,16 +34,12 @@ class XmsfLatestProbeChainTest {
 
     @Test
     fun `both tracks failing propagates the registry error`() = runBlocking {
-        val ci = mockk<XmsfCiArtifactProbe>()
-        val registry = mockk<XmsfRuntimeLatestProbe>()
-        coEvery { ci.fetchLatestCompatible(any()) } throws
-            IllegalStateException("ci artifacts probe failed: HTTP 404")
-        coEvery { registry.fetchLatestCompatible(any()) } throws
-            IllegalStateException("registry lists no xmsf-runtime packages")
-
         val error = assertThrows(IllegalStateException::class.java) {
             runBlocking {
-                XmsfLatestProbeChain(ci, registry).fetchLatestCompatible(HOST_VERSION_CODE)
+                XmsfLatestProbeChain(
+                    ciArtifacts = { _, _ -> error("ci artifacts probe failed: HTTP 404") },
+                    registry = { _, _ -> error("registry lists no xmsf-runtime packages") },
+                ).fetchLatestCompatible(HOST_VERSION_CODE)
             }
         }
 
@@ -58,11 +48,10 @@ class XmsfLatestProbeChainTest {
 
     @Test
     fun `absent ci probe goes straight to the registry`() = runBlocking {
-        val registry = mockk<XmsfRuntimeLatestProbe>()
-        coEvery { registry.fetchLatestCompatible(any()) } returns manifest("1.1.0")
-
-        val result = XmsfLatestProbeChain(ciArtifacts = null, registry = registry)
-            .fetchLatestCompatible(HOST_VERSION_CODE)
+        val result = XmsfLatestProbeChain(
+            ciArtifacts = null,
+            registry = { _, _ -> manifest("1.1.0") },
+        ).fetchLatestCompatible(HOST_VERSION_CODE)
 
         assertEquals("1.1.0", result.manifest.versionName)
         assertFalse(result.fromCiArtifacts)
