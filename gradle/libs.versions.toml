@@ -1,10 +1,10 @@
 [versions]
-compileSdk = "37.2"
+compileSdk = "38.0-beta1"
 minSdk = "28"
-targetSdk = "37"
+targetSdk = "38"
 java = "27"
 javaBytecode = "27"
-buildTools = "37.0.0"
+buildTools = "38.0.0-rc1"
 cmake = "4.1.2"
 ndk = "30.0.16248370"
 kotlin = "2.5.0"
