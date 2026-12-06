@@ -59,7 +59,7 @@ jobs:
           # does not fail CI while a real license failure still does.
           set +e
           set +o pipefail
-          yes | "$SDKMANAGER" --licenses >/dev/null
+          yes 2>/dev/null | "$SDKMANAGER" --licenses >/dev/null
           sdkmanager_status="${PIPESTATUS[1]}"
           set -o pipefail
           set -e
@@ -138,7 +138,7 @@ jobs:
           # does not fail CI while a real license failure still does.
           set +e
           set +o pipefail
-          yes | "$SDKMANAGER" --licenses >/dev/null
+          yes 2>/dev/null | "$SDKMANAGER" --licenses >/dev/null
           sdkmanager_status="${PIPESTATUS[1]}"
           set -o pipefail
           set -e
@@ -273,7 +273,7 @@ jobs:
           # does not fail CI while a real license failure still does.
           set +e
           set +o pipefail
-          yes | "$SDKMANAGER" --licenses >/dev/null
+          yes 2>/dev/null | "$SDKMANAGER" --licenses >/dev/null
           sdkmanager_status="${PIPESTATUS[1]}"
           set -o pipefail
           set -e
@@ -360,7 +360,7 @@ jobs:
           # does not fail CI while a real license failure still does.
           set +e
           set +o pipefail
-          yes | "$SDKMANAGER" --licenses >/dev/null
+          yes 2>/dev/null | "$SDKMANAGER" --licenses >/dev/null
           sdkmanager_status="${PIPESTATUS[1]}"
           set -o pipefail
           set -e
@@ -657,7 +657,7 @@ jobs:
           # does not fail CI while a real license failure still does.
           set +e
           set +o pipefail
-          yes | "$SDKMANAGER" --licenses >/dev/null
+          yes 2>/dev/null | "$SDKMANAGER" --licenses >/dev/null
           sdkmanager_status="${PIPESTATUS[1]}"
           set -o pipefail
           set -e
