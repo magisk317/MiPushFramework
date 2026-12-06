@@ -455,7 +455,7 @@ jobs:
     timeout-minutes: 45
     env:
       MAGISK_BUILD_TYPE: debug
-      MIPUSH_ZYGISK_REF: 99e862c4913242d9e236d157e7f970314da3a612
+      MIPUSH_ZYGISK_REF: 8767dd4db45ecb9f73df73e80ef89f9f2e318c7a
     steps:
       - name: Configure GitLab submodule credentials
         env:
