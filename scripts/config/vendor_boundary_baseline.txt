@@ -44,7 +44,6 @@
 # vendor StockAlarmManagerTimer fallback. The target is a com.xiaomi.* class-name string, so
 # it is invisible to the io.github.magisk317. scan by design; it is a sanctioned,
 # reflection-free-of-import compatibility seam documented in docs/architecture/vendor_boundary_audit.md.
-vendor/src/main/java/com/xiaomi/channel/commonutils/file/SDCardUtils.kt|import io.github.magisk317.xposed.logging.XLog
 vendor/src/main/java/com/xiaomi/channel/commonutils/logger/KermitLoggerCompat.kt|import io.github.magisk317.xposed.logging.XLog
 vendor/src/main/java/com/xiaomi/channel/commonutils/logger/MyLog.kt|import io.github.magisk317.xposed.logging.XLog
 vendor/src/main/java/com/xiaomi/channel/commonutils/misc/DateTimeHelper.kt|import io.github.magisk317.xposed.logging.XLog

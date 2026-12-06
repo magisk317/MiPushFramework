@@ -11,7 +11,6 @@ enum class AppPermissionType(val value: Int) {
     BLUETOOTH(5),
     BLUETOOTH_ADMIN(6),
     WRITE_OWNER_DATA(7),
-    WRITE_EXTERNAL_STORAGE(8),
     READ_PHONE_STATE(9),
     CALL_PHONE(10),
     READ_PHONE_SMS(11),
@@ -110,7 +109,6 @@ enum class AppPermissionType(val value: Int) {
     PERSISTENT_ACTIVITY(104),
     READ_CALENDAR(105),
     READ_CALL_LOG(106),
-    READ_EXTERNAL_STORAGE(107),
     READ_FRAME_BUFFER(108),
     READ_INPUT_STATE(109),
     READ_LOGS(110),
@@ -162,7 +160,6 @@ enum class AppPermissionType(val value: Int) {
                 5 -> BLUETOOTH
                 6 -> BLUETOOTH_ADMIN
                 7 -> WRITE_OWNER_DATA
-                8 -> WRITE_EXTERNAL_STORAGE
                 9 -> READ_PHONE_STATE
                 10 -> CALL_PHONE
                 11 -> READ_PHONE_SMS
@@ -261,7 +258,6 @@ enum class AppPermissionType(val value: Int) {
                 104 -> PERSISTENT_ACTIVITY
                 105 -> READ_CALENDAR
                 106 -> READ_CALL_LOG
-                107 -> READ_EXTERNAL_STORAGE
                 108 -> READ_FRAME_BUFFER
                 109 -> READ_INPUT_STATE
                 110 -> READ_LOGS

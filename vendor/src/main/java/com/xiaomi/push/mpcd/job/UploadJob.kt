@@ -75,7 +75,7 @@ class UploadJob(private val context: Context) : ScheduledJobManager.Job() {
     override fun getJobId(): String = "1"
 
     override fun run() {
-        val file = File(context.getExternalFilesDir(null), Constants.COLLECTED_DATA_FILENAME)
+        val file = File(context.filesDir, Constants.COLLECTED_DATA_FILENAME)
         if (!Network.isConnected(context)) {
             if (file.length() > 1863680) file.delete()
             return

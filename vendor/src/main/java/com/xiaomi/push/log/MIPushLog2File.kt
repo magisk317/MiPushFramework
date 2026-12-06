@@ -3,7 +3,6 @@ package com.xiaomi.push.log
 import android.content.Context
 import android.os.Handler
 import android.os.HandlerThread
-import com.xiaomi.channel.commonutils.file.SDCardUtils
 import com.xiaomi.channel.commonutils.logger.LoggerInterface
 import com.xiaomi.channel.commonutils.logger.KermitLoggerCompat
 import com.xiaomi.xmsf.vendor.runtime.BuildConfig
@@ -36,10 +35,7 @@ class MIPushLog2File(context: Context) : LoggerInterface {
         var bufferedWriter: BufferedWriter? = null
         try {
             if (mSDCardRootPath.isEmpty()) {
-                val externalFilesDir = sAppContext.getExternalFilesDir(null)
-                if (externalFilesDir != null) {
-                    mSDCardRootPath = externalFilesDir.absolutePath
-                }
+                mSDCardRootPath = sAppContext.filesDir.absolutePath
             }
             val logDir = File(mSDCardRootPath + MIPUSH_LOG_PATH)
             if ((!logDir.exists() || !logDir.isDirectory) && !logDir.mkdirs()) {
@@ -101,11 +97,7 @@ class MIPushLog2File(context: Context) : LoggerInterface {
             )
         }
         try {
-            if (SDCardUtils.isSDCardUseful()) {
-                writeLog2File()
-            } else {
-                KermitLoggerCompat.w(message = "SDCard is unavailable.", tag = mTag)
-            }
+            writeLog2File()
         } catch (e: Exception) {
             KermitLoggerCompat.e(message = "tryWriteLog failed", throwable = e, tag = mTag)
         }

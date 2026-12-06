@@ -39,22 +39,6 @@ object Logger {
     @JvmStatic
     fun getUserLogger(): LoggerInterface? = sUserLogger
 
-    private fun hasWritePermission(context: Context): Boolean {
-        return try {
-            val requestedPermissions = context.packageManager.getPackageInfo(
-                context.packageName,
-                CodedOutputStreamMicro.DEFAULT_BUFFER_SIZE
-            ).requestedPermissions
-            if (requestedPermissions == null) {
-                false
-            } else {
-                requestedPermissions.any { it == PermissionUtils.writeExternalStorage }
-            }
-        } catch (e: Exception) {
-            false
-        }
-    }
-
     @JvmStatic
     fun setLogger(context: Context, loggerInterface: LoggerInterface?) {
         sUserLogger = loggerInterface
@@ -65,10 +49,8 @@ object Logger {
     fun setPushLog(context: Context) {
         if (!BuildConfig.DEBUG && !BuildConfig.IS_CI_BUILD) return
         val hasUserLogger = sUserLogger != null
-        val hasWritePermission = if (sDisablePushLog) false else hasWritePermission(context)
-
         val userLogger = if (sDisablePushLog) null else if (hasUserLogger) sUserLogger else null
-        val logFile = if (hasWritePermission) MIPushLog2File(context) else null
+        val logFile = if (sDisablePushLog) null else MIPushLog2File(context)
 
         MyLog.setLogger(MIPushDebugLog(userLogger, logFile))
     }
