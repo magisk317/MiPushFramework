@@ -6,7 +6,7 @@ import android.os.Messenger
 import com.xiaomi.channel.commonutils.logger.MyLog
 import java.util.ArrayList
 
-class PushClientsManager private constructor() {
+open class PushClientsManager() {
     private val clients = PushClientsCollection()
 
     fun interface ClientChangeListener {
@@ -226,7 +226,7 @@ class PushClientsManager private constructor() {
         }
     }
 
-    fun addClientChangeListener(clientChangeListener: ClientChangeListener) {
+    open fun addClientChangeListener(clientChangeListener: ClientChangeListener) {
         synchronized(this) {
             clients.addClientChangeListener(clientChangeListener)
         }
@@ -246,7 +246,7 @@ class PushClientsManager private constructor() {
         }
     }
 
-    fun getActiveClientCount(): Int {
+    open fun getActiveClientCount(): Int {
         synchronized(this) {
             return clients.getActiveClientCount()
         }
@@ -307,7 +307,7 @@ class PushClientsManager private constructor() {
         }
     }
 
-    fun removeAllClientChangeListeners() {
+    open fun removeAllClientChangeListeners() {
         synchronized(this) {
             clients.removeAllClientChangeListeners()
         }

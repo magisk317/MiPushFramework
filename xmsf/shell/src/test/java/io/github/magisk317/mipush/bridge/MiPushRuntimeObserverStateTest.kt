@@ -1,6 +1,6 @@
 package io.github.magisk317.mipush.bridge
 
-import com.xiaomi.push.service.XMPushServiceCore
+import com.xiaomi.push.service.TestXMPushServiceCore
 import com.xiaomi.smack.Connection
 import io.mockk.every
 import io.mockk.mockk
@@ -13,8 +13,8 @@ class MiPushRuntimeObserverStateTest {
     @Test
     fun `replacing service drops active connection from previous binding`() {
         val state = MiPushRuntimeObserverState()
-        val firstService = mockk<XMPushServiceCore>(relaxed = true)
-        val secondService = mockk<XMPushServiceCore>(relaxed = true)
+        val firstService = TestXMPushServiceCore(mockk(relaxed = true))
+        val secondService = TestXMPushServiceCore(mockk(relaxed = true))
         val connection = mockk<Connection>(relaxed = true)
 
         state.replaceService(firstService)
@@ -29,7 +29,7 @@ class MiPushRuntimeObserverStateTest {
     @Test
     fun `clearing service drops binding and active connection`() {
         val state = MiPushRuntimeObserverState()
-        val service = mockk<XMPushServiceCore>(relaxed = true)
+        val service = TestXMPushServiceCore(mockk(relaxed = true))
         val connection = mockk<Connection>(relaxed = true)
 
         state.replaceService(service)
@@ -43,24 +43,21 @@ class MiPushRuntimeObserverStateTest {
     @Test
     fun `releasing stale connection does not clear current connection`() {
         val state = MiPushRuntimeObserverState()
-        val service = mockk<XMPushServiceCore>(relaxed = true)
+        val service = TestXMPushServiceCore(mockk(relaxed = true))
         val activeConnection = mockk<Connection>(relaxed = true)
         val staleConnection = mockk<Connection>(relaxed = true)
-        var currentConnection: Connection? = activeConnection
-        every { service.currentConnection } answers { currentConnection }
-        every { service.slimConnection } returns mockk(relaxed = true)
-        every { service.clearCurrentConnection() } answers { currentConnection = null }
+        service.currentConnection = activeConnection
 
         state.replaceService(service)
         state.setActiveConnection(activeConnection)
         state.releaseConnection(staleConnection)
 
         assertSame(service, state.activeServiceFor(activeConnection))
-        verify(exactly = 0) { service.clearCurrentConnection() }
+        assertSame(activeConnection, service.currentConnection)
 
         state.releaseConnection(activeConnection)
 
         assertNull(state.activeServiceFor(activeConnection))
-        verify(exactly = 1) { service.clearCurrentConnection() }
+        assertNull(service.currentConnection)
     }
 }

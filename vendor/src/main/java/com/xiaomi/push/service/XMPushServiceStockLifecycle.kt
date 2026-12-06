@@ -60,7 +60,7 @@ class XMPushServiceStockLifecycle(
         manager.removeAllClientChangeListeners()
         manager.addClientChangeListener {
             val plan = service.runtimeObserver.resolveClientChangePlan(
-                activeClientCount = manager.getActiveClientCount(),
+                activeClientCount = service.activeClientCount(manager),
                 shouldUpdateAlarm = true
             )
             if (plan.shouldUpdateAlarm) service.updateAlarmTimer()
@@ -85,7 +85,7 @@ class XMPushServiceStockLifecycle(
         // SUSPENDED or UNKNOWN.
         if (dependencies.isNetworkStateDeferred(service)) return
 
-        service.slimConnection.clearCachedStatus()
+        service.clearSlimConnectionCache()
         val plan = service.runtimeObserver.resolveNetworkChangedPlan(
             hasNetwork = dependencies.hasNetwork(service),
             isNetworkDeferred = false,
@@ -96,14 +96,14 @@ class XMPushServiceStockLifecycle(
         )
         service.runtimeObserver.onChannelEvent(null, plan.eventAction, "XMPushServiceStockLifecycle.networkChanged")
         if (plan.shouldResetConnection) {
-            service.jobController.removeJobs(XMPushServiceJob.TYPE_CONNECT)
+            service.removeConnectJobs()
             service.executeJob(ResetConnectionJob(service))
         }
         if (plan.shouldCheckAlive) { service.checkAlive(false) }
         if (plan.shouldConnect) {
             // 避免频繁网络变化导致 ConnectJob 被反复移除/重加而无法执行。
             // 如果队列中已有待执行的 ConnectJob，则不再重复调度。
-            if (!service.jobController.hasJob(XMPushServiceJob.TYPE_CONNECT)) {
+            if (!service.hasConnectJob()) {
                 service.executeJob(ConnectJob(service))
             }
         }

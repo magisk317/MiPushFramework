@@ -176,10 +176,7 @@ class XMPushServiceConnectionDelegate(
                     "current=${service.currentConnection?.hashCode()} " +
                     "network=${Network.getActiveNetworkSnapshot(service)}",
             )
-            slimConnection.addPacketListener(
-                service.servicePacketListener,
-                PacketFilter { true },
-            )
+            service.addSlimPacketListener()
             slimConnection.connect()
             service.currentConnection = slimConnection
             // TCP/reader 初始化完成后，仍可能等待服务端 challenge；避免握手卡死时永久阻塞重连。

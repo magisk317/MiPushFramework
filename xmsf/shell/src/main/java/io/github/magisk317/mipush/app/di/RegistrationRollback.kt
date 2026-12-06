@@ -1,7 +1,7 @@
 package io.github.magisk317.mipush.app.di
 
 import io.github.magisk317.mipush.runtime.android.PackageRegistrationGuard
-import io.github.magisk317.mipush.runtime.store.db.RegisteredApplicationDb
+import io.github.magisk317.mipush.service.RegistrationDataStoreHolder
 import io.github.magisk317.mipush.runtime.store.kmp.RegisteredAppRegisteredType
 import io.github.magisk317.mipush.runtime.store.kmp.RegisteredAppType
 import io.github.magisk317.mipush.runtime.store.kmp.RuntimePendingRegistrationRow
@@ -30,14 +30,15 @@ internal data class ForceRegistrationAdmission(
 /** Clear stale confirmation before launch; only a new result can confirm this attempt. */
 internal fun prepareForceRegistrationAdmission(packageName: String, userId: Int): ForceRegistrationAdmission? =
     PackageRegistrationGuard.withPackage(packageName, userId) {
-        val previous = RegisteredApplicationDb.getRegisteredApplication(packageName)
-            ?: RegisteredApplicationDb.registerApplication(packageName)
-        val pending = RegisteredApplicationDb.getPendingRegistration(packageName, userId)
-        if (!RegisteredApplicationDb.setRegistrationPolicy(packageName, RegisteredAppType.ALLOW, userId)) {
+        val store = RegistrationDataStoreHolder.current
+        val previous = store.getRegisteredApplication(packageName, userId)
+            ?: store.registerApplication(packageName, userId)
+        val pending = store.getPendingRegistration(packageName, userId)
+        if (!store.setRegistrationPolicy(packageName, RegisteredAppType.ALLOW, userId)) {
             return@withPackage null
         }
-        val allowed = RegisteredApplicationDb.getRegisteredApplication(packageName) ?: return@withPackage null
-        RegisteredApplicationDb.update(allowed.copy(registeredType = RegisteredAppRegisteredType.Unregistered))
+        val allowed = store.getRegisteredApplication(packageName, userId) ?: return@withPackage null
+        store.update(allowed.copy(registeredType = RegisteredAppRegisteredType.Unregistered))
         ForceRegistrationAdmission(previous, pending, PackageRegistrationGuard.policyVersion(packageName, userId))
     }
 
@@ -48,7 +49,8 @@ internal fun restoreForceRegistrationAdmission(admission: ForceRegistrationAdmis
         if (PackageRegistrationGuard.policyVersion(previous.packageName, previous.userId) != admission.policyVersion) {
             return@withPackage
         }
-        val latest = RegisteredApplicationDb.getRegisteredApplication(previous.packageName) ?: return@withPackage
+        val store = RegistrationDataStoreHolder.current
+        val latest = store.getRegisteredApplication(previous.packageName, previous.userId) ?: return@withPackage
         if (latest.registeredType == RegisteredAppRegisteredType.Registered) return@withPackage
         val previousPolicy = when {
             previous.blocked -> RegisteredAppType.DENY
@@ -56,11 +58,11 @@ internal fun restoreForceRegistrationAdmission(admission: ForceRegistrationAdmis
             previous.type == RegisteredAppType.ALLOW || previous.type == RegisteredAppType.ALLOW_ONCE -> RegisteredAppType.ALLOW
             else -> RegisteredAppType.DENY
         }
-        if (!RegisteredApplicationDb.setRegistrationPolicy(previous.packageName, previousPolicy, previous.userId)) {
+        if (!store.setRegistrationPolicy(previous.packageName, previousPolicy, previous.userId)) {
             return@withPackage
         }
-        val restored = RegisteredApplicationDb.getRegisteredApplication(previous.packageName) ?: return@withPackage
-        RegisteredApplicationDb.update(restored.copy(registeredType = previous.registeredType))
-        if (admission.pending != null) RegisteredApplicationDb.savePendingRegistration(admission.pending)
+        val restored = store.getRegisteredApplication(previous.packageName, previous.userId) ?: return@withPackage
+        store.update(restored.copy(registeredType = previous.registeredType))
+        if (admission.pending != null) store.savePendingRegistration(admission.pending)
     }
 }

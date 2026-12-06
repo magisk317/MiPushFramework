@@ -14,11 +14,13 @@ class ManagerConfigurationCatalogRuntimeReaderTest {
     @Test
     fun `missing cache and failed fetch remains a failed read`() {
         val source = ConfigRemoteSource(repository = "github:example/configs", branch = "main")
-        val catalogService = mockk<ConfigCatalogService>()
-        val syncStateStore = mockk<ConfigSyncStateStore>()
-        coEvery { catalogService.getRemoteSource() } returns source
-        coEvery { syncStateStore.getCachedCatalog(source) } returns null
-        coEvery { catalogService.fetchCatalog(source) } throws IOException("offline")
+        val catalogService = object : ConfigCatalogService(mockk(relaxed = true)) {
+            override suspend fun getRemoteSource() = source
+            override suspend fun fetchCatalog(source: ConfigRemoteSource): io.github.magisk317.mipush.core.configuration.RemoteConfigCatalog = throw IOException("offline")
+        }
+        val syncStateStore = object : ConfigSyncStateStore(mockk(relaxed = true)) {
+            override suspend fun getCachedCatalog(source: ConfigRemoteSource) = null
+        }
 
         assertThrows(IOException::class.java) {
             runBlocking {

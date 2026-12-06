@@ -1,7 +1,8 @@
 package io.github.magisk317.mipush.app.di
 
 import io.github.magisk317.mipush.runtime.android.PackageRegistrationGuard
-import io.github.magisk317.mipush.runtime.store.db.RegisteredApplicationDb
+import io.github.magisk317.mipush.service.RegistrationDataStore
+import io.github.magisk317.mipush.service.RegistrationDataStoreHolder
 import io.github.magisk317.mipush.runtime.store.kmp.RegisteredAppRegisteredType
 import io.github.magisk317.mipush.runtime.store.kmp.RegisteredAppType
 import io.github.magisk317.mipush.runtime.store.kmp.RuntimePendingRegistrationRow
@@ -20,22 +21,20 @@ class ForceRegistrationAdmissionTest {
 
     @BeforeEach
     fun setUp() {
-        mockkStatic(RegisteredApplicationDb::class)
-        every { RegisteredApplicationDb.getRegisteredApplication(packageName) } answers { row }
-        every { RegisteredApplicationDb.getPendingRegistration(packageName, userId) } answers { pending }
-        every { RegisteredApplicationDb.update(any()) } answers { row = firstArg(); 1L }
-        every { RegisteredApplicationDb.savePendingRegistration(any()) } answers { pending = firstArg() }
-        every { RegisteredApplicationDb.setRegistrationPolicy(packageName, any(), userId, any()) } answers {
-            val type = secondArg<Int>()
-            row = row.copy(type = type, blocked = type == RegisteredAppType.DENY)
-            if (type != RegisteredAppType.ASK && arg<Boolean>(3)) pending = null
-            PackageRegistrationGuard.recordPolicyMutation(packageName, userId)
-            true
+        RegistrationDataStoreHolder.current = object : RegistrationDataStore {
+            override fun currentUserId() = userId
+            override fun getRegisteredApplication(packageName: String, userId: Int) = row
+            override fun registerApplication(packageName: String, userId: Int) = row
+            override fun setRegistrationPolicy(packageName: String, type: Int, userId: Int, clearPending: Boolean): Boolean { row = row.copy(type=type, blocked=type == RegisteredAppType.DENY); if (type != RegisteredAppType.ASK && clearPending) pending=null; PackageRegistrationGuard.recordPolicyMutation(packageName,userId); return true }
+            override fun getPendingRegistration(packageName: String, userId: Int) = pending
+            override fun savePendingRegistration(request: RuntimePendingRegistrationRow) { pending=request }
+            override fun clearPendingRegistration(packageName: String, userId: Int) = 0
+            override fun update(application: RuntimeRegisteredApplicationRow): Long { row=application; return 1L }
         }
     }
 
     @AfterEach
-    fun tearDown() = unmockkStatic(RegisteredApplicationDb::class)
+    fun tearDown() = RegistrationDataStoreHolder.resetForTests()
 
     @Test
     fun `existing registered state cannot confirm a new force registration`() {
@@ -67,7 +66,7 @@ class ForceRegistrationAdmissionTest {
     fun `new explicit automatic choice survives failure of an older temporary admission`() {
         row = application().copy(type = RegisteredAppType.DENY, blocked = true)
         val admission = requireNotNull(prepareForceRegistrationAdmission(packageName, userId))
-        RegisteredApplicationDb.setRegistrationPolicy(packageName, RegisteredAppType.ALLOW, userId)
+        RegistrationDataStoreHolder.current.setRegistrationPolicy(packageName, RegisteredAppType.ALLOW, userId)
 
         restoreForceRegistrationAdmission(admission)
 
@@ -78,7 +77,7 @@ class ForceRegistrationAdmissionTest {
     @Test
     fun `new denial survives failure of an older temporary admission`() {
         val admission = requireNotNull(prepareForceRegistrationAdmission(packageName, userId))
-        RegisteredApplicationDb.setRegistrationPolicy(packageName, RegisteredAppType.DENY, userId)
+        RegistrationDataStoreHolder.current.setRegistrationPolicy(packageName, RegisteredAppType.DENY, userId)
 
         restoreForceRegistrationAdmission(admission)
 

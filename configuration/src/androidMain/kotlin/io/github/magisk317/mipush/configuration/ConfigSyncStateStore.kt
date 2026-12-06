@@ -16,7 +16,7 @@ import io.github.magisk317.mipush.core.configuration.RemoteConfigCatalog
 import io.github.magisk317.mipush.core.configuration.ConfigSyncState
 import io.github.magisk317.mipush.common.utils.Utils
 
-class ConfigSyncStateStore constructor(
+open class ConfigSyncStateStore constructor(
     private val context: Context,
     private val observer: ConfigSyncObserver = ConfigSyncObserver.None,
 ) {
@@ -31,7 +31,7 @@ class ConfigSyncStateStore constructor(
         stateLock.withLock { loadState().directories[directoryUri].orEmpty() }
     }
 
-    suspend fun getCachedCatalog(remoteSource: ConfigRemoteSource): RemoteConfigCatalog? = withContext(Dispatchers.IO) {
+    open suspend fun getCachedCatalog(remoteSource: ConfigRemoteSource): RemoteConfigCatalog? = withContext(Dispatchers.IO) {
         stateLock.withLock { loadState().cachedCatalogs[remoteSource.cacheKey] }
     }
 
@@ -55,7 +55,7 @@ class ConfigSyncStateStore constructor(
         observer.onRecordsUpserted(list.size)
     }
 
-    suspend fun cacheCatalog(remoteSource: ConfigRemoteSource, catalog: RemoteConfigCatalog) = withContext(Dispatchers.IO) {
+    open suspend fun cacheCatalog(remoteSource: ConfigRemoteSource, catalog: RemoteConfigCatalog) = withContext(Dispatchers.IO) {
         stateLock.withLock {
             val state = loadState()
             saveState(
