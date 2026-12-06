@@ -25,7 +25,18 @@ class ForceRegistrationAdmissionTest {
             override fun currentUserId() = userId
             override fun getRegisteredApplication(packageName: String, userId: Int) = row
             override fun registerApplication(packageName: String, userId: Int) = row
-            override fun setRegistrationPolicy(packageName: String, type: Int, userId: Int, clearPending: Boolean): Boolean { row = row.copy(type=type, blocked=type == RegisteredAppType.DENY); if (type != RegisteredAppType.ASK && clearPending) pending=null; PackageRegistrationGuard.recordPolicyMutation(packageName,userId); return true }
+            override fun setRegistrationPolicy(
+                packageName: String,
+                type: Int,
+                userId: Int,
+                clearPending: Boolean,
+            ): Boolean {
+                row = row.copy(type = type, blocked = type == RegisteredAppType.DENY)
+                if (type != RegisteredAppType.ASK && clearPending) pending = null
+                PackageRegistrationGuard.recordPolicyMutation(packageName, userId)
+                return true
+            }
+
             override fun getPendingRegistration(packageName: String, userId: Int) = pending
             override fun savePendingRegistration(request: RuntimePendingRegistrationRow) { pending=request }
             override fun clearPendingRegistration(packageName: String, userId: Int) = 0

@@ -49,7 +49,7 @@ class JobScheduler {
         }
     }
 
-    open fun executeJobDelayed(job: Job, delayMs: Long) {
+    fun executeJobDelayed(job: Job, delayMs: Long) {
         require(delayMs >= 0) { "delay < 0: $delayMs" }
         scheduleImpl(job, delayMs)
     }
@@ -63,7 +63,7 @@ class JobScheduler {
         throw RejectedExecutionException("Run job outside job thread")
     }
 
-    open fun hasJob(type: Int): Boolean {
+    fun hasJob(type: Int): Boolean {
         synchronized(impl) {
             return impl.tasks().hasJob(type)
         }
@@ -98,7 +98,7 @@ class JobScheduler {
         }
     }
 
-    open fun removeJobs(type: Int) {
+    fun removeJobs(type: Int) {
         synchronized(impl) {
             impl.tasks().removeJobs(type)
         }
