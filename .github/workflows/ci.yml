@@ -54,7 +54,18 @@ jobs:
             echo "::error::sdkmanager not found; cannot accept Android SDK licenses"
             exit 1
           fi
+          # sdkmanager exits after the last prompt; yes then receives SIGPIPE.
+          # Capture sdkmanager's status explicitly so that expected writer exit
+          # does not fail CI while a real license failure still does.
+          set +e
+          set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
+          sdkmanager_status="${PIPESTATUS[1]}"
+          set -o pipefail
+          set -e
+          if [ "$sdkmanager_status" -ne 0 ]; then
+            exit "$sdkmanager_status"
+          fi
       - name: Detekt
         uses: ./.magisk-ci-toolkit/.github/actions/run-gradle-with-retry
         with:
@@ -122,7 +133,18 @@ jobs:
             echo "::error::sdkmanager not found; cannot accept Android SDK licenses"
             exit 1
           fi
+          # sdkmanager exits after the last prompt; yes then receives SIGPIPE.
+          # Capture sdkmanager's status explicitly so that expected writer exit
+          # does not fail CI while a real license failure still does.
+          set +e
+          set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
+          sdkmanager_status="${PIPESTATUS[1]}"
+          set -o pipefail
+          set -e
+          if [ "$sdkmanager_status" -ne 0 ]; then
+            exit "$sdkmanager_status"
+          fi
       - name: Decode keystore for the signing plugin
         run: |
           set -euo pipefail
@@ -246,7 +268,18 @@ jobs:
             echo "::error::sdkmanager not found; cannot accept Android SDK licenses"
             exit 1
           fi
+          # sdkmanager exits after the last prompt; yes then receives SIGPIPE.
+          # Capture sdkmanager's status explicitly so that expected writer exit
+          # does not fail CI while a real license failure still does.
+          set +e
+          set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
+          sdkmanager_status="${PIPESTATUS[1]}"
+          set -o pipefail
+          set -e
+          if [ "$sdkmanager_status" -ne 0 ]; then
+            exit "$sdkmanager_status"
+          fi
       - name: Derive the GitLab-equivalent ref slug
         id: slug
         shell: bash
@@ -322,7 +355,18 @@ jobs:
             echo "::error::sdkmanager not found; cannot accept Android SDK licenses"
             exit 1
           fi
+          # sdkmanager exits after the last prompt; yes then receives SIGPIPE.
+          # Capture sdkmanager's status explicitly so that expected writer exit
+          # does not fail CI while a real license failure still does.
+          set +e
+          set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
+          sdkmanager_status="${PIPESTATUS[1]}"
+          set -o pipefail
+          set -e
+          if [ "$sdkmanager_status" -ne 0 ]; then
+            exit "$sdkmanager_status"
+          fi
       - name: Require release signing
         if: env.HAS_RELEASE_SIGNING != 'true'
         run: |
@@ -608,7 +652,18 @@ jobs:
             echo "::error::sdkmanager not found; cannot accept Android SDK licenses"
             exit 1
           fi
+          # sdkmanager exits after the last prompt; yes then receives SIGPIPE.
+          # Capture sdkmanager's status explicitly so that expected writer exit
+          # does not fail CI while a real license failure still does.
+          set +e
+          set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
+          sdkmanager_status="${PIPESTATUS[1]}"
+          set -o pipefail
+          set -e
+          if [ "$sdkmanager_status" -ne 0 ]; then
+            exit "$sdkmanager_status"
+          fi
       - name: Verify shared compat
         run: |
           set -euo pipefail
