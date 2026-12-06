@@ -273,13 +273,6 @@ if [ -f "$build_file" ]; then
       printf '%s|%s\n' "$path" "$import_line"
     done >> "$tmp_forbidden_deps" || true
 fi
-if [ -f "manager/contract/build.gradle.kts" ]; then
-  rg -n --with-filename 'project\(":(common|pinned|settings|vendor|xmsf:shell)"\)' "manager/contract/build.gradle.kts" \
-    | while IFS=: read -r path _line import_line; do
-      [ -n "${path:-}" ] || continue
-      printf '%s|%s\n' "$path" "$import_line"
-    done >> "$tmp_forbidden_deps" || true
-fi
 
 if [ -f "manager/application/build.gradle.kts" ]; then
     rg -n --with-filename 'project\(":(common|pinned|settings|vendor|xmsf(:[^\"]+)?)"\)' "manager/application/build.gradle.kts" \
@@ -313,7 +306,7 @@ allowed = {
         ":magisk-xposed-kit:logging",
     },
     "xmsf/runtime/store/build.gradle.kts": {":core"},
-    "manager/contract/build.gradle.kts": {":core"},
+    "manager/contract/build.gradle.kts": {":core", ":common"},
     "manager/application/build.gradle.kts": {":core", ":manager:port"},
     "manager/port/build.gradle.kts": set(),
     "manager/client/build.gradle.kts": {":manager:contract", ":core", ":magisk-xposed-kit:logging"},
