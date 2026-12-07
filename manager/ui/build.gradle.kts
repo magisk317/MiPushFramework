@@ -33,12 +33,19 @@ val navigationPerformancePropertyTests = tasks.register("navigationPerformancePr
     )
 }
 
+val managerKoinGraphVerification = tasks.register("verifyManagerKoinGraph") {
+    group = "verification"
+    description = "Resolves every Manager Koin definition during unit-test verification."
+    dependsOn("testGithubDebugUnitTest")
+}
+
 val navigationPerformanceVerification = tasks.register("verifyNavigationPerformance") {
     group = "verification"
     description = "Runs compile, unit/property, and Runtime_Boundary checks before device acceptance."
     dependsOn(
         ":magisk-ui-kit:compileAndroidMain",
         navigationPerformancePropertyTests,
+        managerKoinGraphVerification,
         ":verifyModuleBoundaries",
     )
 }
@@ -76,6 +83,7 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockk)
+    testImplementation(libs.koin.test)
     testRuntimeOnly(libs.junit.platform.launcher)
 
     implementation(libs.libsu.core)
