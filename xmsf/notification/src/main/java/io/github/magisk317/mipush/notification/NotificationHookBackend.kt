@@ -482,6 +482,9 @@ object NotificationHookBackend {
             BackendLog.d(TAG, "getNotificationChannels nms count=${list?.size} pkg=$packageName uid=$uid")
             // HyperOS may redact foreign-package channel names via NMS ("订阅今...").
             // Prefer full names from dumpsys when available.
+            if (!needsRootChannelNameEnrichment(list.orEmpty().map { it?.name?.toString().orEmpty() })) {
+                return@runSystemCall list
+            }
             enrichChannelNamesFromRoot(packageName, uid, list)
         }
     }
@@ -490,6 +493,9 @@ object NotificationHookBackend {
      * HyperOS/NMS may return redacted channel names for cross-package queries (e.g. "订阅今...").
      * Merge full names parsed from root dumpsys by channel id when they look better.
      */
+    internal fun needsRootChannelNameEnrichment(channelNames: List<String>): Boolean =
+        channelNames.any(::looksEllipsizedChannelName)
+
     private fun enrichChannelNamesFromRoot(
         packageName: String,
         packageUid: Int,

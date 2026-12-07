@@ -35,9 +35,12 @@ object NotificationRootFallback {
     // 记录列表逐行查询会在极短时间内对同一/多个包发起大量查询，这里用短 TTL 缓存整份 dump，
     // 把 root 往返从"每行一次"压到"每个 TTL 窗口一次"，并按包缓存解析结果避免同屏重复解析。
     private const val DUMP_TTL_MS = 3_000L
+    private const val DUMP_TIMEOUT_MS = 1_000L
+    private const val DUMP_FAILURE_COOLDOWN_MS = 10_000L
     private data class DumpSnapshot(val capturedAt: Long, val output: String)
     private val dumpLock = Any()
     @Volatile private var dumpSnapshot: DumpSnapshot? = null
+    @Volatile private var dumpFailureUntilMs = 0L
     private data class PackageIdentity(val packageName: String, val uid: Int?)
     private val channelParseCache =
         java.util.concurrent.ConcurrentHashMap<PackageIdentity, List<NotificationChannel?>>()
@@ -47,13 +50,20 @@ object NotificationRootFallback {
     /** 返回当前有效的 dumpsys 快照；过期则刷新一次并清空解析缓存。返回 null 表示 root 取数失败。 */
     private fun currentDump(): String? {
         val now = System.currentTimeMillis()
+        if (now < dumpFailureUntilMs) return null
         dumpSnapshot?.let { if (now - it.capturedAt < DUMP_TTL_MS) return it.output }
         synchronized(dumpLock) {
             val cached = dumpSnapshot
             val inner = System.currentTimeMillis()
+            if (inner < dumpFailureUntilMs) return null
             if (cached != null && inner - cached.capturedAt < DUMP_TTL_MS) return cached.output
             // Prefer --noredact: plain dumpsys ellipsizes cross-package channel names on HyperOS.
-            val fresh = readNotificationServiceDump(::execDumpsys) ?: return null
+            val fresh = readNotificationServiceDump(::execDumpsys)
+            if (fresh == null) {
+                dumpFailureUntilMs = inner + DUMP_FAILURE_COOLDOWN_MS
+                return null
+            }
+            dumpFailureUntilMs = 0L
             dumpSnapshot = DumpSnapshot(inner, fresh)
             channelParseCache.clear()
             groupParseCache.clear()
@@ -76,6 +86,7 @@ object NotificationRootFallback {
     fun invalidateCache() {
         synchronized(dumpLock) {
             dumpSnapshot = null
+            dumpFailureUntilMs = 0L
             channelParseCache.clear()
             groupParseCache.clear()
         }
@@ -180,7 +191,7 @@ object NotificationRootFallback {
     }
 
     private fun execDumpsys(command: String): String? {
-        val result = AppRootAccessFacade.runRootCommand(command)
+        val result = AppRootAccessFacade.runRootCommand(command, timeoutMs = DUMP_TIMEOUT_MS)
         if (!result.isSuccess) {
             val error = result.stderrText.ifBlank { result.stdoutText }.ifBlank { "unknown" }
             RootLog.w(TAG, "dumpsys failed: $command, exit=${result.exitCode}, err=$error")

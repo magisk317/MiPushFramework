@@ -223,7 +223,7 @@ internal class NotificationManagerChannelNameProber(
 }
 
 object RuntimeNotificationChannelNameEnricher {
-    private const val DUMP_TIMEOUT_MILLIS = 12_000L
+    private const val DUMP_TIMEOUT_MILLIS = 1_000L
 
     private val delegate = NotificationChannelNameRuntimeEnricher.create(
         dumpProvider = {

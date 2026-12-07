@@ -44,6 +44,14 @@ class NotificationHookBridgeContractTest {
     }
 
     @Test
+    fun `root name enrichment is required only for truncated channel names`() {
+        assertFalse(NotificationHookBackend.needsRootChannelNameEnrichment(listOf("Messages")))
+        assertTrue(NotificationHookBackend.needsRootChannelNameEnrichment(listOf("Updates\u2026")))
+        assertTrue(NotificationHookBackend.needsRootChannelNameEnrichment(listOf("Updates...")))
+        assertFalse(NotificationHookBackend.needsRootChannelNameEnrichment(emptyList()))
+    }
+
+    @Test
     fun `notification optional probes preserve missing method for fallback`() {
         val source = resolveSource(
             "src/main/java/io/github/magisk317/mipush/notification/NotificationHookBackend.kt",
