@@ -19,7 +19,7 @@ class ManagerConfigurationCatalogRuntimeReaderTest {
             override suspend fun fetchCatalog(source: ConfigRemoteSource): io.github.magisk317.mipush.core.configuration.RemoteConfigCatalog = throw IOException("offline")
         }
         val syncStateStore = object : ConfigSyncStateStore(mockk(relaxed = true)) {
-            override suspend fun getCachedCatalog(source: ConfigRemoteSource) = null
+            override suspend fun getCachedCatalog(remoteSource: ConfigRemoteSource) = null
         }
 
         assertThrows(IOException::class.java) {

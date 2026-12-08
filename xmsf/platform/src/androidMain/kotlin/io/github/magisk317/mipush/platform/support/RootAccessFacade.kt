@@ -5,6 +5,7 @@ import com.topjohnwu.superuser.Shell
 import io.github.magisk317.mipush.common.utils.logI
 import io.github.magisk317.mipush.common.utils.logW
 import io.github.magisk317.mipush.utils.PrivilegeElevator
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import io.github.magisk317.mipush.common.logging.StableLogTag
 
@@ -13,14 +14,13 @@ class RootAccessFacade(
     private val runner: BoundedShellRunner,
     private val rootGrantState: () -> Boolean?,
     private val requestRootGrant: () -> Unit,
+    private val clockMillis: () -> Long = { TimeUnit.NANOSECONDS.toMillis(System.nanoTime()) },
 ) {
-    private val rootAccessCache = AtomicReference<Boolean?>(null)
+    private data class RootProbe(val available: Boolean, val grantState: Boolean?, val checkedAt: Long)
 
-    // `id -u` root 探测是一次 su 进程往返；记录列表逐行触发时会重复探测同一稳定状态。
-    // root 授权在一个进程周期内极少变化，这里对探测结果做 TTL 节流，避免每行一次 su 往返。
-    private val lastProbeAt = java.util.concurrent.atomic.AtomicLong(0L)
+    private val rootAccessCache = AtomicReference<RootProbe?>(null)
 
-    fun hasCachedRootAccess(): Boolean = rootAccessCache.get() == true
+    fun hasCachedRootAccess(): Boolean = rootAccessCache.get()?.available == true
 
     fun refreshRootAccessIfGranted(force: Boolean = false): Boolean {
         val granted = rootGrantState()
@@ -30,10 +30,8 @@ class RootAccessFacade(
         // 明确 false 时也要重新探测，避免旧缓存掩盖撤权。
         // force 用于 su 命令执行失败后的重试：绕过 TTL 立刻做一次真实往返，
         // 让 libsu 重建可能已不可用的 shell 连接。
-        if (!force && granted != false && cached != null &&
-            System.currentTimeMillis() - lastProbeAt.get() < PROBE_TTL_MS
-        ) {
-            return cached
+        if (!force && granted != false && cached != null && clockMillis() - cached.checkedAt < PROBE_TTL_MS) {
+            return cached.available
         }
         return probeRootAccess(source = if (force) "retry" else "refresh")
     }
@@ -69,9 +67,30 @@ class RootAccessFacade(
         }
         val result = runner.run(command, ShellCommandMode.ROOT, timeoutMs)
         if (!result.isSuccess && rootGrantState() == false) {
-            rootAccessCache.set(false)
+            rootAccessCache.updateAndGet { it?.copy(available = false, grantState = false) }
         }
         return result
+    }
+
+    /** 为同步读取共用一次 root 探测与剩余时间，复用短时间内稳定的授权结果。 */
+    fun <T> withRootCommandBudget(
+        timeoutMs: Long,
+        read: ((String) -> BoundedShellResult) -> T,
+    ): T? {
+        val startedAt = clockMillis()
+        val runCommand: (String) -> BoundedShellResult = { command ->
+            val remainingMs = timeoutMs - (clockMillis() - startedAt)
+            if (remainingMs > 0L) runner.run(command, ShellCommandMode.ROOT, remainingMs)
+            else BoundedShellResult.timedOut()
+        }
+        val granted = rootGrantState()
+        val cached = rootAccessCache.get()
+        val available = if (cached != null && cached.grantState == granted && startedAt - cached.checkedAt < PROBE_TTL_MS) {
+            cached.available
+        } else {
+            probeRootAccess("bounded_read") { runCommand("id -u") }
+        }
+        return if (available) read(runCommand) else null
     }
 
     fun runShellCommand(
@@ -79,11 +98,14 @@ class RootAccessFacade(
         timeoutMs: Long = BoundedShellRunner.DEFAULT_TIMEOUT_MS,
     ): BoundedShellResult = runner.run(command, ShellCommandMode.USER, timeoutMs)
 
-    private fun probeRootAccess(source: String): Boolean {
-        val result = runner.run("id -u", ShellCommandMode.ROOT, timeoutMs = 3_000L)
+    private fun probeRootAccess(
+        source: String,
+        runProbe: () -> BoundedShellResult = { runner.run("id -u", ShellCommandMode.ROOT, timeoutMs = 3_000L) },
+    ): Boolean {
+        val result = runProbe()
         val available = result.isSuccess && result.stdout.firstOrNull()?.trim() == "0"
-        rootAccessCache.set(available)
-        lastProbeAt.set(System.currentTimeMillis())
+        val grantState = rootGrantState()
+        if (!result.timedOut) rootAccessCache.set(RootProbe(available, grantState, clockMillis()))
         val uid = runCatching { Process.myUid() }.getOrDefault(UNKNOWN_UID)
         val userId = if (uid >= 0) uid / PER_USER_RANGE else UNKNOWN_USER_ID
         val stderr = result.stderrText
@@ -92,7 +114,7 @@ class RootAccessFacade(
             .ifBlank { "none" }
         this.logI(
             "root_probe role=xmsf source=$source userId=$userId uid=$uid " +
-                "grantState=${rootGrantState()} available=$available exitCode=${result.exitCode} " +
+                "grantState=$grantState available=$available exitCode=${result.exitCode} " +
                 "timeout=${result.timedOut} skipped=${result.skipped} stderr=$stderr",
         )
         return available
@@ -126,6 +148,11 @@ object AppRootAccessFacade {
         timeoutMs: Long = BoundedShellRunner.DEFAULT_TIMEOUT_MS,
         requestAuthorization: Boolean = false,
     ): BoundedShellResult = delegate.runRootCommand(command, timeoutMs, requestAuthorization)
+
+    fun <T> withRootCommandBudget(
+        timeoutMs: Long,
+        read: ((String) -> BoundedShellResult) -> T,
+    ): T? = delegate.withRootCommandBudget(timeoutMs, read)
 
     fun runShellCommand(
         command: String,

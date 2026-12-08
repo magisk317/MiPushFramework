@@ -1,5 +1,6 @@
 package io.github.magisk317.mipush.notification
 
+import io.github.magisk317.mipush.common.notification.ChannelNameEnricher
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -37,18 +38,22 @@ class NotificationHookBridgeContractTest {
     }
 
     @Test
-    fun `notification writes are never memoized after a security failure`() {
+    fun `permission failures cannot disable channel lists for other packages`() {
         assertFalse(shouldMemoizeSecurityFailure("notify"))
         assertFalse(shouldMemoizeSecurityFailure("cancel"))
-        assertTrue(shouldMemoizeSecurityFailure("getNotificationChannels"))
+        assertFalse(shouldMemoizeSecurityFailure("getNotificationChannels"))
+        assertFalse(shouldMemoizeSecurityFailure("getNotificationChannelGroups"))
+        assertTrue(shouldMemoizeSecurityFailure("getActiveNotifications"))
     }
 
     @Test
-    fun `root name enrichment is required only for truncated channel names`() {
-        assertFalse(NotificationHookBackend.needsRootChannelNameEnrichment(listOf("Messages")))
-        assertTrue(NotificationHookBackend.needsRootChannelNameEnrichment(listOf("Updates\u2026")))
-        assertTrue(NotificationHookBackend.needsRootChannelNameEnrichment(listOf("Updates...")))
-        assertFalse(NotificationHookBackend.needsRootChannelNameEnrichment(emptyList()))
+    fun `root name enrichment is required for missing or truncated channel names`() {
+        assertFalse(ChannelNameEnricher.needsEnrichment("Messages"))
+        assertTrue(ChannelNameEnricher.needsEnrichment(null))
+        assertTrue(ChannelNameEnricher.needsEnrichment(""))
+        assertTrue(ChannelNameEnricher.needsEnrichment("  "))
+        assertTrue(ChannelNameEnricher.needsEnrichment("Updates\u2026"))
+        assertTrue(ChannelNameEnricher.needsEnrichment("Updates... "))
     }
 
     @Test

@@ -4,11 +4,9 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.content.Context
 import io.github.magisk317.mipush.common.notification.ChannelNameEnricher
-import io.github.magisk317.mipush.notification.policy.NotificationDumpCommandContract
 import io.github.magisk317.mipush.common.utils.Utils
 import io.github.magisk317.mipush.common.utils.logD
 import io.github.magisk317.mipush.common.utils.logW
-import io.github.magisk317.mipush.platform.support.AppRootAccessFacade
 
 /**
  * Resolves HyperOS-redacted channel names via dumpsys, and optionally probes still-ellipsized
@@ -19,35 +17,25 @@ import io.github.magisk317.mipush.platform.support.AppRootAccessFacade
  */
 internal class NotificationChannelNameRuntimeEnricher private constructor(
     private val dumpProvider: () -> String?,
-    private val clockMillis: () -> Long = System::currentTimeMillis,
-    private val dumpTtlMillis: Long = DEFAULT_DUMP_TTL_MILLIS,
+    private val invalidateDump: () -> Unit,
     private val channelProber: ChannelNameProber? = null,
     private val probeSettleMillis: Long = DEFAULT_PROBE_SETTLE_MILLIS,
     private val sleeper: (Long) -> Unit = { millis -> Thread.sleep(millis) },
 ) {
-    private data class DumpSnapshot(
-        val capturedAt: Long,
-        val output: String,
-    )
-
-    private val dumpLock = Any()
-
-    @Volatile
-    private var dumpSnapshot: DumpSnapshot? = null
-
     fun enrich(
         packageName: String,
         channels: List<NotificationChannel>,
-        packageUid: Int? = null,
+        packageUid: Int?,
+        userId: Int,
     ): List<NotificationChannel> {
-        if (channels.none { it.name?.toString().orEmpty().looksEllipsized() }) {
+        if (channels.none { ChannelNameEnricher.needsEnrichment(it.name) }) {
             return channels
         }
 
-        val firstDump = currentDump() ?: return channels
-        var enriched = ChannelNameEnricher.enrich(packageName, channels, firstDump, packageUid)
+        val firstDump = dumpProvider() ?: return channels
+        val enriched = ChannelNameEnricher.enrich(packageName, channels, firstDump, packageUid, userId)
         val remaining = enriched.filter { channel ->
-            channel.name?.toString().orEmpty().looksEllipsized() && !channel.id.isNullOrBlank()
+            ChannelNameEnricher.needsEnrichment(channel.name) && !channel.id.isNullOrBlank()
         }
         val prober = channelProber
         if (remaining.isEmpty() || prober == null) {
@@ -55,13 +43,7 @@ internal class NotificationChannelNameRuntimeEnricher private constructor(
         }
 
         val probed = runCatching {
-            // Android app UIDs are allocated in PER_USER_RANGE blocks; packageUid is already
-            // the target package UID returned by the runtime reader.
-            val targetUserId = packageUid
-                ?.takeIf { it >= 0 }
-                ?.div(100_000)
-                ?: return@runCatching false
-            prober.probe(packageName, remaining.mapNotNull { it.id }, targetUserId)
+            prober.probe(packageName, remaining.mapNotNull { it.id }, userId)
         }.onFailure {
             logW("channel name probe failed pkg=$packageName: ${it.message}")
         }.getOrDefault(false)
@@ -69,54 +51,24 @@ internal class NotificationChannelNameRuntimeEnricher private constructor(
             return enriched
         }
 
-        invalidate()
+        invalidateDump()
         sleeper(probeSettleMillis)
-        val secondDump = currentDump() ?: return enriched
-        return ChannelNameEnricher.enrich(packageName, enriched, secondDump, packageUid)
-    }
-
-    fun invalidate() {
-        synchronized(dumpLock) {
-            dumpSnapshot = null
-        }
-    }
-
-    private fun currentDump(): String? {
-        val now = clockMillis()
-        dumpSnapshot?.let { cached ->
-            if (now - cached.capturedAt < dumpTtlMillis) return cached.output
-        }
-        synchronized(dumpLock) {
-            val refreshedAt = clockMillis()
-            dumpSnapshot?.let { cached ->
-                if (refreshedAt - cached.capturedAt < dumpTtlMillis) return cached.output
-            }
-            val output = dumpProvider()?.takeIf { it.contains("NotificationChannel{") } ?: return null
-            dumpSnapshot = DumpSnapshot(refreshedAt, output)
-            return output
-        }
-    }
-
-    private fun String.looksEllipsized(): Boolean {
-        val trimmed = trim()
-        return trimmed.endsWith("...") || trimmed.endsWith("…")
+        val secondDump = dumpProvider() ?: return enriched
+        return ChannelNameEnricher.enrich(packageName, enriched, secondDump, packageUid, userId)
     }
 
     companion object {
-        private const val DEFAULT_DUMP_TTL_MILLIS = 1_000L
         private const val DEFAULT_PROBE_SETTLE_MILLIS = 450L
 
         fun create(
             dumpProvider: () -> String?,
-            clockMillis: () -> Long = System::currentTimeMillis,
-            dumpTtlMillis: Long = DEFAULT_DUMP_TTL_MILLIS,
+            invalidateDump: () -> Unit,
             channelProber: ChannelNameProber? = null,
             probeSettleMillis: Long = DEFAULT_PROBE_SETTLE_MILLIS,
             sleeper: (Long) -> Unit = { millis -> Thread.sleep(millis) },
         ): NotificationChannelNameRuntimeEnricher = NotificationChannelNameRuntimeEnricher(
             dumpProvider = dumpProvider,
-            clockMillis = clockMillis,
-            dumpTtlMillis = dumpTtlMillis,
+            invalidateDump = invalidateDump,
             channelProber = channelProber,
             probeSettleMillis = probeSettleMillis,
             sleeper = sleeper,
@@ -223,37 +175,22 @@ internal class NotificationManagerChannelNameProber(
 }
 
 object RuntimeNotificationChannelNameEnricher {
-    private const val DUMP_TIMEOUT_MILLIS = 1_000L
-
     private val delegate = NotificationChannelNameRuntimeEnricher.create(
-        dumpProvider = {
-            readNotificationServiceDump(::dumpNotificationService)
-        },
+        dumpProvider = NotificationRootFallback::channelNameDump,
+        invalidateDump = NotificationRootFallback::invalidateCache,
     )
-
-    private fun dumpNotificationService(command: String): String? {
-        return AppRootAccessFacade.runRootCommand(
-            command = command,
-            timeoutMs = DUMP_TIMEOUT_MILLIS,
-        ).takeIf { it.isSuccess }
-            ?.stdoutText
-    }
 
     fun enrich(
         packageName: String,
         channels: List<NotificationChannel>,
     ): List<NotificationChannel> {
+        if (channels.none { ChannelNameEnricher.needsEnrichment(it.name) }) return channels
+        val userId = Utils.myUserId().takeIf { it >= 0 } ?: return channels
         val packageUid = runCatching {
             Utils.getApplication()?.packageManager?.getPackageUid(packageName, 0)
         }.getOrNull()
-        return delegate.enrich(packageName, channels, packageUid)
+        return delegate.enrich(packageName, channels, packageUid, userId)
     }
 
-    fun invalidate() = delegate.invalidate()
+    fun invalidate() = NotificationRootFallback.invalidateCache()
 }
-
-internal fun readNotificationServiceDump(runCommand: (String) -> String?): String? =
-    NotificationDumpCommandContract.readDump(
-        runCommand = runCommand,
-        isUsable = { output -> output.contains("NotificationChannel{") },
-    )

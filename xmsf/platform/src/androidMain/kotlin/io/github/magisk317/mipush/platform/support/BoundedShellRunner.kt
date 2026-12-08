@@ -4,11 +4,12 @@ import com.topjohnwu.superuser.Shell
 import io.github.magisk317.mipush.common.process.BoundedProcessRunner
 import java.io.File
 import java.util.concurrent.Callable
-import java.util.concurrent.Future
+import java.util.concurrent.FutureTask
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.RejectedExecutionHandler
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 object DefaultBoundedShellRunner : BoundedShellRunner {
     private val executor = ThreadPoolExecutor(
@@ -20,10 +21,7 @@ object DefaultBoundedShellRunner : BoundedShellRunner {
         BlockingRejectedExecutionHandler,
     )
 
-    /**
-     * Root-backed log export can issue more commands than the two shell workers can run at once.
-     * Apply backpressure instead of dropping an export command when the bounded queue is full.
-     */
+    /** root 日志导出可等待队列空位，排队与执行共用命令的超时预算。 */
     private object BlockingRejectedExecutionHandler : RejectedExecutionHandler {
         override fun rejectedExecution(
             runnable: Runnable,
@@ -32,11 +30,9 @@ object DefaultBoundedShellRunner : BoundedShellRunner {
             if (executor.isShutdown) {
                 throw RejectedExecutionException("MiPush shell runner is shut down")
             }
-            try {
-                executor.queue.put(runnable)
-            } catch (error: InterruptedException) {
-                Thread.currentThread().interrupt()
-                throw RejectedExecutionException("Interrupted while queuing MiPush shell command", error)
+            val task = runnable as RootCommandTask
+            if (!executor.queue.offer(task, task.remainingNanos(), TimeUnit.NANOSECONDS)) {
+                throw TimeoutException("Timed out while queuing MiPush shell command")
             }
         }
     }
@@ -48,18 +44,45 @@ object DefaultBoundedShellRunner : BoundedShellRunner {
         }
     }
 
+    private class RootCommandTask(command: String, timeoutMs: Long) : FutureTask<BoundedShellResult>(
+        Callable {
+            val result = Shell.cmd(command).exec()
+            BoundedShellResult(
+                exitCode = result.code,
+                stdout = result.out.toList(),
+                stderr = result.err.toList(),
+            )
+        },
+    ) {
+        private val startedAt = System.nanoTime()
+        private val timeoutNanos = TimeUnit.MILLISECONDS.toNanos(timeoutMs)
+
+        fun remainingNanos(): Long = (timeoutNanos - (System.nanoTime() - startedAt)).coerceAtLeast(0L)
+
+        override fun run() {
+            if (remainingNanos() == 0L) {
+                set(BoundedShellResult.timedOut())
+            } else {
+                super.run()
+            }
+        }
+    }
+
     private fun runLibsu(command: String, timeoutMs: Long): BoundedShellResult {
-        val future = executor.submit(
-            Callable {
-                val result = Shell.cmd(command).exec()
-                BoundedShellResult(
-                    exitCode = result.code,
-                    stdout = result.out.toList(),
-                    stderr = result.err.toList(),
-                )
-            },
-        )
-        return await(future, timeoutMs)
+        val task = RootCommandTask(command, timeoutMs)
+        return try {
+            executor.execute(task)
+            task.get(task.remainingNanos(), TimeUnit.NANOSECONDS)
+        } catch (_: TimeoutException) {
+            BoundedShellResult.timedOut()
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            BoundedShellResult.failed(e)
+        } catch (e: Exception) {
+            BoundedShellResult.failed(e)
+        } finally {
+            if (task.cancel(true)) executor.remove(task)
+        }
     }
 
     private fun runProcess(command: List<String>, timeoutMs: Long): BoundedShellResult {
@@ -74,20 +97,6 @@ object DefaultBoundedShellRunner : BoundedShellRunner {
             stderr = result.stderr.nonEmptyLines(),
             timedOut = result.timedOut,
         )
-    }
-
-    private fun await(future: Future<BoundedShellResult>, timeoutMs: Long): BoundedShellResult {
-        return try {
-            future.get(timeoutMs, TimeUnit.MILLISECONDS)
-        } catch (_: java.util.concurrent.TimeoutException) {
-            future.cancel(true)
-            BoundedShellResult.timedOut()
-        } catch (e: InterruptedException) {
-            Thread.currentThread().interrupt()
-            BoundedShellResult.failed(e)
-        } catch (e: Exception) {
-            BoundedShellResult.failed(e)
-        }
     }
 
     private fun String.nonEmptyLines(): List<String> {

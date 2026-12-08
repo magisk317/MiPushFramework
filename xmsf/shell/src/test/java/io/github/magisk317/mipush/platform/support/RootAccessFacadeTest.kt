@@ -158,6 +158,59 @@ class RootAccessFacadeTest {
         assertEquals(listOf("id -u", "id -u"), runner.commands)
     }
 
+    @Test
+    fun `probe and both dump attempts share one budget`() {
+        var now = 0L
+        val calls = mutableListOf<Pair<String, Long>>()
+        val facade = RootAccessFacade(
+            runner = object : BoundedShellRunner {
+                override fun run(command: String, mode: ShellCommandMode, timeoutMs: Long): BoundedShellResult {
+                    calls += command to timeoutMs
+                    return if (command == "id -u") {
+                        now += 250L
+                        BoundedShellResult(0, stdout = listOf("0"))
+                    } else {
+                        now += timeoutMs
+                        BoundedShellResult.timedOut()
+                    }
+                }
+            },
+            rootGrantState = { false },
+            requestRootGrant = { error("Unexpected authorization prompt") },
+            clockMillis = { now },
+        )
+
+        val result = facade.withRootCommandBudget(1_000L) { run ->
+            assertTrue(run("dumpsys notification --noredact").timedOut)
+            run("dumpsys notification")
+        }
+
+        assertTrue(result?.timedOut == true)
+        assertEquals(1_000L, now)
+        assertEquals(listOf("id -u" to 1_000L, "dumpsys notification --noredact" to 750L), calls)
+    }
+
+    @Test
+    fun `denied root is reused until the grant changes`() {
+        var grantState = false
+        val runner = RecordingRunner("id -u" to BoundedShellResult(exitCode = 1))
+        val facade = RootAccessFacade(
+            runner = runner,
+            rootGrantState = { grantState },
+            requestRootGrant = { error("Unexpected authorization prompt") },
+        )
+
+        repeat(2) {
+            assertEquals(null, facade.withRootCommandBudget<Boolean>(1_000L) { error("Root probe failed") })
+        }
+        assertEquals(listOf("id -u"), runner.commands)
+
+        runner.setResponse("id -u", BoundedShellResult(0, stdout = listOf("0")))
+        grantState = true
+        assertTrue(facade.withRootCommandBudget(1_000L) { run -> run("dump").isSuccess } == true)
+        assertEquals(listOf("id -u", "id -u", "dump"), runner.commands)
+    }
+
     private class RecordingRunner(
         vararg responses: Pair<String, BoundedShellResult>,
     ) : BoundedShellRunner {

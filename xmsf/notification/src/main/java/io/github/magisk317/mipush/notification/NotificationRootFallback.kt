@@ -3,20 +3,17 @@ package io.github.magisk317.mipush.notification
 import android.app.NotificationChannel
 import android.app.NotificationChannelGroup
 import android.app.NotificationManager
-import android.media.AudioAttributes
-import android.net.Uri
 import io.github.magisk317.mipush.common.notification.ChannelNameEnricher
+import io.github.magisk317.mipush.common.utils.Utils
 import io.github.magisk317.mipush.notification.policy.NotificationAppSettingsBlockSelector
 import io.github.magisk317.mipush.notification.policy.NotificationDumpCommandContract
 import io.github.magisk317.xposed.logging.XLog
 import io.github.magisk317.mipush.platform.support.AppRootAccessFacade
+import io.github.magisk317.mipush.platform.support.BoundedShellResult
 
 private object RootLog {
     fun d(tag: String, message: String?) = XLog.tagged(tag).d { message.orEmpty() }
     fun w(tag: String, message: String?) = XLog.tagged(tag).w { message.orEmpty() }
-    fun e(tag: String, message: String?, throwable: Throwable?) =
-        if (throwable == null) XLog.tagged(tag).e { message.orEmpty() }
-        else XLog.tagged(tag).e(throwable) { message.orEmpty() }
 }
 
 object NotificationRootFallback {
@@ -29,53 +26,18 @@ object NotificationRootFallback {
         "EVERY_NIGHT_DEFAULT_RULE",
     )
 
-    private var rootAvailable: Boolean? = null
-
-    // dumpsys notification --noredact 导出全系统通道状态（避免 HyperOS 省略名）；一次抓取服务同屏查询。
-    // 记录列表逐行查询会在极短时间内对同一/多个包发起大量查询，这里用短 TTL 缓存整份 dump，
-    // 把 root 往返从"每行一次"压到"每个 TTL 窗口一次"，并按包缓存解析结果避免同屏重复解析。
-    private const val DUMP_TTL_MS = 3_000L
-    private const val DUMP_TIMEOUT_MS = 1_000L
-    private const val DUMP_FAILURE_COOLDOWN_MS = 10_000L
-    private data class DumpSnapshot(val capturedAt: Long, val output: String)
-    private val dumpLock = Any()
-    @Volatile private var dumpSnapshot: DumpSnapshot? = null
-    @Volatile private var dumpFailureUntilMs = 0L
-    private data class PackageIdentity(val packageName: String, val uid: Int?)
-    private val channelParseCache =
-        java.util.concurrent.ConcurrentHashMap<PackageIdentity, List<NotificationChannel?>>()
-    private val groupParseCache =
-        java.util.concurrent.ConcurrentHashMap<PackageIdentity, List<NotificationChannelGroup?>>()
-
-    /** 返回当前有效的 dumpsys 快照；过期则刷新一次并清空解析缓存。返回 null 表示 root 取数失败。 */
-    private fun currentDump(): String? {
-        val now = System.currentTimeMillis()
-        if (now < dumpFailureUntilMs) return null
-        dumpSnapshot?.let { if (now - it.capturedAt < DUMP_TTL_MS) return it.output }
-        synchronized(dumpLock) {
-            val cached = dumpSnapshot
-            val inner = System.currentTimeMillis()
-            if (inner < dumpFailureUntilMs) return null
-            if (cached != null && inner - cached.capturedAt < DUMP_TTL_MS) return cached.output
-            // Prefer --noredact: plain dumpsys ellipsizes cross-package channel names on HyperOS.
-            val fresh = readNotificationServiceDump(::execDumpsys)
-            if (fresh == null) {
-                dumpFailureUntilMs = inner + DUMP_FAILURE_COOLDOWN_MS
-                return null
-            }
-            dumpFailureUntilMs = 0L
-            dumpSnapshot = DumpSnapshot(inner, fresh)
-            channelParseCache.clear()
-            groupParseCache.clear()
-            return fresh
+    private const val DUMP_TIMEOUT_SECONDS = 1
+    private const val DUMP_TIMEOUT_MS = DUMP_TIMEOUT_SECONDS * 1_000L
+    private val dumpCache = NotificationServiceDumpCache {
+        AppRootAccessFacade.withRootCommandBudget(DUMP_TIMEOUT_MS) { runCommand ->
+            NotificationDumpCommandContract.readDump(
+                runCommand = { command -> runDumpsys(command, runCommand) },
+                isUsable = ::isUsableNotificationServiceDump,
+            )
         }
     }
 
-    internal fun readNotificationServiceDump(runCommand: (String) -> String?): String? =
-        NotificationDumpCommandContract.readDump(
-            runCommand = runCommand,
-            isUsable = ::isUsableNotificationServiceDump,
-        )
+    internal fun channelNameDump(): String? = dumpCache.current()?.output
 
     private fun isUsableNotificationServiceDump(output: String): Boolean =
         output.contains("NotificationChannel{") ||
@@ -83,26 +45,9 @@ object NotificationRootFallback {
             SIMPLE_CHANNEL_PATTERN.containsMatchIn(output)
 
     /** 通道发生写操作（创建/删除）后可调用，丢弃缓存避免读到旧状态。 */
-    fun invalidateCache() {
-        synchronized(dumpLock) {
-            dumpSnapshot = null
-            dumpFailureUntilMs = 0L
-            channelParseCache.clear()
-            groupParseCache.clear()
-        }
-    }
+    fun invalidateCache() = dumpCache.invalidate()
 
-    fun isRootAvailable(): Boolean {
-        rootAvailable?.let { return it }
-        val result = AppRootAccessFacade.runRootCommand("id", timeoutMs = 3_000L)
-        val available = result.isSuccess && result.stdoutText.contains("uid=0")
-        rootAvailable = available
-        RootLog.d(TAG, "root check: $available")
-        if (!available && result.stderrText.isNotBlank()) {
-            RootLog.d(TAG, "root check failed: ${result.stderrText}")
-        }
-        return available
-    }
+    fun isRootAvailable(): Boolean = AppRootAccessFacade.withRootCommandBudget(DUMP_TIMEOUT_MS) { true } == true
 
     fun getNotificationChannel(
         packageName: String,
@@ -121,31 +66,19 @@ object NotificationRootFallback {
         packageName: String,
         packageUid: Int? = null,
     ): List<NotificationChannel?>? {
-        // Newer Android/MIUI builds ignore "channels <pkg>" and dump the whole manager state.
-        // Prefer scoped extraction from full dumpsys when available.
-        val identity = PackageIdentity(packageName, packageUid)
-        channelParseCache[identity]?.let {
-            RootLog.d(TAG, "getNotificationChannels cache-hit pkg=$packageName uid=$packageUid count=${it.size}")
-            return it
+        val userId = Utils.myUserId().takeIf { it >= 0 } ?: return null
+        val snapshot = dumpCache.current() ?: return null
+        val identity = NotificationServiceDumpCache.PackageIdentity(packageName, packageUid, userId)
+        snapshot.channels[identity]?.let { return it }
+        val scoped = selectAppSettingsBlock(snapshot.output, identity) ?: return null
+        return snapshot.channels.computeIfAbsent(identity) {
+            val channels = parseChannels(scoped, packageName).filterNotNull()
+            val enriched = ChannelNameEnricher.enrich(packageName, channels, snapshot.output, packageUid, userId)
+            // 同一渠道 ID 保留最低 importance，避免读到比用户设置更宽松的副本。
+            enriched.groupBy { it.id }
+                .map { (_, group) -> group.minByOrNull { it.importance } }
+                .sortedBy { it?.id }
         }
-        val output = currentDump() ?: return null
-        val scoped = selectAppSettingsBlock(output, packageName, packageUid)
-        val channels = parseChannels(scoped, packageName).filterNotNull()
-        RootLog.d(
-            TAG,
-            "getNotificationChannels dumpsys pkg=$packageName uid=$packageUid " +
-                "rawCount=${channels.size} scoped=${scoped !== output}",
-        )
-        // HyperOS may truncate channel names in the AppSettings block (e.g. "即时消...").
-        // 复用 common 中的解析器，从 effectiveNotificationChannel 合并完整名称。
-        val enriched = ChannelNameEnricher.enrich(packageName, channels, output, packageUid)
-        // 去重：同一 channelId 保留最低 importance（用户在 App 命名空间禁用的通道优先于 xmsf 命名空间的副本）
-        val deduped = enriched
-            .groupBy { it.id }
-            .map { (_, group) -> group.minByOrNull { it.importance } }
-            .sortedBy { it?.id }
-        channelParseCache[identity] = deduped
-        return deduped
     }
 
     fun getNotificationChannelGroup(
@@ -161,43 +94,41 @@ object NotificationRootFallback {
         packageName: String,
         packageUid: Int? = null,
     ): List<NotificationChannelGroup?>? {
-        val identity = PackageIdentity(packageName, packageUid)
-        groupParseCache[identity]?.let {
-            RootLog.d(TAG, "getNotificationChannelGroups cache-hit pkg=$packageName uid=$packageUid count=${it.size}")
-            return it
+        val userId = Utils.myUserId().takeIf { it >= 0 } ?: return null
+        val snapshot = dumpCache.current() ?: return null
+        val identity = NotificationServiceDumpCache.PackageIdentity(packageName, packageUid, userId)
+        snapshot.groups[identity]?.let { return it }
+        val scoped = selectAppSettingsBlock(snapshot.output, identity) ?: return null
+        return snapshot.groups.computeIfAbsent(identity) {
+            parseGroups(scoped, packageName)
         }
-        val output = currentDump() ?: return null
-        val scoped = selectAppSettingsBlock(output, packageName, packageUid)
-        val groups = parseGroups(scoped, packageName)
-        RootLog.d(TAG, "getNotificationChannelGroups dumpsys pkg=$packageName uid=$packageUid count=${groups.size}")
-        groupParseCache[identity] = groups
-        return groups
     }
 
-    internal fun selectAppSettingsBlock(
+    private fun selectAppSettingsBlock(
         output: String,
-        packageName: String,
-        packageUid: Int?,
-    ): String = NotificationAppSettingsBlockSelector.select(
+        identity: NotificationServiceDumpCache.PackageIdentity,
+    ): String? = NotificationAppSettingsBlockSelector.select(
         notificationDump = output,
-        packageName = packageName,
-        preferredUid = packageUid,
-    ) ?: output
+        packageName = identity.packageName,
+        preferredUid = identity.uid,
+        requiredUserId = identity.userId,
+    )
 
     fun areNotificationsEnabled(packageName: String): Boolean? {
-        val output = execDumpsys("dumpsys notification policy") ?: return null
+        val command = "dumpsys notification policy"
+        val output = AppRootAccessFacade.withRootCommandBudget(DUMP_TIMEOUT_MS) { runCommand ->
+            runDumpsys(command, runCommand)
+        } ?: return null
         val pattern = Regex("""$packageName.*?enqueue.*?=(true|false)""", RegexOption.DOT_MATCHES_ALL)
         return pattern.find(output)?.groupValues?.get(1)?.toBoolean()
     }
 
-    private fun execDumpsys(command: String): String? {
-        val result = AppRootAccessFacade.runRootCommand(command, timeoutMs = DUMP_TIMEOUT_MS)
-        if (!result.isSuccess) {
-            val error = result.stderrText.ifBlank { result.stdoutText }.ifBlank { "unknown" }
-            RootLog.w(TAG, "dumpsys failed: $command, exit=${result.exitCode}, err=$error")
-            return null
-        }
-        return result.stdoutText
+    private fun runDumpsys(command: String, runCommand: (String) -> BoundedShellResult): String? {
+        // dumpsys 自身也设置超时，限制等待方退出后仍在运行的转储。
+        val result = runCommand(command.replaceFirst("dumpsys ", "dumpsys -t $DUMP_TIMEOUT_SECONDS "))
+        if (result.isSuccess) return result.stdoutText
+        RootLog.w(TAG, "dumpsys failed: $command, exit=${result.exitCode}, timeout=${result.timedOut}")
+        return null
     }
 
     internal fun parseChannels(output: String, packageName: String): List<NotificationChannel?> {
