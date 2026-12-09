@@ -5,6 +5,8 @@ import java.io.ByteArrayOutputStream
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
@@ -37,5 +39,19 @@ class MiPushMessageWireTypeTest {
 
         assertEquals("msg-001", restored.messageId)
         assertEquals(mapOf("notify_effect" to "2"), restored.extra)
+    }
+
+    @Test
+    fun `extra starts as an empty HashMap and null assignment empties instead of nulling`() {
+        val message = MiPushMessage()
+        assertNotNull(message.extra)
+        assertTrue(message.extra!!.isEmpty())
+
+        message.extra = hashMapOf("notify_effect" to "2")
+        message.extra = null
+
+        // Stock setExtra(null) clears the map; it never nulls the field.
+        assertNotNull(message.extra)
+        assertTrue(message.extra!!.isEmpty())
     }
 }

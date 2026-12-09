@@ -3,10 +3,13 @@ package com.xiaomi.mipush.sdk
 import android.os.Bundle
 import io.mockk.every
 import io.mockk.mockkConstructor
+import io.mockk.mockkStatic
 import io.mockk.unmockkConstructor
+import io.mockk.unmockkStatic
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -149,6 +152,40 @@ class MiPushMessageStockContractTest {
     fun `serialVersionUID is a static long field with the stock value`() {
         val field = MiPushMessage::class.java.getDeclaredField("serialVersionUID")
         assertTrue(java.lang.reflect.Modifier.isStatic(field.modifiers), "R8/Kotlin shape dropped the static field")
+        assertEquals(Long::class.javaPrimitiveType, field.type)
+        assertEquals(1L, field.getLong(null))
+    }
+
+    @Test
+    fun `generate message keeps extra non-null when stock meta info carries none`() {
+        mockkStatic(android.text.TextUtils::class)
+        every { android.text.TextUtils.isEmpty(any()) } returns false
+        try {
+            val message = PushMessageHelper.generateMessage(
+                com.xiaomi.xmpush.thrift.XmPushActionSendMessage().apply { id = "msg-id" },
+                com.xiaomi.xmpush.thrift.PushMetaInfo(),
+                false,
+            )
+
+            // Stock setExtra(metaInfo.extra) clears and leaves an empty HashMap when the
+            // thrift field is absent, so the app never sees a null extra.
+            assertNotNull(message.extra)
+            assertTrue(message.extra!!.isEmpty())
+        } finally {
+            unmockkStatic(android.text.TextUtils::class)
+        }
+    }
+
+    @Test
+    fun `command message serialVersionUID is a static long field with the stock value`() {
+        val field = MiPushCommandMessage::class.java.getDeclaredField("serialVersionUID")
+        assertTrue(
+            java.lang.reflect.Modifier.isStatic(field.modifiers),
+            "R8/Kotlin shape dropped the static field",
+        )
+        // Stock declares this field private too; the JVM SUID lookup calls
+        // setAccessible, so mirror that instead of relying on visibility.
+        field.isAccessible = true
         assertEquals(Long::class.javaPrimitiveType, field.type)
         assertEquals(1L, field.getLong(null))
     }

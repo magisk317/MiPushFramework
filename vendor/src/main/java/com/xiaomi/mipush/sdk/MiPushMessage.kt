@@ -36,7 +36,14 @@ class MiPushMessage : PushMessageInterface, Serializable {
     // so a plain JVM unit test cannot catch a regression here; see MiPushMessageWireTypeTest.)
     var extra: HashMap<String, String>? = HashMap()
         set(value) {
-            field = value?.let { entries -> HashMap(entries) }
+            // Stock setExtra() is clear() + putAll() and never leaves the field null:
+            // mirror that, so a null incoming map empties the map instead of nulling the
+            // property. Apps call getExtra().get(...) without a null check, and a null
+            // field would also make the next stock-style setExtra() NPE.
+            val target = field ?: HashMap<String, String>()
+            target.clear()
+            value?.let(target::putAll)
+            field = target
         }
 
     companion object {
