@@ -11,8 +11,8 @@ import android.telephony.SubscriptionManager
 import com.xiaomi.channel.commonutils.logger.MyLog
 import com.xiaomi.channel.commonutils.reflect.JavaCalls
 import com.xiaomi.push.service.OnlineConfig
+import com.xiaomi.push.service.XMPushServiceCore
 import com.xiaomi.xmpush.thrift.ConfigKey
-import io.github.magisk317.xposed.logging.MagiskOtel
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.atomic.AtomicBoolean
@@ -45,7 +45,7 @@ import java.util.concurrent.atomic.AtomicReference
  *
  * Differences from stock, all deliberate:
  * - Stats: stock records these through OneTrack category_hb_* (te.a.j("hwka", map)); we
- *   route the same points through MagiskOtel as push.mdka.* instead, which keeps the
+ *   hand them to the product layer through the runtime observer as push.mdka.* instead,
  *   product diagnostics boundary the stable heartbeat port uses while making the data
  *   queryable. Not ported: md_ka_timeout (needs a timeout detector), daily_stat and
  *   stat_sum (need persisted aggregation), and KaBadCaseRecord (stock i.java, whose
@@ -136,13 +136,13 @@ class MdKaController private constructor(
 
     /**
      * Stock records these points through OneTrack category_hb_* under the `hwka` key; we route
-     * the same points to our own otel instead, matching the product diagnostics boundary the
+     * the same points through the runtime observer instead, matching the product diagnostics
      * stable heartbeat port already uses (log-only becomes queryable, still not OneTrack).
      * `statusOk=false` carries the failure detail; `ok` spans are folded into the kit's
      * suppressed-result counter, so the success path stays cheap.
      */
     private fun recordDiagnostic(event: String, statusOk: Boolean, attributes: Map<String, String> = emptyMap()) {
-        MagiskOtel.event(
+        XMPushServiceCore.observer?.onDiagnosticEvent(
             name = "push.mdka.$event",
             attributes = buildMap {
                 put("result", if (statusOk) "ok" else "error")

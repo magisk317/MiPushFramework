@@ -13,4 +13,5 @@ interface IPushRuntimeObserver :
     IPushRuntimeConnectionObserver,
     IPushRuntimeRegistrationObserver,
     IPushRuntimeMessageObserver,
-    IPushRuntimePolicyObserver
+    IPushRuntimePolicyObserver,
+    IPushRuntimeDiagnosticsObserver
