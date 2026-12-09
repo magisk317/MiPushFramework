@@ -4,18 +4,24 @@
 # reference; scanner trims leading whitespace and keeps comment/string lines in scope)
 # Every entry MUST have: stock source, impact, verification status.
 # See docs/architecture/vendor_boundary_audit.md for full details.
-# === Category 1: MagiskOtel Structured Telemetry (10 entries) ===
-# Source: stock com.xiaomi.channel.commonutils.logger.MyLog
-# Impact: Structured JSONL events, no behavior change
-# Verified: PushPacketRuntimeTest + runtime JSONL output
-# === Category 2: LoggerExtensions Structured Logging (5 entries) ===
+# === Category 1: MagiskOtel Structured Telemetry (0 entries - migrated 2026-12-09) ===
+# Migrated to the product layer through IPushRuntimeDiagnosticsObserver: vendor no longer
+# imports MagiskOtel, MiPushRuntimeObserverBridge forwards the events instead. 10 imports
+# and 32 call sites rewired; baseline shrank 117 -> 107 with zero net additions.
+# Stock source was com.xiaomi.channel.commonutils.logger.MyLog.
+# === Category 2: LoggerExtensions Structured Logging (40 entries - kept by decision) ===
 # Source: stock MyLog
-# Impact: Kermit structured facade, sanitization support
+# Impact: Kermit facade plus DefaultLogSanitizer (secret redaction, message summarisation,
+#   phone/OTP masking, 80-char cap) and the "public releases emit no logs" gate. Reverting
+#   to stock MyLog drops that gate, so release builds would print redacted-away fields.
 # Verified: LogSanitizerTest + XposedLogClientSanitizationTest
-# === Category 3: DefaultLogSanitizer (1 entry) ===
+# Decision 2026-12-09: NOT unwound - capability net loss with no observer equivalent.
+# === Category 3: DefaultLogSanitizer (1 import + 1 XLog import, counted in Cat 2) ===
 # Source: stock logging (no sanitization)
-# Impact: Token/secret redaction, prevents logcat leakage
+# Impact: push-token redaction in AssemblePushHelper; same release-gate argument as
+#   Category 2, so reverting would leak the token into release logcat.
 # Verified: LogSanitizerTest + XposedLogClientSanitizationTest
+# Decision 2026-12-09: NOT unwound - security net loss.
 # === Category 4: PushServiceBroadcastActions Contract (1 entry) ===
 # Source: stock PushConstants hardcoded strings
 # Impact: Shared contract constants, no behavior change
