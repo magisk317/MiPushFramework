@@ -64,21 +64,12 @@ vendor/src/main/java/com/xiaomi/measite/smack/AndroidDebugger.kt|import io.githu
 vendor/src/main/java/com/xiaomi/mipush/sdk/AppInfoHolder.kt|import io.github.magisk317.xposed.logging.XLog
 vendor/src/main/java/com/xiaomi/mipush/sdk/AssemblePushHelper.kt|import io.github.magisk317.xposed.logging.DefaultLogSanitizer
 vendor/src/main/java/com/xiaomi/mipush/sdk/AssemblePushHelper.kt|import io.github.magisk317.xposed.logging.XLog
-vendor/src/main/java/com/xiaomi/mipush/sdk/MiPushClient.kt|import io.github.magisk317.xposed.logging.MagiskOtel
-vendor/src/main/java/com/xiaomi/mipush/sdk/MiTinyDataClient.kt|import io.github.magisk317.xposed.logging.MagiskOtel
-vendor/src/main/java/com/xiaomi/mipush/sdk/PushMessageHandler.kt|import io.github.magisk317.xposed.logging.MagiskOtel
-vendor/src/main/java/com/xiaomi/mipush/sdk/PushServiceClient.kt|import io.github.magisk317.xposed.logging.MagiskOtel
-vendor/src/main/java/com/xiaomi/push/service/ClientEventDispatcher.kt|import io.github.magisk317.xposed.logging.MagiskOtel
-vendor/src/main/java/com/xiaomi/push/service/MIPushAckDispatcher.kt|import io.github.magisk317.xposed.logging.MagiskOtel
-vendor/src/main/java/com/xiaomi/push/service/MIPushEventProcessor.kt|import io.github.magisk317.xposed.logging.MagiskOtel
 vendor/src/main/java/com/xiaomi/push/service/NetworkCheckup.kt|io.github.magisk317.mipush.runtime.core.PushNetworkCheckPlanFactory.extractGateway(line)
 vendor/src/main/java/com/xiaomi/push/service/NotificationIdentityBridge.kt|import io.github.magisk317.mipush.common.utils.logD
 vendor/src/main/java/com/xiaomi/push/service/NotificationIdentityBridge.kt|import io.github.magisk317.mipush.common.utils.logE
 vendor/src/main/java/com/xiaomi/push/service/NotificationIdentityBridge.kt|import io.github.magisk317.mipush.common.utils.logI
 vendor/src/main/java/com/xiaomi/push/service/NotificationIdentityBridge.kt|import io.github.magisk317.mipush.common.utils.logV
 vendor/src/main/java/com/xiaomi/push/service/NotificationIdentityBridge.kt|import io.github.magisk317.mipush.common.utils.logW
-vendor/src/main/java/com/xiaomi/push/service/NotificationIdentityBridge.kt|import io.github.magisk317.xposed.logging.MagiskOtel
-vendor/src/main/java/com/xiaomi/push/service/PacketSync.kt|import io.github.magisk317.xposed.logging.MagiskOtel
 vendor/src/main/java/com/xiaomi/push/service/PushRuntimeModels.kt|// Canonical definitions are in runtime-core (io.github.magisk317.mipush.runtime.core).
 vendor/src/main/java/com/xiaomi/push/service/PushRuntimeModels.kt|typealias ConnectionStatus = io.github.magisk317.mipush.runtime.core.ConnectionStatus
 vendor/src/main/java/com/xiaomi/push/service/PushRuntimeModels.kt|typealias PushChannelState = io.github.magisk317.mipush.runtime.core.PushChannelState
@@ -124,7 +115,6 @@ vendor/src/main/java/com/xiaomi/push/service/PushVersionInfo.kt|return io.github
 vendor/src/main/java/com/xiaomi/push/service/PushVersionInfo.kt|return io.github.magisk317.mipush.runtime.core.PushVersionInfo.reportedAppVersionName(packageName, actualVersionName)
 vendor/src/main/java/com/xiaomi/push/service/XMPushServiceIntentDelegate.kt|val plan = io.github.magisk317.mipush.runtime.core.PushChannelOpenPlanFactory.planRebind(
 vendor/src/main/java/com/xiaomi/push/service/XMPushServiceMessenger.kt|import io.github.magisk317.mipush.platform.support.PushServiceBroadcastActions
-vendor/src/main/java/com/xiaomi/push/service/XMPushServicePacketDelegate.kt|import io.github.magisk317.xposed.logging.MagiskOtel
 vendor/src/main/java/com/xiaomi/slim/Binder.kt|import io.github.magisk317.xposed.logging.XLog
 vendor/src/main/java/com/xiaomi/slim/Blob.kt|import io.github.magisk317.xposed.logging.XLog
 vendor/src/main/java/com/xiaomi/slim/BlobReader.kt|) ?: io.github.magisk317.mipush.runtime.core.PushSlimStreamPlanFactory.planPayloadDispatch(

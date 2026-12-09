@@ -16,7 +16,6 @@ import android.os.Process
 import android.service.notification.StatusBarNotification
 import com.xiaomi.channel.commonutils.android.DeviceInfo
 import com.xiaomi.channel.commonutils.android.MIUIUtils
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 object NotificationIdentityBridge {
     private const val TAG = "NotificationIdentityBridge"
@@ -605,7 +604,7 @@ object NotificationIdentityBridge {
             "target_package" to packageName,
         )
         attrs.putAll(extra)
-        MagiskOtel.event(name = "notify.identity", attributes = attrs, statusOk = statusOk)
+        XMPushServiceCore.observer?.onDiagnosticEvent(name = "notify.identity", attributes = attrs, statusOk = statusOk)
     }
 
     private fun elapsedMs(startedAt: Long): Long {

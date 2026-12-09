@@ -1,6 +1,5 @@
 package com.xiaomi.push.service
 
-import io.github.magisk317.xposed.logging.MagiskOtel
 import android.content.Context
 import android.content.Intent
 import com.xiaomi.channel.commonutils.logger.MyLog
@@ -251,7 +250,7 @@ object MIPushAckDispatcher {
                     val startedAt = System.nanoTime()
                     try {
                         ackAction.process()
-                        MagiskOtel.event(
+                        XMPushServiceCore.observer?.onDiagnosticEvent(
                             name = "push.dispatch",
                             attributes = mapOf(
                                 "result" to "ok",
@@ -263,7 +262,7 @@ object MIPushAckDispatcher {
                             statusOk = true,
                         )
                     } catch (e: Exception) {
-                        MagiskOtel.event(
+                        XMPushServiceCore.observer?.onDiagnosticEvent(
                             name = "push.dispatch",
                             attributes = mapOf(
                                 "result" to "error",

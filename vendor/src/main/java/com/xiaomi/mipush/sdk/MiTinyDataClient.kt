@@ -1,7 +1,6 @@
 package com.xiaomi.mipush.sdk
 
 import com.xiaomi.channel.commonutils.logger.MyLog
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 import android.content.Context
 import android.content.pm.PackageInfo
@@ -9,6 +8,7 @@ import android.text.TextUtils
 import com.xiaomi.push.service.PacketHelper
 import com.xiaomi.push.service.PushConstants
 import com.xiaomi.push.service.TinyDataHelper
+import com.xiaomi.push.service.XMPushServiceCore
 import com.xiaomi.xmpush.thrift.ActionType
 import com.xiaomi.xmpush.thrift.ClientUploadDataItem
 import com.xiaomi.xmpush.thrift.XmPushActionNotification
@@ -193,7 +193,7 @@ object MiTinyDataClient {
             synchronized(this) {
                 val startedAt = System.nanoTime()
                 if (clientUploadDataItem == null) {
-                    MagiskOtel.event(
+                    XMPushServiceCore.observer?.onDiagnosticEvent(
                         name = "push.control",
                         attributes = mapOf(
                             "result" to "skip",
@@ -207,7 +207,7 @@ object MiTinyDataClient {
                     return false
                 }
                 if (TinyDataHelper.verify(clientUploadDataItem, true)) {
-                    MagiskOtel.event(
+                    XMPushServiceCore.observer?.onDiagnosticEvent(
                         name = "push.control",
                         attributes = mapOf(
                             "result" to "skip",
@@ -239,7 +239,7 @@ object MiTinyDataClient {
                         clientUploadDataItem.timestamp = System.currentTimeMillis()
                     }
                     val ok = upload(clientUploadDataItem)
-                    MagiskOtel.event(
+                    XMPushServiceCore.observer?.onDiagnosticEvent(
                         name = "push.control",
                         attributes = mapOf(
                             "result" to if (ok) "ok" else "error",
@@ -265,7 +265,7 @@ object MiTinyDataClient {
                     MyLog.v("MiTinyDataClient Pending ${clientUploadDataItem.name} reason is $PENDING_REASON_APPID")
                 }
                 addToPendingList(clientUploadDataItem)
-                MagiskOtel.event(
+                XMPushServiceCore.observer?.onDiagnosticEvent(
                     name = "push.control",
                     attributes = mapOf(
                         "result" to "skip",

@@ -13,5 +13,9 @@ interface IPushRuntimeDiagnosticsObserver {
      * be sanitised at the call site: class name plus a short reason, never raw exception text,
      * socket addresses or tokens.
      */
-    fun onDiagnosticEvent(name: String, attributes: Map<String, String>, statusOk: Boolean) {}
+    fun onDiagnosticEvent(
+        name: String,
+        attributes: Map<String, String> = emptyMap(),
+        statusOk: Boolean = true,
+    ) {}
 }

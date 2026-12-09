@@ -16,7 +16,6 @@ import com.xiaomi.smack.packet.Packet
 import com.xiaomi.smack.util.TrafficUtils
 import com.xiaomi.stats.StatsHelper
 import java.util.Date
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 class PacketSync(
     private val pushAction: IPushServiceAction,
@@ -183,7 +182,7 @@ class PacketSync(
         }
         try {
             handleBlob(blob)
-            MagiskOtel.event(
+            XMPushServiceCore.observer?.onDiagnosticEvent(
                 name = "push.network",
                 attributes = mapOf(
                     "result" to "ok",
@@ -197,7 +196,7 @@ class PacketSync(
                 statusOk = true,
             )
         } catch (e: Exception) {
-            MagiskOtel.event(
+            XMPushServiceCore.observer?.onDiagnosticEvent(
                 name = "push.network",
                 attributes = mapOf(
                     "result" to "error",
@@ -237,7 +236,7 @@ class PacketSync(
                 if (extension != null) {
                     handleKick(channelId ?: "1", packet.to, extension.getAttributeValue("type"), extension.getAttributeValue("reason"))
                     reason = "kick"
-                    MagiskOtel.event(
+                    XMPushServiceCore.observer?.onDiagnosticEvent(
                         name = "push.network",
                         attributes = mapOf(
                             "result" to "ok",
@@ -259,7 +258,7 @@ class PacketSync(
                         processRedirectMessage(extension)
                     }
                     reason = "redir"
-                    MagiskOtel.event(
+                    XMPushServiceCore.observer?.onDiagnosticEvent(
                         name = "push.network",
                         attributes = mapOf(
                             "result" to "ok",
@@ -277,7 +276,7 @@ class PacketSync(
         }
         // Original code used internal onPacketSync and clientEventDispatcher. 
         // We'll keep it as is, assuming those components are available.
-        MagiskOtel.event(
+        XMPushServiceCore.observer?.onDiagnosticEvent(
             name = "push.network",
             attributes = mapOf(
                 "result" to "ok",

@@ -20,7 +20,6 @@ import com.xiaomi.xmpush.thrift.XmPushActionNotification
 import com.xiaomi.xmpush.thrift.XmPushThriftSerializeUtils
 import com.xiaomi.xmpush.thrift.XmPushActionAckNotification
 import com.xiaomi.xmpush.thrift.XmPushActionCommand
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 class MIPushEventProcessor {
     fun processChannelOpenResult(
@@ -150,7 +149,7 @@ class MIPushEventProcessor {
             val container = buildContainer(payload)
             if (container == null) {
                 pushAction.runtimeObserver.processMIPushMessage(payload, trafficBytes)
-                MagiskOtel.event(
+                XMPushServiceCore.observer?.onDiagnosticEvent(
                     name = "push.dispatch",
                     attributes = mapOf(
                         "result" to "ok",
@@ -185,7 +184,7 @@ class MIPushEventProcessor {
                     "profile_id_mismatch_drop",
                     "MIPushEventProcessor.processMIPushMessage",
                 )
-                MagiskOtel.event(
+                XMPushServiceCore.observer?.onDiagnosticEvent(
                     name = "push.dispatch",
                     attributes = mapOf(
                         "result" to "skip",
@@ -224,7 +223,7 @@ class MIPushEventProcessor {
             }
             pushAction.runtimeObserver.processMIPushMessage(payload, trafficBytes)
             maybeAckInboundSendMessage(pushAction, container, payload)
-            MagiskOtel.event(
+            XMPushServiceCore.observer?.onDiagnosticEvent(
                 name = "push.dispatch",
                 attributes = mapOf(
                     "result" to "ok",
@@ -405,7 +404,7 @@ class MIPushEventProcessor {
             matcher: String,
             handled: Boolean,
         ) {
-            MagiskOtel.event(
+            XMPushServiceCore.observer?.onDiagnosticEvent(
                 name = "push.dispatch",
                 attributes = mapOf(
                     "result" to result,
@@ -521,7 +520,7 @@ class MIPushEventProcessor {
                     "MIPushEventProcessor.respondAwakeSystemAppProbeIfRequired",
                 )
             }
-            MagiskOtel.event(
+            XMPushServiceCore.observer?.onDiagnosticEvent(
                 name = "push.dispatch",
                 attributes = mapOf(
                     "result" to "ok",
@@ -679,7 +678,7 @@ class MIPushEventProcessor {
             // Stock command flow is acked through the standard d(xMPushService, zVar, intent)
             // AckMessage in the m0 tail (line 790); reuse the existing ack plumbing.
             MIPushAckDispatcher.sendAckMessage(pushAction, container)
-            MagiskOtel.event(
+            XMPushServiceCore.observer?.onDiagnosticEvent(
                 name = "push.dispatch",
                 attributes = mapOf(
                     "result" to "ok",

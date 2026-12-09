@@ -17,7 +17,6 @@ import android.os.RemoteException
 import android.text.TextUtils
 import com.xiaomi.channel.commonutils.android.MIUIUtils
 import com.xiaomi.channel.commonutils.logger.MyLog
-import io.github.magisk317.xposed.logging.MagiskOtel
 import com.xiaomi.push.service.XMPushServiceCore
 import com.xiaomi.channel.commonutils.network.Network
 import com.xiaomi.channel.commonutils.string.MD5
@@ -439,7 +438,7 @@ class PushServiceClient private constructor(context: Context) {
             action = PushConstants.MIPUSH_ACTION_DISABLE_PUSH
         }
         callService(intent)
-        MagiskOtel.event(
+        XMPushServiceCore.observer?.onDiagnosticEvent(
             name = "push.control",
             attributes = mapOf(
                 "result" to "ok",
@@ -506,7 +505,7 @@ class PushServiceClient private constructor(context: Context) {
             )
         }
         XMPushServiceCore.observer?.dispatchRegistrationTasks("PushServiceClient.processRegisterTask")
-        MagiskOtel.event(
+        XMPushServiceCore.observer?.onDiagnosticEvent(
             name = "push.register",
             attributes = mapOf(
                 "result" to "ok",
@@ -538,7 +537,7 @@ class PushServiceClient private constructor(context: Context) {
         )
         if (bArr == null) {
             MyLog.w("register fail, because msgBytes is null.")
-            MagiskOtel.event(
+            XMPushServiceCore.observer?.onDiagnosticEvent(
                 name = "push.register",
                 attributes = mapOf(
                     "result" to "error",
@@ -572,7 +571,7 @@ class PushServiceClient private constructor(context: Context) {
             )
             cacheReason
         }
-        MagiskOtel.event(
+        XMPushServiceCore.observer?.onDiagnosticEvent(
             name = "push.register",
             attributes = mapOf(
                 "result" to if (reason == "call_service") "ok" else "skip",
@@ -731,7 +730,7 @@ class PushServiceClient private constructor(context: Context) {
         )
         if (bArr == null) {
             MyLog.w("unregister fail, because msgBytes is null.")
-            MagiskOtel.event(
+            XMPushServiceCore.observer?.onDiagnosticEvent(
                 name = "push.register",
                 attributes = mapOf(
                     "result" to "error",
@@ -751,7 +750,7 @@ class PushServiceClient private constructor(context: Context) {
             putExtra(PushConstants.MIPUSH_EXTRA_PAYLOAD, bArr)
         }
         callService(intent)
-        MagiskOtel.event(
+        XMPushServiceCore.observer?.onDiagnosticEvent(
             name = "push.register",
             attributes = mapOf(
                 "result" to "ok",
