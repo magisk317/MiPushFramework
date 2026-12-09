@@ -75,6 +75,7 @@ dependencies {
     implementation(project(":manager:client"))
     implementation(project(":common"))
     implementation(project(":core"))
+    implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)

@@ -180,7 +180,6 @@ data class ProtocolResult(
 interface IconPackProtocolAdapter {
     fun query(query: IconPackQuery): ProtocolResult
 
-    @Suppress("TooGenericExceptionCaught")
     fun querySafely(query: IconPackQuery): ProtocolResult {
         val startedAt = System.nanoTime()
         return try {

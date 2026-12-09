@@ -27,7 +27,7 @@ internal class MiPushRuntimeAccountRecoveryCoordinator(
                 override fun getDesc(): String = "refresh mi push account after invalid-sig"
 
                 override fun process() {
-                    try {
+                    runCatching {
                         val newAccount = MIPushAccountUtils.register(
                             service,
                             service.packageName,
@@ -58,8 +58,9 @@ internal class MiPushRuntimeAccountRecoveryCoordinator(
                             )
                             service.scheduleConnect(true)
                         }
-                    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                        logW("failed to register new account after invalid-sig", e)
+                    }.onFailure { error ->
+                        if (error !is Exception) throw error
+                        logW("failed to register new account after invalid-sig", error)
                     }
                 }
             },

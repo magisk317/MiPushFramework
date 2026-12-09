@@ -6,7 +6,6 @@ import io.github.magisk317.xposed.logging.XLog
 import io.github.magisk317.mipush.common.utils.Utils
 import io.github.magisk317.mipush.runtime.store.db.RegisteredApplicationDb
 
-@Suppress("DEPRECATION")
 object LegacyNotificationIdentityMigration {
     private const val TAG = "LegacyNotificationIdentityMigration"
     private const val PREFS = "mipush_notification_identity_migration"

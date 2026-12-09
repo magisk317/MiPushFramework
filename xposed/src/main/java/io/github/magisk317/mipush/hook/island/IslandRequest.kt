@@ -4,8 +4,8 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.content.Intent
 import android.graphics.drawable.Icon
-import android.os.Build
 import android.os.Bundle
+import androidx.core.os.BundleCompat
 import io.github.magisk317.mipush.notification.policy.NotificationStyle
 import io.github.magisk317.mipush.common.utils.Utils
 
@@ -114,26 +114,16 @@ data class IslandRequest(
 
         private fun Bundle.actions(): List<Notification.Action> {
             return try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    getParcelableArray(KEY_ACTIONS, Notification.Action::class.java)?.toList()
-                        ?: emptyList()
-                } else {
-                    @Suppress("DEPRECATION")
-                    getParcelableArray(KEY_ACTIONS)?.filterIsInstance<Notification.Action>()
-                        ?: emptyList()
-                }
+                BundleCompat.getParcelableArray(this, KEY_ACTIONS, Notification.Action::class.java)
+                    ?.filterIsInstance<Notification.Action>()
+                    ?: emptyList()
             } catch (_: Throwable) {
                 emptyList()
             }
         }
 
         private fun <T> Bundle.parcelable(key: String, clazz: Class<T>): T? {
-            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                getParcelable(key, clazz)
-            } else {
-                @Suppress("DEPRECATION")
-                getParcelable(key)
-            }
+            return BundleCompat.getParcelable(this, key, clazz)
         }
     }
 }

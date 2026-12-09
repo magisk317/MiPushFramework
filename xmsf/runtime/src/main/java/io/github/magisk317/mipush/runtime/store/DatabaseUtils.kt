@@ -39,12 +39,11 @@ object DatabaseUtils {
         getDatabase(context)
     }
 
-    @Suppress("TooGenericExceptionCaught")
     fun getDatabase(context: Context): RuntimeStoreDatabase {
         database?.let { return it }
         synchronized(this) {
             database?.let { return it }
-            try {
+            val result = runCatching {
                 val appContext = context.applicationContext
                 val db = configureRuntimeStoreKmp(appContext, databaseName = "db")
                 // Migrate before publishing the singleton so no DAO can observe the default user.
@@ -58,8 +57,10 @@ object DatabaseUtils {
                         .getBoolean(USER_SCOPE_MIGRATION_KEY, false),
                     statusOk = true,
                 )
-                return db
-            } catch (error: RuntimeException) {
+                db
+            }
+            return result.getOrElse { error ->
+                if (error !is Exception) throw error
                 emitStoreEvent(
                     reason = "open_failed",
                     userId = runCatching { currentUserId() }.getOrDefault(-1),

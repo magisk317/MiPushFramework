@@ -282,13 +282,6 @@ open class MiPushFrameworkApp : Application() {
 
     protected open fun onAppDependenciesStarted() = Unit
 
-    @Suppress("unused")
-    private fun registerPrefChangeReceiver() {
-        // No-op: island settings cache refresh is now handled by DataStore Flow observation
-        // in IslandOptionsSnapshotReader.initialize(). Status bar refresh is triggered
-        // from the same Flow collector.
-    }
-
     private fun requestDozeWhiteList() {
         try {
             if (!PushServiceAccessibility.isInDozeWhiteList(this)) {

@@ -1,6 +1,7 @@
 package io.github.magisk317.mipush.manager.xmsfdelivery
 
 import android.content.Context
+import androidx.core.content.pm.PackageInfoCompat
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
@@ -159,7 +160,6 @@ class XmsfDownloader(
         }
     }
 
-    @Suppress("DEPRECATION")
     private fun hostVersionCode(): Long {
         hostVersionCodeProvider?.let { return it() }
         return Companion.hostVersionCode(appContext)
@@ -210,15 +210,10 @@ class XmsfDownloader(
          * [XmsfRuntimeLatestProbe] so registry gating and download gating
          * agree on what "this host" means.
          */
-        @Suppress("DEPRECATION")
         fun hostVersionCode(context: Context): Long {
             val appContext = context.applicationContext ?: context
             val info = appContext.packageManager.getPackageInfo(appContext.packageName, 0)
-            return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
-                info.longVersionCode
-            } else {
-                info.versionCode.toLong()
-            }
+            return PackageInfoCompat.getLongVersionCode(info)
         }
     }
 }

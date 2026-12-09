@@ -139,6 +139,7 @@ android {
 dependencies {
     implementation(project(":common"))
     implementation(project(":core"))
+    implementation(libs.androidx.core.ktx)
     api(project(":magisk-xposed-kit"))
     implementation(project(":magisk-xposed-kit:keepalive"))
     compileOnly(libs.libxposed.api)

@@ -10,6 +10,7 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Handler
+import androidx.core.os.BundleCompat
 import android.os.Looper
 import android.service.notification.StatusBarNotification
 import android.view.View
@@ -572,12 +573,8 @@ class HookSystemUI : BaseHook() {
                     val context = args.getOrNull(1) as? Context ?: return@doAfter
                     val extras = notification.extras ?: return@doAfter
                     if (extras.getString("miui.opPkg") != XMSF_PACKAGE_NAME) return@doAfter
-                    val icon = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        extras.getParcelable("miui.appIcon", Icon::class.java)
-                    } else {
-                        @Suppress("DEPRECATION")
-                        extras.getParcelable("miui.appIcon") as? Icon
-                    } ?: return@doAfter
+                    val icon = BundleCompat.getParcelable(extras, "miui.appIcon", Icon::class.java)
+                        ?: return@doAfter
                     result = runCatching { icon.loadDrawable(context) }
                         .onSuccess { drawable: Drawable? ->
                             if (drawable != null) {

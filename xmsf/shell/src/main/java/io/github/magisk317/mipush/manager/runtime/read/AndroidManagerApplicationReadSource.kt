@@ -115,7 +115,7 @@ class AndroidManagerApplicationReadSource(context: Context) : ManagerApplication
         ?.takeIf { it >= 0 }
         ?: error("Unable to resolve current Android user id")
 
-    private fun loadPackagesOnDevice(): List<PackageInfo> = try {
+    private fun loadPackagesOnDevice(): List<PackageInfo> = runCatching {
         val visiblePackages = PackageManagerCompatBridge.getInstalledPackages(packageManager, 0)
         // HyperOS 4 can return only the caller package after its PKMS visibility check, even
         // when QUERY_ALL_PACKAGES is granted. Rebuild the package-name set through root `pm`.
@@ -135,7 +135,8 @@ class AndroidManagerApplicationReadSource(context: Context) : ManagerApplication
                 PackageManagerCompatBridge.getPackageInfo(packageManager, info.packageName, PACKAGE_INFO_FLAGS)
             }.getOrElse { info }
         }
-    } catch (@Suppress("TooGenericExceptionCaught") error: RuntimeException) {
+    }.getOrElse { error ->
+        if (error !is Exception) throw error
         XLog.tagged(TAG).e(error) { "Failed to load installed packages for manager runtime" }
         emptyList()
     }
