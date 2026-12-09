@@ -12,6 +12,7 @@ import com.xiaomi.channel.commonutils.logger.MyLog
 import com.xiaomi.channel.commonutils.reflect.JavaCalls
 import com.xiaomi.push.service.OnlineConfig
 import com.xiaomi.xmpush.thrift.ConfigKey
+import io.github.magisk317.xposed.logging.MagiskOtel
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.atomic.AtomicBoolean
@@ -21,21 +22,36 @@ import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Availability gate + session state machine for the modem TCP keep-alive, ported
- * from stock XMSF 7.5.79-C.
+ * from stock XMSF 7.5.79-C; diagnostic points aligned to stock 7.6.12-C.
  *
  * Stock reference: com.xiaomi.xmsf 7.5.79-C (versionCode 70005079),
  * base.apk sha256 edaa580b41db1a2bc5b0cc914fb27d4dcb5a5d0603d56c352311853e6f1fdc2d,
  * JADX paths:
  * - com.xiaomi.xmsf/stock-7.5.79-C/sources/com/xiaomi/push/service/hardware/heartbeat/e.java (state holder / gate chain)
  * - .../c.java (lifecycle manager: delayed init, cloud listener, socket hooks)
- * - .../a.java (availability counters), .../d.java (stats; kept log-only here)
+ * - .../a.java (availability counters), .../d.java (stats)
  * - .../za (state machine: idle → session requested → modem active; folded into
  *   this controller as an explicit session phase rather than replicating the
  *   obfuscated class-per-state hierarchy)
  *
+ * Diagnostics reference: com.xiaomi.xmsf 7.6.12-C (versionCode 70006012),
+ * base.apk sha256 031e21c1aea3e672a29ac88fa1c120e9eb1ab0b05f4c1ae149e6f7ec67324caf,
+ * JADX paths (diagnostic points, OneTrack key "hwka"):
+ * - .../m.java (HwKaMgr: availability chain + state-change recorder, md_ka_timeout)
+ * - .../v8/k.java (stats facade: init, api_fail, fail_too_much)
+ * - .../o.java (modem callback: md_ka_fail; also holds the TelephonyManagerEx
+ *   reflection that 7.5.79-C kept in TelephonyManagerExProxy)
+ * - .../b.java (daily_stat) and .../n2.java (stat_sum) - not ported, see below
+ *
  * Differences from stock, all deliberate:
- * - Stats upload (stock d.java OneTrack/category_hb_*) stays log-only, matching the
- *   product telemetry boundary used by the stable heartbeat port.
+ * - Stats: stock records these through OneTrack category_hb_* (te.a.j("hwka", map)); we
+ *   route the same points through MagiskOtel as push.mdka.* instead, which keeps the
+ *   product diagnostics boundary the stable heartbeat port uses while making the data
+ *   queryable. Not ported: md_ka_timeout (needs a timeout detector), daily_stat and
+ *   stat_sum (need persisted aggregation), and KaBadCaseRecord (stock i.java, whose
+ *   fields are never referenced anywhere - dead structure in 7.6.12-C).
+ * - No xuanyuan device exclusion: stock 7.6.12-C o.a() returns early when
+ *   Build.PRODUCT == "xuanyuan"; deliberately not mirrored.
  * - The 22-minute boot delay init uses a handler delay instead of a wakeup alarm.
  * - The cloud switch (ConfigKey MdKaSwitch 146, stock default true) is read on every
  *   availability check instead of via a config-change listener.
@@ -81,8 +97,10 @@ class MdKaController private constructor(
                 proxy.addIndicationListener { result -> onModemIndication(result) }
                 onNetworkChanged(currentNetworkSnapshot())
             }
+            recordDiagnostic("init", proxy.isSupported(), mapOf("supported" to proxy.isSupported().toString()))
             MyLog.i("[MdKa] HwKa init success supported=${proxy.isSupported()}")
         }.onFailure {
+            recordDiagnostic("init", false, mapOf("error" to it.shortReason()))
             MyLog.e("[MdKa] exception occurred when HwKa init", it)
         }
     }
@@ -115,6 +133,31 @@ class MdKaController private constructor(
 
     /** Stock heartbeat interval when the modem session carries the keep-alive: db.i.e = 3_540_000ms. */
     fun modemPingIntervalMs(): Long = MODEM_PING_INTERVAL_MS
+
+    /**
+     * Stock records these points through OneTrack category_hb_* under the `hwka` key; we route
+     * the same points to our own otel instead, matching the product diagnostics boundary the
+     * stable heartbeat port already uses (log-only becomes queryable, still not OneTrack).
+     * `statusOk=false` carries the failure detail; `ok` spans are folded into the kit's
+     * suppressed-result counter, so the success path stays cheap.
+     */
+    private fun recordDiagnostic(event: String, statusOk: Boolean, attributes: Map<String, String> = emptyMap()) {
+        MagiskOtel.event(
+            name = "push.mdka.$event",
+            attributes = buildMap {
+                put("result", if (statusOk) "ok" else "error")
+                putAll(attributes)
+            },
+            statusOk = statusOk,
+        )
+    }
+
+    /** Stock puts raw exception text in `error_message`; keep only class name and a short reason. */
+    private fun Throwable.shortReason(): String = buildString {
+        append(this@shortReason.javaClass.simpleName)
+        val detail = message?.take(80).orEmpty()
+        if (detail.isNotEmpty()) append(':').append(detail)
+    }
 
     // ---- socket lifecycle hooks (stock c.h / c.g / c.i / c.j / c.k / c.l) ----
 
@@ -204,12 +247,19 @@ class MdKaController private constructor(
         MyLog.w("[MdKa] [Modem Callback] onTcpKaInd, result=$result")
         if (result == MdKaTelephonyProxy.RESULT_OK) {
             consecutiveFailures.set(0)
+            recordDiagnostic("modem_indication", true, mapOf("result_code" to result))
         } else {
             val failures = consecutiveFailures.incrementAndGet()
+            recordDiagnostic(
+                "modem_indication",
+                false,
+                mapOf("result_code" to result, "failures" to failures.toString()),
+            )
             MyLog.w("[MdKa] modem keep alive callback error, failures=$failures result=$result")
             if (failures >= FAIL_THRESHOLD) {
                 failTooMuchUntil.set(clock() + FAILURE_RESTRICTION_MS)
                 consecutiveFailures.set(0)
+                recordDiagnostic("fail_too_much", false, mapOf("threshold" to FAIL_THRESHOLD.toString()))
                 handler.post { runCatching { stopSession("fail too much") } }
             }
         }
@@ -235,6 +285,7 @@ class MdKaController private constructor(
             MODEM_KEEPALIVE_INTERVAL_SECONDS,
         )
         if (result < 0) {
+            recordDiagnostic("api_fail", false, mapOf("code" to result.toString()))
             MyLog.w("[MdKa] start modem keep alive failed, code=$result")
             return
         }
@@ -245,6 +296,7 @@ class MdKaController private constructor(
             remotePort.get(),
         )
         sessionStarted = true
+        recordDiagnostic("session_start", true, mapOf("id" to result.toString()))
         MyLog.w("[MdKa] modem keep alive session started, id=$result")
     }
 
@@ -263,6 +315,7 @@ class MdKaController private constructor(
         proxy.stopTcpKeepAlive()
         proxy.stopTcpMonitorRegister()
         sessionStarted = false
+        recordDiagnostic("session_stop", true, mapOf("reason" to reason))
         MyLog.w("[MdKa] modem keep alive session stopped, reason=$reason")
     }
 
