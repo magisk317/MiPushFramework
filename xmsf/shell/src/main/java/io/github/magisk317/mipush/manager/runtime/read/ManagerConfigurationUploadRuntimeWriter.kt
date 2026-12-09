@@ -65,23 +65,19 @@ class ManagerConfigurationUploadRuntimeWriter(
                 // Taken under the loader lock, so it cannot race with a concurrent load.
                 val previous = configurations.loader.snapshotConfigs()
 
-                try {
-                    configurations.load(text)
-                } catch (e: ConfigJsonException) {
+                val loadFailure = runCatching { configurations.load(text) }.exceptionOrNull()
+                if (loadFailure != null) {
+                    if (loadFailure !is Exception) throw loadFailure
                     restore(configurations, previous)
                     return emitUploadFail(
                         startedAt,
-                        "configuration_upload_invalid_json",
+                        if (loadFailure is ConfigJsonException) {
+                            "configuration_upload_invalid_json"
+                        } else {
+                            "configuration_upload_runtime_error"
+                        },
                         payloadSize = content.size,
-                        errorClass = e.javaClass.simpleName,
-                    )
-                } catch (e: Exception) {
-                    restore(configurations, previous)
-                    return emitUploadFail(
-                        startedAt,
-                        "configuration_upload_runtime_error",
-                        payloadSize = content.size,
-                        errorClass = e.javaClass.simpleName,
+                        errorClass = loadFailure.javaClass.simpleName,
                     )
                 }
 
