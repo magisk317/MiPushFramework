@@ -26,7 +26,15 @@ class MiPushMessage : PushMessageInterface, Serializable {
     var title: String? = null
     var topic: String? = null
     var userAccount: String? = null
-    var extra: Map<String, String>? = HashMap()
+    // Must stay HashMap: this object is Java-serialized into the click intent as
+    // "key_message" and deserialized by the SDK bundled inside the target app, whose field
+    // is declared `HashMap extra`. ART's ObjectStreamClass matches stream fields to local
+    // fields by name AND type, so a stream field declared as Map is silently dropped and the
+    // app's getExtra() returns null - com.douban.frodo.activity.FacadeActivity then NPEs on
+    // getExtra().get(...) and the click dies before the app draws. Declaring HashMap keeps
+    // the wire descriptor identical to stock. (The OpenJDK serializer is lenient about this,
+    // so a plain JVM unit test cannot catch a regression here; see MiPushMessageWireTypeTest.)
+    var extra: HashMap<String, String>? = HashMap()
         set(value) {
             field = value?.let { entries -> HashMap(entries) }
         }
@@ -83,16 +91,16 @@ class MiPushMessage : PushMessageInterface, Serializable {
         }
 
         @Suppress("DEPRECATION")
-        private fun readExtra(bundle: Bundle): Map<String, String>? {
+        private fun readExtra(bundle: Bundle): HashMap<String, String>? {
             val stockValue = bundle.getSerializable(KEY_EXTRA)
             if (stockValue is Map<*, *>) {
                 return stockValue.entries.mapNotNull { (key, value) ->
                     val stringKey = key as? String ?: return@mapNotNull null
                     val stringValue = value as? String ?: return@mapNotNull null
                     stringKey to stringValue
-                }.toMap()
+                }.toMap(HashMap())
             }
-            return bundle.getBundle(KEY_EXTRA)?.keySet()?.associateWith { key ->
+            return bundle.getBundle(KEY_EXTRA)?.keySet()?.associateWithTo(HashMap()) { key ->
                 bundle.getBundle(KEY_EXTRA)?.getString(key).orEmpty()
             }
         }
@@ -123,9 +131,9 @@ class MiPushMessage : PushMessageInterface, Serializable {
             title?.takeIf(String::isNotEmpty)?.let { putString(KEY_TITLE, it) }
             topic?.takeIf(String::isNotEmpty)?.let { putString(KEY_TOPIC, it) }
             userAccount?.takeIf(String::isNotEmpty)?.let { putString(KEY_USER_ACCOUNT, it) }
-            extra?.let {
-                putSerializable(KEY_EXTRA, HashMap(it))
-            }
+            // Always present, like stock: a client reading this bundle gets an empty map
+            // rather than null from getExtra().
+            putSerializable(KEY_EXTRA, HashMap(extra ?: emptyMap()))
         }
     }
 

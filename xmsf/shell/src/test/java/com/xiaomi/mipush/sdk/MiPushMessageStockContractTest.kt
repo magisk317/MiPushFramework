@@ -91,7 +91,7 @@ class MiPushMessageStockContractTest {
         val message = MiPushMessage().apply {
             messageId = "message-id"
             userAccount = "account-id"
-            extra = mapOf("route_type" to "2")
+            extra = hashMapOf("route_type" to "2")
         }
 
         val bundle = message.toBundle()
