@@ -12,6 +12,19 @@ import io.github.magisk317.mipush.utils.Configurations
 import java.nio.charset.StandardCharsets
 import io.github.magisk317.xposed.logging.MagiskOtel
 
+internal fun configurationUploadFailureAttributes(
+    reason: String,
+    payloadSize: Int? = null,
+    errorClass: String? = null,
+): Map<String, String> = buildMap {
+    put("result", "error")
+    put("process", "main")
+    put("stage", "config_upload")
+    put("reason", reason)
+    if (payloadSize != null) put("payload_size", payloadSize.toString())
+    if (errorClass != null) put("error_class", errorClass)
+}
+
 /**
  * Accepts a validated configuration document from the manager and atomically replaces the runtime
  * private active snapshot entry. A failed parse leaves the previous active snapshot intact.
@@ -54,19 +67,21 @@ class ManagerConfigurationUploadRuntimeWriter(
 
                 try {
                     configurations.load(text)
-                } catch (_: ConfigJsonException) {
+                } catch (e: ConfigJsonException) {
                     restore(configurations, previous)
                     return emitUploadFail(
                         startedAt,
                         "configuration_upload_invalid_json",
                         payloadSize = content.size,
+                        errorClass = e.javaClass.simpleName,
                     )
-                } catch (_: Exception) {
+                } catch (e: Exception) {
                     restore(configurations, previous)
                     return emitUploadFail(
                         startedAt,
-                        "configuration_upload_invalid_json",
+                        "configuration_upload_runtime_error",
                         payloadSize = content.size,
+                        errorClass = e.javaClass.simpleName,
                     )
                 }
 
@@ -106,17 +121,14 @@ class ManagerConfigurationUploadRuntimeWriter(
         startedAt: Long,
         reason: String,
         payloadSize: Int? = null,
+        errorClass: String? = null,
     ): ManagerConfigurationUploadResultDto {
-        val attrs = mutableMapOf(
-            "result" to "error",
-            "duration_ms" to elapsedMs(startedAt).toString(),
-            "process" to "main",
-            "stage" to "config_upload",
-            "reason" to reason,
-        )
-        if (payloadSize != null) {
-            attrs["payload_size"] = payloadSize.toString()
-        }
+        val attrs = configurationUploadFailureAttributes(
+            reason = reason,
+            payloadSize = payloadSize,
+            errorClass = errorClass,
+        ).toMutableMap()
+        attrs["duration_ms"] = elapsedMs(startedAt).toString()
         MagiskOtel.event(name = "push.control", attributes = attrs, statusOk = false)
         return fail(reason)
     }
