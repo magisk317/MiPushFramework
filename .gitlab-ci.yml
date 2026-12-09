@@ -469,9 +469,8 @@ android:detekt:
   tags:
     - $MIPUSH_QUALITY_RUNNER_TAG
   allow_failure: true
-  # Wait for automatic Renovate delivery when present; the optional manual
-  # Play action on human beta pipelines does not block this quality job.
-  needs: []
+  # Stage ordering deliberately keeps quality after the release stage. Manual
+  # delivery jobs remain independent of this quality gate.
   cache: []
   variables:
     MAGISK_ANDROID_DETEKT_TASKS: >-
@@ -498,7 +497,6 @@ security:gitleaks:
   # work, which is how it ended up on a dead runner; pin it to arm64.
   tags:
     - $MIPUSH_GITLAB_LINUX_ARM64_RUNNER_TAG
-  needs: []
   script:
     - gitleaks detect --source . --redact --no-banner
 
@@ -509,7 +507,6 @@ android:test:pure-modules:
   stage: quality
   tags:
     - $MIPUSH_QUALITY_RUNNER_TAG
-  needs: []
   cache: []
   variables:
     MAGISK_ANDROID_TEST_SHARDS: android-pure-modules
@@ -524,6 +521,7 @@ android:test:pure-modules:
       bash scripts/ci/tests/test_stage_ci_dist.sh
       bash "$MAGISK_CI_TOOLKIT_DIR/ci/tests/test_telegram_ota_marker.sh"
       bash scripts/ci/tests/test_gitlab_ci_config.sh
+      bash scripts/ci/tests/test_quality_stage_order.sh
       bash scripts/ci/run_test_shards.sh "$MAGISK_ANDROID_TEST_SHARDS"
   artifacts:
     name: "MiPushFramework-pure-modules-$CI_COMMIT_REF_SLUG"
@@ -542,7 +540,6 @@ android:test:
   stage: quality
   tags:
     - $MIPUSH_QUALITY_RUNNER_TAG
-  needs: []
   cache: []
   script:
     - |
@@ -571,7 +568,6 @@ android:module-boundaries:
   stage: quality
   tags:
     - $MIPUSH_QUALITY_RUNNER_TAG
-  needs: []
   variables:
     MAGISK_LINUX_APT_PACKAGES: "ripgrep"
   script:
@@ -581,12 +577,11 @@ android:shared-compat:
   extends:
     - .magisk_android_base
     - .mipush_android_rules
-  # This is compile-only and does not load Robolectric; it waits for the ARM
-  # Beta publish so it cannot consume the release runner first.
+  # This is compile-only and does not load Robolectric. The quality stage runs
+  # only after the complete release stage has finished.
   stage: quality
   tags:
     - $MIPUSH_QUALITY_RUNNER_TAG
-  needs: []
   cache: []
   before_script:
     - !reference [.magisk_android_base, before_script]
