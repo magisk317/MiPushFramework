@@ -1,30 +1,30 @@
 include:
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: "28b7c310456f8753ec20de4f6e0e5a37de2638a5"
+    ref: "8c9b3affc5ffdaf9e4a74157ecfec57507da32b0"
     file: /.gitlab/ci/android.yml
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: "28b7c310456f8753ec20de4f6e0e5a37de2638a5"
+    ref: "8c9b3affc5ffdaf9e4a74157ecfec57507da32b0"
     file: /.gitlab/ci/android-release.yml
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: "28b7c310456f8753ec20de4f6e0e5a37de2638a5"
+    ref: "8c9b3affc5ffdaf9e4a74157ecfec57507da32b0"
     file: /.gitlab/ci/telegram.yml
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: "28b7c310456f8753ec20de4f6e0e5a37de2638a5"
+    ref: "8c9b3affc5ffdaf9e4a74157ecfec57507da32b0"
     file: /.gitlab/ci/renovate.yml
 
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: "28b7c310456f8753ec20de4f6e0e5a37de2638a5"
+    ref: "8c9b3affc5ffdaf9e4a74157ecfec57507da32b0"
     file: /.gitlab/ci/cancel-mr-pipelines.yml
   # Utility-job anchor (alpine, pinned): update:anip-bundle extends it instead of
   # pinning its own image; sync:github gets it through the mirror anchor.
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: "28b7c310456f8753ec20de4f6e0e5a37de2638a5"
+    ref: "8c9b3affc5ffdaf9e4a74157ecfec57507da32b0"
     file: /.gitlab/ci/utility.yml
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: "28b7c310456f8753ec20de4f6e0e5a37de2638a5"
+    ref: "8c9b3affc5ffdaf9e4a74157ecfec57507da32b0"
     file: /.gitlab/ci/github-sync.yml
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: "28b7c310456f8753ec20de4f6e0e5a37de2638a5"
+    ref: "8c9b3affc5ffdaf9e4a74157ecfec57507da32b0"
     file: /.gitlab/ci/readme-badges.yml
 
 workflow:
@@ -58,7 +58,7 @@ variables:
   # response with a bash regex instead; af0295f additionally writes the
   # allocated code to .magisk-version-code as a durable handoff for staging;
   # the stager also prefers MAGISK_VERSION_CODE when the export is present.
-  MAGISK_CI_TOOLKIT_REF: "28b7c310456f8753ec20de4f6e0e5a37de2638a5"
+  MAGISK_CI_TOOLKIT_REF: "8c9b3affc5ffdaf9e4a74157ecfec57507da32b0"
   # Quality-stage jobs (test/detekt/compat/boundaries) read this tag so the
   # quality stage can move off a busy host.
   # All Android jobs (test/build/bundle/publish) read these tags, which both
@@ -522,6 +522,10 @@ android:test:pure-modules:
       bash "$MAGISK_CI_TOOLKIT_DIR/ci/tests/test_telegram_ota_marker.sh"
       bash scripts/ci/tests/test_gitlab_ci_config.sh
       bash scripts/ci/tests/test_quality_stage_order.sh
+      selected_file="$(mktemp)"
+      trap 'rm -f "$selected_file"' EXIT
+      printf '%s\n' "$MAGISK_ANDROID_TEST_SHARDS" > "$selected_file"
+      python3 "$MAGISK_CI_TOOLKIT_DIR/ci/verify_test_task_mapping.py"         --root "$CI_PROJECT_DIR"         --toolkit "$MAGISK_CI_TOOLKIT_DIR"         --config "$CI_PROJECT_DIR/scripts/config/android-test-tasks.json"         --tasks-file "$selected_file"
       bash scripts/ci/run_test_shards.sh "$MAGISK_ANDROID_TEST_SHARDS"
   artifacts:
     name: "MiPushFramework-pure-modules-$CI_COMMIT_REF_SLUG"
