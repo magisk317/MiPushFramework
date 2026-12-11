@@ -55,3 +55,7 @@ build-artifacts/
 run_test.sh
 .jqwik-database
 signature.properties
+
+# CI staging / external zygisk source clone (untracked build output)
+/ci-dist/
+/MiPushZygisk/
