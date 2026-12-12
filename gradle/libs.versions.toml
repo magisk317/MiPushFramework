@@ -75,7 +75,7 @@ versionName = "1.1.6"
 pushVersionCode = "1003003000"
 vc105VersionCode = "105"
 
-kermit = "2.2.0"
+kermit = "2.2.1"
 [libraries]
 anip-sdk = { module = "com.highcapable.anip:anip-sdk", version.ref = "anip-sdk" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity-compose" }
