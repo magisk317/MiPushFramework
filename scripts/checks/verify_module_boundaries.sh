@@ -310,7 +310,7 @@ allowed = {
     "manager/application/build.gradle.kts": {":core", ":manager:port"},
     "manager/port/build.gradle.kts": set(),
     "manager/client/build.gradle.kts": {":manager:contract", ":core", ":magisk-xposed-kit:logging"},
-    "manager/xmsfDelivery/build.gradle.kts": {":manager:client", ":common", ":core"},
+    "manager/xmsfDelivery/build.gradle.kts": {":manager:client", ":common", ":core", ":magisk-xposed-kit:install"},
     "xmsf/runtime/build.gradle.kts": {
         ":common", ":manager:port", ":core", ":pinned", ":vendor",
         ":xmsf:runtime:store", ":magisk-xposed-kit:logging",
