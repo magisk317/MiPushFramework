@@ -45,7 +45,7 @@ MiPushFramework 以 `com.xiaomi.xmsf` 的形式提供系统推送服务：接入
 ## 注意
 
 - **这不是小米官方项目，也不保证所有 ROM 或所有应用都能获得相同行为。**
-- **兼容性：最低 Android 9.0（API 28），目标 API 37。**
+- **兼容性：最低 Android 9.0（API 28），目标 API 38。**
 - **涉及厂商 ROM、目标应用策略、系统权限和 Xposed/LSPosed 环境时，实际效果以设备验证为准。**
 
 ## 交流与反馈
