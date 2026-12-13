@@ -1,7 +1,6 @@
 package io.github.magisk317.mipush.manager.xmsfdelivery
 
 import android.content.Context
-import android.content.Intent
 import android.util.Log
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -50,7 +49,7 @@ class GithubXmsfDelivery(
     private val trackCi: () -> Boolean = { false },
 ) : AbstractXmsfDelivery(context, scope) {
 
-    private val installer = XmsfApkInstaller(appContext)
+    private val runtimeInstaller = XmsfRuntimeInstaller(appContext)
     private val mutex = Mutex()
 
     /**
@@ -140,7 +139,7 @@ class GithubXmsfDelivery(
             onProgress(PROGRESS_COMPLETE)
             return XmsfInstallResult.Installed()
         }
-        if (!installer.canInstall) {
+        if (!runtimeInstaller.canInstall) {
             // User turned off "install unknown apps" for this app: the only
             // honest move is the manual path, not a silent failure.
             XmsfGuidance.openReleasePage(appContext)
@@ -160,6 +159,7 @@ class GithubXmsfDelivery(
                 registryDownloaderFactory(flavor, target)
             }
             var runtimeCommit: String? = null
+            var handedOff: XmsfInstallEvent.HandedOff? = null
             val failure = runCatching {
                 val downloaded = effectiveDownloader.download(
                     onProgress = onProgress,
@@ -174,9 +174,23 @@ class GithubXmsfDelivery(
                     appContext,
                     XmsfSignatureSource.ApkFile(downloaded.apk.absolutePath, apkHashes),
                 )
-                installAndConfirm(downloaded.apk, onWaitingForSystemConfirmation)
+                when (val event = installAndConfirm(downloaded.apk, onWaitingForSystemConfirmation)) {
+                    is XmsfInstallEvent.HandedOff -> handedOff = event
+                    else -> Unit
+                }
             }.exceptionOrNull()
             if (failure == null) {
+                handedOff?.let { event ->
+                    // The third-party installer owns the install from here and
+                    // this process cannot see its result: verifying now would
+                    // always fail. The next status probe (or the resume path)
+                    // is what turns this into Installed.
+                    refresh()
+                    return@withLock XmsfInstallResult.HandedOff(
+                        event.installerPackage,
+                        event.installerLabel,
+                    )
+                }
                 // Verify against the requested target, not the build pin:
                 // updating to a newer track deliberately installs a version
                 // ahead of what this build was pinned against.
@@ -214,28 +228,18 @@ class GithubXmsfDelivery(
     }
 
     /**
-     * Commit the verified APK and surface the system confirmation UI when the
-     * installer asks for it. Suspends until a terminal installer event;
-     * throws on failure so the caller reports a single message.
+     * Install the verified APK with the strategy order the installer owns
+     * (third-party -> root -> session). Throws on a hard failure so the caller
+     * reports one message; a handoff is returned, not thrown, because it is the
+     * preferred outcome rather than an error.
      */
     private suspend fun installAndConfirm(
         apk: File,
         onWaitingForSystemConfirmation: () -> Unit,
-    ) = withContext(Dispatchers.Main) {
-        when (val event = installer.install(apk) { confirmation ->
-            onWaitingForSystemConfirmation()
-            startConfirmation(confirmation)
-        }) {
-            is XmsfInstallEvent.Success -> Unit
-            is XmsfInstallEvent.Failed -> error(event.message)
-        }
-    }
-
-    private fun startConfirmation(intent: Intent) {
-        val confirmation = Intent(intent).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        appContext.startActivity(confirmation)
+    ): XmsfInstallEvent = withContext(Dispatchers.Main) {
+        val event = runtimeInstaller.install(apk, onWaitingForSystemConfirmation)
+        if (event is XmsfInstallEvent.Failed) error(event.message)
+        event
     }
 
     companion object {

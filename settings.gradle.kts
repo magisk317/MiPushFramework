@@ -55,6 +55,7 @@ include(
     ":magisk-xposed-kit:keepalive",
     ":magisk-xposed-kit:backup",
     ":magisk-xposed-kit:backup-webdav",
+    ":magisk-xposed-kit:install",
 )
 
 include(
@@ -95,6 +96,7 @@ project(":magisk-xposed-kit:permission").projectDir = file("magisk-xposed-kit/pe
 project(":magisk-xposed-kit:keepalive").projectDir = file("magisk-xposed-kit/keepalive")
 project(":magisk-xposed-kit:backup").projectDir = file("magisk-xposed-kit/backup")
 project(":magisk-xposed-kit:backup-webdav").projectDir = file("magisk-xposed-kit/backup-webdav")
+project(":magisk-xposed-kit:install").projectDir = file("magisk-xposed-kit/install")
 project(":manager:ui").projectDir = file("manager/ui")
 project(":manager:xmsfDelivery").projectDir = file("manager/xmsfDelivery")
 project(":manager:port").projectDir = file("manager/port")

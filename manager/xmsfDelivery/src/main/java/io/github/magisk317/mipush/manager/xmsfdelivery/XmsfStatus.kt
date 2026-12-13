@@ -40,6 +40,20 @@ sealed interface XmsfInstallResult {
     /** Play flavor: the user was sent to the release page; verification pends. */
     data object GuidanceOpened : XmsfInstallResult
 
+    /**
+     * The APK was handed to a third-party installer that holds root/Shizuku.
+     *
+     * This is the preferred outcome, not a failure: the installer commits the
+     * install under its own identity, so the vendor install guard never sees
+     * this app as the source, and `testOnly` builds are accepted. Its result
+     * cannot be observed from here, so verification has to wait for the next
+     * status probe.
+     */
+    data class HandedOff(
+        val installerPackage: String,
+        val installerLabel: String,
+    ) : XmsfInstallResult
+
     data class Failed(val message: String) : XmsfInstallResult
 }
 

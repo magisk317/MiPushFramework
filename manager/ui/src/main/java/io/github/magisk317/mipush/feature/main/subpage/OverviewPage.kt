@@ -146,6 +146,10 @@ private fun VersionRowHint.toValueState(): OverviewValueState? = when (this) {
         text = stringResource(R.string.version_hint_up_to_date),
         colorRole = AppColorRole.OnSurfaceVariant,
     )
+    is VersionRowHint.HandedOffTo -> OverviewValueState(
+        text = stringResource(R.string.version_hint_handed_off, installerLabel),
+        colorRole = AppColorRole.Primary,
+    )
     is VersionRowHint.Failed -> OverviewValueState(
         text = stringResource(R.string.version_hint_failed, message),
         colorRole = AppColorRole.Error,

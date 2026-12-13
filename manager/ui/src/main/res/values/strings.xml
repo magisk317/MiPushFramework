@@ -800,6 +800,7 @@ This could be the application doing a reverse registration, or the registration 
     <string name="version_hint_available">New version available: %1$s</string>
     <string name="version_hint_updating">Updating runtime… %1$d%%</string>
     <string name="version_hint_failed">Update check failed: %1$s</string>
+    <string name="version_hint_handed_off">Handed to %1$s to install — the runtime is verified when you come back</string>
     <string name="version_hint_unsupported">Runtime updates are unavailable for this build</string>
     <string name="paired_ota_title">MiPush update</string>
     <string name="paired_ota_manager">Manager</string>

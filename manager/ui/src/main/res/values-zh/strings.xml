@@ -789,6 +789,7 @@
     <string name="version_hint_available">发现新版本：%1$s</string>
     <string name="version_hint_updating">正在更新运行时… %1$d%%</string>
     <string name="version_hint_failed">检查更新失败：%1$s</string>
+    <string name="version_hint_handed_off">已交给 %1$s 安装，返回本应用后自动校验</string>
     <string name="version_hint_unsupported">当前构建不支持运行时更新</string>
     <string name="paired_ota_title">MiPush 更新</string>
     <string name="paired_ota_manager">管理器</string>

@@ -289,7 +289,8 @@ private fun runtimeRowModel(hint: VersionRowHint, started: Boolean): PairedRowMo
         version = hint.latestVersionName,
     )
     is VersionRowHint.Updating -> PairedRowModel(PairedRowState.Downloading, hint.percent)
-    VersionRowHint.WaitingForSystemConfirmation ->
+    VersionRowHint.WaitingForSystemConfirmation,
+    is VersionRowHint.HandedOffTo ->
         PairedRowModel(PairedRowState.WaitingForSystemConfirmation)
     VersionRowHint.Installed -> PairedRowModel(PairedRowState.Installed)
     is VersionRowHint.Failed -> PairedRowModel(PairedRowState.Failed, detail = hint.message)

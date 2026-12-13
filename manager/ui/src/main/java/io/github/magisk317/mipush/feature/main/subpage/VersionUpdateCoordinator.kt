@@ -51,6 +51,9 @@ sealed interface VersionRowHint {
 
     data object Installed : VersionRowHint
 
+    /** The APK went to a third-party installer; verification starts on resume. */
+    data class HandedOffTo(val installerLabel: String) : VersionRowHint
+
     data class Failed(val message: String) : VersionRowHint
 
     /** This build cannot probe or install the runtime in-process. */
@@ -220,6 +223,7 @@ internal class VersionUpdateCoordinator(
             is VersionRowHint.UpToDate, is VersionRowHint.Unsupported -> 3_000L
             is VersionRowHint.Installed, is VersionRowHint.WaitingForSystemConfirmation -> 0L
             is VersionRowHint.Failed -> 6_000L
+            is VersionRowHint.HandedOffTo -> 6_000L
             else -> 0L
         }
         if (dwellMillis > 0L) {
@@ -497,6 +501,8 @@ internal class VersionUpdateCoordinator(
                     VersionRowHint.UpToDate
                 }
                 is XmsfInstallResult.GuidanceOpened -> VersionRowHint.Unsupported
+                is XmsfInstallResult.HandedOff ->
+                    VersionRowHint.HandedOffTo(result.installerLabel)
                 is XmsfInstallResult.Failed -> VersionRowHint.Failed(result.message)
             },
         )
@@ -527,6 +533,8 @@ internal class VersionUpdateCoordinator(
                 UpdateTarget.Runtime,
                 when (result) {
                     is XmsfInstallResult.GuidanceOpened -> VersionRowHint.Unsupported
+                    is XmsfInstallResult.HandedOff ->
+                        VersionRowHint.HandedOffTo(result.installerLabel)
                     is XmsfInstallResult.Failed -> VersionRowHint.Failed(result.message)
                     is XmsfInstallResult.Installed -> VersionRowHint.UpToDate
                 },
