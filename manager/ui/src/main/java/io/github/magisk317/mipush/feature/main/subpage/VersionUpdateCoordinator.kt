@@ -514,9 +514,20 @@ internal class VersionUpdateCoordinator(
         if (checker.currentVersionCode().toLong() < pending.managerVersionCode) {
             return
         }
+        // The journal names the version that was current when the manager leg
+        // started. On resume that CI artifact may already be superseded -- the
+        // branch-form raw URL 404s once a newer pipeline lands -- or the runtime
+        // may even be ahead of it. Re-probe instead of trusting the stale name:
+        // a fresh manifest carries the commit that pins the artifact ref, and
+        // an UpToDate answer retires the transaction.
+        val latest = deliveryProvider().checkLatestRuntime()
+        setHint(UpdateTarget.Runtime, latest.toHint())
+        if (latest !is XmsfLatestCheck.Available) {
+            if (latest is XmsfLatestCheck.UpToDate) pairedOtaJournal.clear()
+            return
+        }
         val result = deliveryProvider().ensureInstalled(
-            targetVersionName = pending.runtimeVersionName,
-            targetManagerVersionCode = pending.managerVersionCode,
+            targetVersionName = latest.latest.versionName,
             onProgress = { percent ->
                 setHint(UpdateTarget.Runtime, VersionRowHint.Updating(percent))
             },

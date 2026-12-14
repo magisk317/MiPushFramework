@@ -76,7 +76,7 @@ class VersionUpdateCoordinatorTest {
         }
         var installAttempt = 0
         val delivery = FakeXmsfDelivery(
-            latest = XmsfLatestCheck.UpToDate,
+            latest = XmsfLatestCheck.Available(runtimeManifest("1.0.10")),
             onEnsureInstalled = { _, _ ->
                 installAttempt++
                 if (installAttempt == 1) {
@@ -105,6 +105,27 @@ class VersionUpdateCoordinatorTest {
         assertEquals(null, journal.read())
         assertEquals(listOf("1.0.10", "1.0.10"), delivery.installCalls)
         assertEquals(VersionRowHint.Installed, coordinator.runtimeHint.value)
+    }
+
+    @Test
+    fun `pending pair is retired when a fresh probe finds the runtime up to date`() = runBlocking {
+        val journal = InMemoryPairedOtaJournal().apply {
+            begin(managerManifest("2.0.0"), runtimeManifest("1.0.9"))
+        }
+        val delivery = FakeXmsfDelivery(latest = XmsfLatestCheck.UpToDate)
+        val coordinator = coordinator(
+            manager = UpdateCheckResult.UpToDate,
+            controller = mockk<VersionUpdateController>(relaxed = true),
+            delivery = delivery,
+            journal = journal,
+            installedVersionCode = 2000,
+        )
+
+        coordinator.checkOnStartup()
+
+        assertEquals(null, journal.read())
+        assertEquals(emptyList<String>(), delivery.installCalls)
+        assertEquals(VersionRowHint.UpToDate, coordinator.runtimeHint.value)
     }
 
     @Test
