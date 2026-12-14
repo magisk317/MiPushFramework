@@ -90,7 +90,11 @@ internal class XmsfRuntimeInstaller(context: Context) {
         return sessionInstaller.install(apk) { confirmation ->
             onWaitingForSystemConfirmation()
             val intent = Intent(confirmation).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            runCatching { appContext.startActivity(intent) }
+            try {
+                appContext.startActivity(intent)
+            } catch (error: RuntimeException) {
+                logW("failed to show install confirmation: ${error.message}")
+            }
         }
     }
 
