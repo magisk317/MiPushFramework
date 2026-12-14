@@ -22,6 +22,8 @@ import com.xiaomi.xmpush.thrift.XmPushActionUnRegistrationResult
 import com.xiaomi.xmpush.thrift.XmPushActionContainer
 import io.github.magisk317.mipush.runtime.PushRegistrationState
 import io.github.magisk317.mipush.runtime.PushRuntime
+import io.github.magisk317.mipush.runtime.PushRuntimePendingPacketStore
+import io.github.magisk317.mipush.runtime.PushRuntimeRegistrationTaskStore
 import io.github.magisk317.mipush.common.utils.Utils
 import io.github.magisk317.mipush.runtime.store.db.RegisteredApplicationDb
 import io.github.magisk317.mipush.runtime.store.kmp.RuntimeRegisteredApplicationRow
@@ -94,20 +96,55 @@ object MiPushRuntimeBridge {
                 ?.takeIf { Utils.isUserApplication(context.applicationContext, it) }
                 ?.let { packageName ->
                     when (intent.action) {
-                        PushConstants.MIPUSH_ACTION_REGISTER_APP -> PushRuntime.observeRegistrationRequest(
-                            packageName = packageName,
-                            source = "application_intent:${intent.action ?: "unknown"}"
-                        )
-                        PushConstants.MIPUSH_ACTION_UNREGISTER_APP -> PushRuntime.observeChannelEvent(
-                            packageName = packageName,
-                            action = "unregistration_requested",
-                            source = "application_intent:${intent.action ?: "unknown"}"
-                        )
+                        PushConstants.MIPUSH_ACTION_REGISTER_APP -> {
+                            LogoutFenceStore.noteRegistrationRequest(context, packageName)
+                            PushRuntime.observeRegistrationRequest(
+                                packageName = packageName,
+                                source = "application_intent:${intent.action ?: "unknown"}"
+                            )
+                            // Leave the fence in place until a successful server result arrives.
+                        }
+                        PushConstants.MIPUSH_ACTION_UNREGISTER_APP -> {
+                            PushRuntime.observeChannelEvent(
+                                packageName = packageName,
+                                action = "unregistration_requested",
+                                source = "application_intent:${intent.action ?: "unknown"}"
+                            )
+                            beginLogout(context, packageName, intent.getByteArrayExtra(PushConstants.MIPUSH_EXTRA_PAYLOAD))
+                        }
                     }
                 }
         }.onFailure {
             logE("onApplicationIntentReceived failed", it)
         }
+    }
+
+    private fun beginLogout(context: Context, packageName: String, payload: ByteArray?) {
+        if (!LogoutFenceStore.fence(context, packageName)) return
+        LogoutFenceStore.queueUnregistration(context, packageName, payload)
+        val userId = Utils.requireValidUserId(Utils.myUserId())
+        PushRuntimePendingPacketStore.discardPackage(packageName, userId)
+        PushRuntimeRegistrationTaskStore.clear(packageName, userId)
+        clearPackageTransientState(packageName, userId)
+        PushShellBridgeHolder.packageState().scheduleLogoutUnregistrationRetry(context)
+        PushRuntime.observeUnregistration(
+            packageName = packageName,
+            source = "MiPushRuntimeBridge.onApplicationIntentReceived",
+            reason = "explicit_logout",
+            androidUserId = userId,
+        )
+        MagiskOtel.event(
+            name = "push.register",
+            attributes = mapOf(
+                "result" to "ok",
+                "duration_ms" to "0",
+                "process" to "xmsf",
+                "stage" to "logout_fence",
+                "reason" to "explicit_unregister",
+                "target_package" to packageName,
+            ),
+            statusOk = true,
+        )
     }
 
     @JvmStatic
@@ -174,6 +211,13 @@ object MiPushRuntimeBridge {
                 allowed = false,
                 reason = "stale_package",
                 targetPackage = PushShellBridgeHolder.payload().resolveTargetPackage(resolvedContainer).orEmpty(),
+            )
+        }
+        if (resolvedContainer != null && LogoutFenceStore.isFenced(context, resolvedContainer.packageName)) {
+            return finish(
+                allowed = false,
+                reason = "logout_fenced",
+                targetPackage = resolvedContainer.packageName.orEmpty(),
             )
         }
         if (payload != null && resolvedContainer != null && !isMockReplay) {
@@ -246,6 +290,26 @@ object MiPushRuntimeBridge {
             )
             return false
         }
+        if (LogoutFenceStore.isFenced(context, container.packageName) &&
+            container.action != ActionType.Registration &&
+            container.action != ActionType.UnRegistration &&
+            container.action != ActionType.AckMessage
+        ) {
+            MagiskOtel.event(
+                name = "push.receive",
+                attributes = mapOf(
+                    "result" to "skip",
+                    "duration_ms" to "0",
+                    "process" to "xmsf",
+                    "stage" to "logout_fence",
+                    "reason" to "drop_inbound",
+                    "target_package" to container.packageName.orEmpty(),
+                    "action" to (container.action?.name ?: "Unknown"),
+                ),
+                statusOk = true,
+            )
+            return false
+        }
         if (container.packageName != null && RegisteredApplicationDb.isBlocked(container.packageName)) {
             logD("skip blocked application payload source=$source pkg=${container.packageName}")
             return false
@@ -269,6 +333,20 @@ object MiPushRuntimeBridge {
         }
         if (shouldApplyServerRegistrationState(isMockReplay)) {
             persistConfirmedRegistrationStateFromContainer(context, container)
+            if (container.action == ActionType.UnRegistration &&
+                resolveConfirmedRegistrationTransition(container)?.registeredType == RegisteredAppRegisteredType.Unregistered
+            ) {
+                container.packageName?.let { LogoutFenceStore.clearPendingUnregistration(context, it) }
+            }
+            if (container.action == ActionType.Registration &&
+                resolveRegistrationResultOutcome(container)?.success == true &&
+                LogoutFenceStore.registrationCanOpen(context, container.packageName.orEmpty())
+            ) {
+                // A successful explicit registration is the login-side acknowledgement. Keep the
+                // logout fence until this server result, so an offline logout cannot be reopened
+                // by a local SDK call alone.
+                LogoutFenceStore.clear(context, container.packageName.orEmpty())
+            }
             markNotificationDispatchAllowance(
                 packageName = container.packageName,
                 actionName = actionName,
@@ -627,6 +705,11 @@ object MiPushRuntimeBridge {
         packageName: String,
         transition: ConfirmedRegistrationTransition,
     ) {
+        if (transition.registeredType == RegisteredAppRegisteredType.Registered &&
+            !LogoutFenceStore.registrationCanOpen(context, packageName)
+        ) {
+            return
+        }
         val registrationBridge = PushShellBridgeHolder.registration()
         val userId = registrationBridge.currentUserId()
         PackageRegistrationGuard.withPackage(packageName, userId) {
