@@ -32,7 +32,7 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/resolve-ci-toolkit
         with:
-          ref: fde2ec9c0129a05830435aea005f8ee45b3720d6
+          ref: 697570d5f029aa543beba67f032a740b41a0ed6c
       - name: Setup Android CI
         uses: ./.magisk-ci-toolkit/.github/actions/setup-android-ci
         with:
@@ -42,6 +42,30 @@ jobs:
           # a JVM older than the target, and GitLab never sees that because its
           # runner image already ships 27 -- only a GitHub-hosted runner does.
           java-version: '27'
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+          fi
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "::error::sdkmanager not found; cannot accept Android SDK licenses"
+            exit 1
+          fi
+          # sdkmanager exits after the last prompt; yes then receives SIGPIPE.
+          # Capture sdkmanager's status explicitly so that expected writer exit
+          # does not fail CI while a real license failure still does.
+          set +e
+          set +o pipefail
+          yes 2>/dev/null | "$SDKMANAGER" --licenses >/dev/null
+          sdkmanager_status="${PIPESTATUS[1]}"
+          set -o pipefail
+          set -e
+          if [ "$sdkmanager_status" -ne 0 ]; then
+            exit "$sdkmanager_status"
+          fi
       - name: Detekt
         uses: ./.magisk-ci-toolkit/.github/actions/run-gradle-with-retry
         with:
@@ -87,7 +111,7 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/resolve-ci-toolkit
         with:
-          ref: fde2ec9c0129a05830435aea005f8ee45b3720d6
+          ref: 697570d5f029aa543beba67f032a740b41a0ed6c
       - name: Setup Android CI
         uses: ./.magisk-ci-toolkit/.github/actions/setup-android-ci
         with:
@@ -97,6 +121,30 @@ jobs:
           # a JVM older than the target, and GitLab never sees that because its
           # runner image already ships 27 -- only a GitHub-hosted runner does.
           java-version: '27'
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+          fi
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "::error::sdkmanager not found; cannot accept Android SDK licenses"
+            exit 1
+          fi
+          # sdkmanager exits after the last prompt; yes then receives SIGPIPE.
+          # Capture sdkmanager's status explicitly so that expected writer exit
+          # does not fail CI while a real license failure still does.
+          set +e
+          set +o pipefail
+          yes 2>/dev/null | "$SDKMANAGER" --licenses >/dev/null
+          sdkmanager_status="${PIPESTATUS[1]}"
+          set -o pipefail
+          set -e
+          if [ "$sdkmanager_status" -ne 0 ]; then
+            exit "$sdkmanager_status"
+          fi
       - name: Decode keystore for the signing plugin
         run: |
           set -euo pipefail
@@ -200,7 +248,7 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/resolve-ci-toolkit
         with:
-          ref: fde2ec9c0129a05830435aea005f8ee45b3720d6
+          ref: 697570d5f029aa543beba67f032a740b41a0ed6c
       - name: Setup Android CI
         uses: ./.magisk-ci-toolkit/.github/actions/setup-android-ci
         with:
@@ -208,6 +256,30 @@ jobs:
           # See the detekt job: the project targets Java 27, the toolkit defaults to 26,
           # and only a GitHub-hosted runner notices.
           java-version: '27'
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+          fi
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "::error::sdkmanager not found; cannot accept Android SDK licenses"
+            exit 1
+          fi
+          # sdkmanager exits after the last prompt; yes then receives SIGPIPE.
+          # Capture sdkmanager's status explicitly so that expected writer exit
+          # does not fail CI while a real license failure still does.
+          set +e
+          set +o pipefail
+          yes 2>/dev/null | "$SDKMANAGER" --licenses >/dev/null
+          sdkmanager_status="${PIPESTATUS[1]}"
+          set -o pipefail
+          set -e
+          if [ "$sdkmanager_status" -ne 0 ]; then
+            exit "$sdkmanager_status"
+          fi
       - name: Derive the GitLab-equivalent ref slug
         id: slug
         shell: bash
@@ -261,7 +333,7 @@ jobs:
         run: echo "MAGISK_BUILD_TIMESTAMP=$(date -u +%Y%m%d%H%M%S)" >> "$GITHUB_ENV"
       - uses: ./.github/actions/resolve-ci-toolkit
         with:
-          ref: fde2ec9c0129a05830435aea005f8ee45b3720d6
+          ref: 697570d5f029aa543beba67f032a740b41a0ed6c
       - name: Setup Android CI
         uses: ./.magisk-ci-toolkit/.github/actions/setup-android-ci
         with:
@@ -271,6 +343,30 @@ jobs:
           # a JVM older than the target, and GitLab never sees that because its
           # runner image already ships 27 -- only a GitHub-hosted runner does.
           java-version: '27'
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+          fi
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "::error::sdkmanager not found; cannot accept Android SDK licenses"
+            exit 1
+          fi
+          # sdkmanager exits after the last prompt; yes then receives SIGPIPE.
+          # Capture sdkmanager's status explicitly so that expected writer exit
+          # does not fail CI while a real license failure still does.
+          set +e
+          set +o pipefail
+          yes 2>/dev/null | "$SDKMANAGER" --licenses >/dev/null
+          sdkmanager_status="${PIPESTATUS[1]}"
+          set -o pipefail
+          set -e
+          if [ "$sdkmanager_status" -ne 0 ]; then
+            exit "$sdkmanager_status"
+          fi
       - name: Require release signing
         if: env.HAS_RELEASE_SIGNING != 'true'
         run: |
@@ -403,7 +499,7 @@ jobs:
     timeout-minutes: 45
     env:
       MAGISK_BUILD_TYPE: debug
-      MIPUSH_ZYGISK_REF: 05d7e907bad6bc3eb3df95c2cfc3ea73f43e72e1
+      MIPUSH_ZYGISK_REF: 815f0f7fb896119feb9983174e25bab040dd23a4
     steps:
       - name: Configure GitLab submodule credentials
         env:
@@ -534,7 +630,7 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/resolve-ci-toolkit
         with:
-          ref: fde2ec9c0129a05830435aea005f8ee45b3720d6
+          ref: 697570d5f029aa543beba67f032a740b41a0ed6c
       - name: Setup Android CI
         uses: ./.magisk-ci-toolkit/.github/actions/setup-android-ci
         with:
@@ -544,6 +640,30 @@ jobs:
           # a JVM older than the target, and GitLab never sees that because its
           # runner image already ships 27 -- only a GitHub-hosted runner does.
           java-version: '27'
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+          fi
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "::error::sdkmanager not found; cannot accept Android SDK licenses"
+            exit 1
+          fi
+          # sdkmanager exits after the last prompt; yes then receives SIGPIPE.
+          # Capture sdkmanager's status explicitly so that expected writer exit
+          # does not fail CI while a real license failure still does.
+          set +e
+          set +o pipefail
+          yes 2>/dev/null | "$SDKMANAGER" --licenses >/dev/null
+          sdkmanager_status="${PIPESTATUS[1]}"
+          set -o pipefail
+          set -e
+          if [ "$sdkmanager_status" -ne 0 ]; then
+            exit "$sdkmanager_status"
+          fi
       - name: Verify shared compat
         run: |
           set -euo pipefail

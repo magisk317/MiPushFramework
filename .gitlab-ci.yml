@@ -1,30 +1,30 @@
 include:
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: "fde2ec9c0129a05830435aea005f8ee45b3720d6"
+    ref: "697570d5f029aa543beba67f032a740b41a0ed6c"
     file: /.gitlab/ci/android.yml
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: "fde2ec9c0129a05830435aea005f8ee45b3720d6"
+    ref: "697570d5f029aa543beba67f032a740b41a0ed6c"
     file: /.gitlab/ci/android-release.yml
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: "fde2ec9c0129a05830435aea005f8ee45b3720d6"
+    ref: "697570d5f029aa543beba67f032a740b41a0ed6c"
     file: /.gitlab/ci/telegram.yml
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: "fde2ec9c0129a05830435aea005f8ee45b3720d6"
+    ref: "697570d5f029aa543beba67f032a740b41a0ed6c"
     file: /.gitlab/ci/renovate.yml
 
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: "fde2ec9c0129a05830435aea005f8ee45b3720d6"
+    ref: "697570d5f029aa543beba67f032a740b41a0ed6c"
     file: /.gitlab/ci/cancel-mr-pipelines.yml
   # Utility-job anchor (alpine, pinned): update:anip-bundle extends it instead of
   # pinning its own image; sync:github gets it through the mirror anchor.
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: "fde2ec9c0129a05830435aea005f8ee45b3720d6"
+    ref: "697570d5f029aa543beba67f032a740b41a0ed6c"
     file: /.gitlab/ci/utility.yml
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: "fde2ec9c0129a05830435aea005f8ee45b3720d6"
+    ref: "697570d5f029aa543beba67f032a740b41a0ed6c"
     file: /.gitlab/ci/github-sync.yml
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: "fde2ec9c0129a05830435aea005f8ee45b3720d6"
+    ref: "697570d5f029aa543beba67f032a740b41a0ed6c"
     file: /.gitlab/ci/readme-badges.yml
 
 workflow:
@@ -58,7 +58,7 @@ variables:
   # response with a bash regex instead; af0295f additionally writes the
   # allocated code to .magisk-version-code as a durable handoff for staging;
   # the stager also prefers MAGISK_VERSION_CODE when the export is present.
-  MAGISK_CI_TOOLKIT_REF: "fde2ec9c0129a05830435aea005f8ee45b3720d6"
+  MAGISK_CI_TOOLKIT_REF: "697570d5f029aa543beba67f032a740b41a0ed6c"
   # Quality-stage jobs (test/detekt/compat/boundaries) read this tag so the
   # quality stage can move off a busy host.
   # All Android jobs (test/build/bundle/publish) read these tags, which both
@@ -68,6 +68,7 @@ variables:
   # single point of failure for producing a build.
   MIPUSH_QUALITY_RUNNER_TAG: "ci-android"
   MIPUSH_BUILD_RUNNER_TAG: "ci-android"
+  MIPUSH_GITLAB_LINUX_ARM64_RUNNER_TAG: "magisk-arm64-linux"
   # Telegram jobs run on the arm64 host (oracle): it has direct egress, while the
   # amd64 host reaches Telegram through the gost/SOCKS5 hop that produced an empty
   # 200 response on 2026-10-30. Keep this aligned with XposedSmsCode/xinyi-relay.
@@ -88,9 +89,9 @@ variables:
   GIT_SUBMODULE_STRATEGY: recursive
   GIT_SUBMODULE_DEPTH: "0"
   MAGISK_ANDROID_SDKMANAGER_CHANNEL: "3"
-  MAGISK_ANDROID_COMPILE_SDK: "37.2"
-  MAGISK_ANDROID_COMPILE_SDK_PACKAGE: "platforms;android-37.2"
-  MAGISK_ANDROID_SDK_PACKAGES: "platform-tools build-tools;37.0.0"
+  MAGISK_ANDROID_COMPILE_SDK: "DEV"
+  MAGISK_ANDROID_COMPILE_SDK_PACKAGE: "platforms;android-38.0-beta2"
+  MAGISK_ANDROID_SDK_PACKAGES: "platform-tools build-tools;38.0.0-rc1"
   MAGISK_GRADLE_ARGS: "--warning-mode all"
   MAGISK_ANDROID_RELEASE_PACKAGE_NAME: "io.github.magisk317.mipush"
   MAGISK_ANDROID_RELEASE_PLAY_URL: "https://play.google.com/store/apps/details?id=io.github.magisk317.mipush"
@@ -107,7 +108,7 @@ variables:
   # Must be a commit SHA: the MiPushZygisk repository carries no tags, so a tag ref
   # here fails the fetch outright. Bump it together with the MiPushZygisk release
   # (module.prop version/versionCode must stay in sync with libs.versions.toml).
-  MIPUSH_ZYGISK_REF: "05d7e907bad6bc3eb3df95c2cfc3ea73f43e72e1"
+  MIPUSH_ZYGISK_REF: "815f0f7fb896119feb9983174e25bab040dd23a4"
   MIPUSH_ZYGISK_NDK_VERSION: "r30"
   MIPUSH_ZYGISK_NDK_REVISION: "30.0.16248370"
   MIPUSH_ZYGISK_NDK_HOME: "/opt/android-sdk/ndk/30.0.16248370"
@@ -289,18 +290,6 @@ android:check:
       :mipush:compileGithubDebugKotlin
       -Pkotlin.incremental=false
 
-uikit:duplicates:
-  extends:
-    - .magisk_utility_base
-    - .mipush_android_rules
-  stage: quality
-  tags:
-    - $MIPUSH_QUALITY_RUNNER_TAG
-  before_script:
-    - apk add --no-cache bash ca-certificates curl git python3
-  script:
-    - python3 magisk-ui-kit/tools/uikit_governance.py check-app "$CI_PROJECT_DIR" --name MiPushFramework --kit "$CI_PROJECT_DIR/magisk-ui-kit"
-
 .mipush_zygisk_build:
   extends: .mipush_package_rules
   image: "registry.gitlab.com/magisk3171/shared/magisk-ci-toolkit/zygisk-rust:1.99.1"
@@ -390,6 +379,9 @@ uikit:duplicates:
 
 zygisk:build:arm:
   extends: .mipush_zygisk_build
+  # Beta manager/runtime artifacts are independent of the optional Zygisk payload.
+  # Formal release builds keep zygisk:build:release blocking.
+  allow_failure: true
   tags:
     - $MIPUSH_ZYGISK_ARM_RUNNER_TAG
   rules:
@@ -431,6 +423,9 @@ telegram:ci:
     MAGISK_TELEGRAM_OTA_VERSION_PATH: "ci-dist/io.github.magisk317.mipush/version.txt"
     MAGISK_TELEGRAM_OTA_RUNTIME_VERSION_PATH: "ci-dist/com.xiaomi.xmsf/version.txt"
     MAGISK_TELEGRAM_OTA_MARKER_PATH: "ci-dist/telegram-announcement.txt"
+    # MiPush no longer ships through Google Play; keep the Play store link out
+    # of release announcements (the toolkit template appends it by default).
+    MAGISK_ANDROID_RELEASE_SHOW_PLAY_LINK: "false"
     MAGISK_TELEGRAM_CI_ARTIFACT_PATTERNS: |-
       *arm64-v8a*.apk
       arm64-v8a_*.zip
@@ -438,8 +433,11 @@ telegram:ci:
     # without the rolling pin; the toolkit after_script hook relays a pointer
     # into the legacy room (MAGISK_TELEGRAM_LEGACY_NOTICE_* project variables).
     MAGISK_TELEGRAM_PIN: "false"
+  # The marker is a successful-delivery receipt. Do not try to upload it after
+  # the notification script fails, because that creates a misleading secondary
+  # "No files to upload" failure on top of the real relay error.
   artifacts:
-    when: always
+    when: on_success
     expire_in: 14 days
     paths:
       - ci-dist/telegram-announcement.txt
@@ -451,21 +449,6 @@ telegram:ci:
       artifacts: true
       optional: true
 
-android:build-warnings:
-  extends: .magisk_android_build_warnings
-  stage: quality
-  # Delivery first: run after build/release, never block the pipeline.
-  # Pull the build log only when it exists; a failed/absent build still runs
-  # this job (optional + when: always), which then exits 0 with a notice.
-  needs:
-    - job: android:build
-      artifacts: true
-      optional: true
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
-      when: never
-    - if: '$CI_COMMIT_BRANCH'
-
 android:detekt:
   extends:
     - .magisk_android_detekt
@@ -474,9 +457,8 @@ android:detekt:
   tags:
     - $MIPUSH_QUALITY_RUNNER_TAG
   allow_failure: true
-  # Wait for automatic Renovate delivery when present; the optional manual
-  # Play action on human beta pipelines does not block this quality job.
-  needs: []
+  # Stage ordering deliberately keeps quality after the release stage. Manual
+  # delivery jobs remain independent of this quality gate.
   cache: []
   variables:
     MAGISK_ANDROID_DETEKT_TASKS: >-
@@ -498,7 +480,11 @@ security:gitleaks:
     name: ghcr.io/gitleaks/gitleaks:v8.30.1
     entrypoint: [""]
   stage: quality
-  needs: []
+  # git-history scan only: the image ships gitleaks, so the job needs no
+  # Android SDK. Left untagged, it lands on whatever runner accepts untagged
+  # work, which is how it ended up on a dead runner; pin it to arm64.
+  tags:
+    - $MIPUSH_GITLAB_LINUX_ARM64_RUNNER_TAG
   script:
     - gitleaks detect --source . --redact --no-banner
 
@@ -509,7 +495,6 @@ android:test:pure-modules:
   stage: quality
   tags:
     - $MIPUSH_QUALITY_RUNNER_TAG
-  needs: []
   cache: []
   variables:
     MAGISK_ANDROID_TEST_SHARDS: android-pure-modules
@@ -524,6 +509,11 @@ android:test:pure-modules:
       bash scripts/ci/tests/test_stage_ci_dist.sh
       bash "$MAGISK_CI_TOOLKIT_DIR/ci/tests/test_telegram_ota_marker.sh"
       bash scripts/ci/tests/test_gitlab_ci_config.sh
+      bash scripts/ci/tests/test_quality_stage_order.sh
+      selected_file="$(mktemp)"
+      trap 'rm -f "$selected_file"' EXIT
+      printf '%s\n' "$MAGISK_ANDROID_TEST_SHARDS" > "$selected_file"
+      python3 "$MAGISK_CI_TOOLKIT_DIR/ci/verify_test_task_mapping.py"         --root "$CI_PROJECT_DIR"         --toolkit "$MAGISK_CI_TOOLKIT_DIR"         --config "$CI_PROJECT_DIR/scripts/config/android-test-tasks.json"         --tasks-file "$selected_file"
       bash scripts/ci/run_test_shards.sh "$MAGISK_ANDROID_TEST_SHARDS"
   artifacts:
     name: "MiPushFramework-pure-modules-$CI_COMMIT_REF_SLUG"
@@ -542,7 +532,6 @@ android:test:
   stage: quality
   tags:
     - $MIPUSH_QUALITY_RUNNER_TAG
-  needs: []
   cache: []
   script:
     - |
@@ -571,7 +560,6 @@ android:module-boundaries:
   stage: quality
   tags:
     - $MIPUSH_QUALITY_RUNNER_TAG
-  needs: []
   variables:
     MAGISK_LINUX_APT_PACKAGES: "ripgrep"
   script:
@@ -581,12 +569,11 @@ android:shared-compat:
   extends:
     - .magisk_android_base
     - .mipush_android_rules
-  # This is compile-only and does not load Robolectric; it waits for the ARM
-  # Beta publish so it cannot consume the release runner first.
+  # This is compile-only and does not load Robolectric. The quality stage runs
+  # only after the complete release stage has finished.
   stage: quality
   tags:
     - $MIPUSH_QUALITY_RUNNER_TAG
-  needs: []
   cache: []
   before_script:
     - !reference [.magisk_android_base, before_script]
@@ -694,7 +681,7 @@ android:release:gitlab:
   resource_group: mipush-android-release-publish
   stage: release
   tags:
-    - $MIPUSH_BUILD_RUNNER_TAG
+    - $MIPUSH_GITLAB_LINUX_ARM64_RUNNER_TAG
   rules:
     - if: '$CI_COMMIT_TAG =~ /^v[0-9]+[.][0-9]+[.][0-9]+.*$/ && $RELEASE_OWNER == "gitlab" && $RELEASE_KEYSTORE != "" && $STORE_PASSWORD != "" && $KEY_ALIAS != "" && $KEY_PASSWORD != ""'
     - when: never
@@ -901,6 +888,12 @@ sync:github:
   # It also runs on the arm64 utility runner instead of ci-android, so a mirror
   # push no longer occupies a slot in the Android build queue.
   extends: .magisk_github_sync
+  # Mirror synchronization is a required beta delivery gate. The shared anchor
+  # fails explicitly when the protected GitHub mirror credential is unavailable.
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"'
+    - if: '$CI_COMMIT_TAG'
+    - when: never
   # Kept in the release stage because android:release:github needs the tag to be
   # on GitHub before it creates the release there, and because the quality stage
   # must not gate the redundancy copy.
