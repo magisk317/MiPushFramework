@@ -27,6 +27,17 @@ class XmsfCiArtifactProbeTest {
     }
 
     @Test
+    fun `commit-pinned payload base uses the commit as artifact ref`() {
+        val branchBase = XmsfCiArtifactProbe.payloadBaseUrlFor(XmsfRuntimeFlavor.Normal)
+        val pinnedBase = XmsfCiArtifactProbe.payloadBaseUrlFor(XmsfRuntimeFlavor.Normal, "e1c6301c")
+
+        assertTrue(branchBase.contains("/artifacts/beta/raw/ci-dist/"), branchBase)
+        assertTrue(pinnedBase.contains("/artifacts/e1c6301c/raw/ci-dist/"), pinnedBase)
+        // Only the ref changes; the ci-dist path under it stays identical.
+        assertEquals(branchBase.substringAfter("/raw/"), pinnedBase.substringAfter("/raw/"))
+    }
+
+    @Test
     fun `sidecar version with a compatible manifest resolves`() = runBlocking {
         enqueueSidecar("1.1.1-20261022_025631")
         enqueueManifest("1.1.1-20261022_025631")
