@@ -10,6 +10,7 @@ import io.github.magisk317.mipush.compat.RegistrationStateStore
 import io.github.magisk317.mipush.platform.support.Global
 import io.github.magisk317.mipush.platform.support.XMPushUtils
 import io.github.magisk317.mipush.push.pipeline.StalePackagePushGuard
+import io.github.magisk317.mipush.push.pipeline.LogoutFenceStore
 import io.github.magisk317.mipush.service.RegisterRecorder
 import io.github.magisk317.mipush.runtime.PushRuntimeChannelTracker
 import io.github.magisk317.mipush.runtime.core.ConnectionStatus
@@ -38,6 +39,13 @@ object DefaultPushShellBridge : PushShellBridge {
 
     override fun onPushConnectionStatusChanged(connectionStatus: ConnectionStatus) {
         XMPushServiceLifecycleBridge.onConnectionStatusChanged(connectionStatus)
+        if (connectionStatus == ConnectionStatus.connected) {
+            LogoutUnregistrationRetryCoordinator.flush(context = Utils.getApplication())
+        }
+    }
+
+    override fun scheduleLogoutUnregistrationRetry(context: Context) {
+        LogoutUnregistrationRetryCoordinator.schedule(context)
     }
 
     override fun observePushConnectionState(newStatus: Int, reason: Int, source: String) {

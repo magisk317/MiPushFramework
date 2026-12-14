@@ -32,6 +32,7 @@ interface PushShellEventBridge {
 
 interface PushShellPackageStateBridge {
     fun dispatchAppDataCleared(packageName: String, payload: ByteArray): Boolean
+    fun scheduleLogoutUnregistrationRetry(context: Context)
     fun clearPackageDataShellState(context: Context, packageName: String, userId: Int): Int
     fun clearPackageAbsentShellState(context: Context, packageName: String, userId: Int): Int
 }
