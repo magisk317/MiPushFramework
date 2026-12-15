@@ -909,5 +909,6 @@ This could be the application doing a reverse registration, or the registration 
     <string name="config_icons_miuix">Icon library</string>
     <string name="config_rate_limit_miuix">The source has reached its request limit. Try again later.</string>
     <string name="wizard_action_done_miuix">Done</string>
+    <string name="config_read_only_miuix">To edit, choose a local directory under Sources and sync.</string>
 </resources>
 

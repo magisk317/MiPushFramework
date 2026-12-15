@@ -898,5 +898,6 @@
     <string name="config_icons_miuix">图标库</string>
     <string name="config_rate_limit_miuix">配置源请求次数已达上限，请稍后再试。</string>
     <string name="wizard_action_done_miuix">完成</string>
+    <string name="config_read_only_miuix">如需编辑，请先在“来源与同步”中选择本地目录。</string>
 </resources>
 

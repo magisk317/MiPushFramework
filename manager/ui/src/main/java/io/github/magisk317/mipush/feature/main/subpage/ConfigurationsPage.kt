@@ -3,9 +3,12 @@
 package io.github.magisk317.mipush.feature.main.subpage
 
 import io.github.magisk317.uikit.surface.rememberSearchOverlayState
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import io.github.magisk317.uikit.surface.AppDialogTitle
 import io.github.magisk317.mipush.feature.main.MainWindow
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.imePadding
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import android.content.Intent
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.text.input.TextFieldState
@@ -583,6 +586,7 @@ fun ConfigurationEditor(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val miuix = currentUiKitStyle() == UiKitStyle.Miuix
     val headerScrollState = rememberScrollState()
     val editorListState = rememberLazyListState()
 
@@ -621,44 +625,48 @@ fun ConfigurationEditor(
                     state = editorListState,
                     verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
                 ) {
-                    item {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(headerScrollState),
-                            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
-                        ) {
-                            WorkspaceFilterPill(
-                                selected = uiState.selectedSource == ConfigContentSource.LOCAL,
-                                onClick = { viewModel.selectSource(ConfigContentSource.LOCAL) },
-                                enabled = uiState.hasLocal,
-                                label = stringResource(R.string.config_source_local),
-                            )
-                            WorkspaceFilterPill(
-                                selected = uiState.selectedSource == ConfigContentSource.REMOTE,
-                                onClick = { viewModel.selectSource(ConfigContentSource.REMOTE) },
-                                enabled = uiState.hasRemote,
-                                label = stringResource(R.string.config_source_remote),
-                            )
-                            WorkspaceFilterPill(
-                                selected = false,
-                                onClick = {},
-                                enabled = false,
-                                label = statusLabel(currentEditorStatus(uiState)),
+                    if (miuix) {
+                        item { EditorSourcesMiuix(uiState, viewModel::selectSource) }
+                    } else {
+                        item {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(headerScrollState),
+                                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
+                            ) {
+                                WorkspaceFilterPill(
+                                    selected = uiState.selectedSource == ConfigContentSource.LOCAL,
+                                    onClick = { viewModel.selectSource(ConfigContentSource.LOCAL) },
+                                    enabled = uiState.hasLocal,
+                                    label = stringResource(R.string.config_source_local),
+                                )
+                                WorkspaceFilterPill(
+                                    selected = uiState.selectedSource == ConfigContentSource.REMOTE,
+                                    onClick = { viewModel.selectSource(ConfigContentSource.REMOTE) },
+                                    enabled = uiState.hasRemote,
+                                    label = stringResource(R.string.config_source_remote),
+                                )
+                                WorkspaceFilterPill(
+                                    selected = false,
+                                    onClick = {},
+                                    enabled = false,
+                                    label = statusLabel(currentEditorStatus(uiState)),
+                                )
+                            }
+                        }
+                        item {
+                            AppText(
+                                text = stringResource(
+                                    R.string.config_editor_meta,
+                                    uiState.localMeta?.lastModified.asReadableTime(),
+                                    uiState.remoteMeta?.updatedAt.asReadableRemoteTime()
+                                        ?: stringResource(R.string.config_time_unknown),
+                                ),
+                                role = AppTextRole.BodySmall,
+                                color = appColor(AppColorRole.OnSurfaceVariant),
                             )
                         }
-                    }
-                    item {
-                        AppText(
-                            text = stringResource(
-                                R.string.config_editor_meta,
-                                uiState.localMeta?.lastModified.asReadableTime(),
-                                uiState.remoteMeta?.updatedAt.asReadableRemoteTime()
-                                    ?: stringResource(R.string.config_time_unknown),
-                            ),
-                            role = AppTextRole.BodySmall,
-                            color = appColor(AppColorRole.OnSurfaceVariant),
-                        )
                     }
                     uiState.remoteError?.takeIf { it.isNotBlank() }?.let { error ->
                         item {
@@ -703,7 +711,11 @@ fun ConfigurationEditor(
                                 tonalElevation = 0.dp,
                                 shape = appShape(AppShapeRole.Large),
                             ) {
-                                if (selectedContent == null) {
+                                if (miuix && selectedContent == null && uiState.isLoading) {
+                                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                                        CircularProgressIndicator()
+                                    }
+                                } else if (selectedContent == null) {
                                     WorkspaceEmptyState(
                                         title = stringResource(R.string.config_editor_empty_title),
                                         summary = stringResource(R.string.config_editor_empty_summary),
@@ -726,34 +738,47 @@ fun ConfigurationEditor(
                         Spacer(modifier = Modifier.heightIn(min = 4.dp))
                     }
                 }
-                FlowRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding(),
-                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
-                    verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
-                ) {
-                    if (uiState.isEditing) {
-                        AppSecondaryButton(
-                            text = stringResource(android.R.string.cancel),
-                            onClick = viewModel::cancelEdit,
-                        )
-                        AppPrimaryButton(
-                            text = stringResource(android.R.string.ok),
-                            onClick = viewModel::save,
-                            enabled = uiState.hasDirectory && !uiState.isSaving,
-                        )
-                    } else {
-                        AppPrimaryButton(
-                            text = stringResource(R.string.config_edit),
-                            onClick = viewModel::beginEdit,
-                            enabled = uiState.hasDirectory && (uiState.hasLocal || uiState.hasRemote),
-                        )
-                        AppSecondaryButton(
-                            text = stringResource(R.string.config_reset_remote),
-                            onClick = viewModel::resetToRemote,
-                            enabled = uiState.hasDirectory && uiState.hasRemote && !uiState.isSaving,
-                        )
+                if (miuix && !uiState.hasDirectory) {
+                    SmallTitle(
+                        text = stringResource(R.string.config_read_only_miuix),
+                        modifier = Modifier.fillMaxWidth().navigationBarsPadding(),
+                    )
+                } else {
+                    FlowRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(if (miuix) Modifier.imePadding().padding(vertical = 8.dp) else Modifier)
+                            .navigationBarsPadding(),
+                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
+                        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
+                    ) {
+                        val buttonModifier = if (miuix) Modifier.weight(1f) else Modifier
+                        if (uiState.isEditing) {
+                            AppSecondaryButton(
+                                modifier = buttonModifier,
+                                text = stringResource(android.R.string.cancel),
+                                onClick = viewModel::cancelEdit,
+                            )
+                            AppPrimaryButton(
+                                modifier = buttonModifier,
+                                text = stringResource(android.R.string.ok),
+                                onClick = viewModel::save,
+                                enabled = uiState.hasDirectory && !uiState.isSaving,
+                            )
+                        } else {
+                            AppPrimaryButton(
+                                modifier = buttonModifier,
+                                text = stringResource(R.string.config_edit),
+                                onClick = viewModel::beginEdit,
+                                enabled = uiState.hasDirectory && (uiState.hasLocal || uiState.hasRemote),
+                            )
+                            AppSecondaryButton(
+                                modifier = buttonModifier,
+                                text = stringResource(R.string.config_reset_remote),
+                                onClick = viewModel::resetToRemote,
+                                enabled = uiState.hasDirectory && uiState.hasRemote && !uiState.isSaving,
+                            )
+                        }
                     }
                 }
             }

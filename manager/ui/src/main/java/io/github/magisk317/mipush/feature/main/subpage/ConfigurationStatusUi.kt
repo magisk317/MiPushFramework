@@ -2,6 +2,8 @@
 
 package io.github.magisk317.mipush.feature.main.subpage
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
@@ -55,8 +57,9 @@ internal fun CodePreview(
     SelectionContainer {
         AppText(
             text = text,
-            modifier = modifier,
-            role = AppTextRole.BodySmall, fontFamily = FontFamily.Monospace,
+            modifier = if (currentUiKitStyle() == UiKitStyle.Miuix) modifier.horizontalScroll(rememberScrollState()) else modifier,
+            role = AppTextRole.BodySmall,
+            fontFamily = FontFamily.Monospace,
             color = appColor(AppColorRole.OnSurface),
         )
     }
