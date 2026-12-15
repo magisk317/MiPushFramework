@@ -5,21 +5,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import io.github.magisk317.uikit.surface.AppCard
-import io.github.magisk317.uikit.surface.AppCircularProgressIndicator
-import io.github.magisk317.uikit.surface.AppBadge
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,28 +28,34 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.magisk317.mipush.common.Constants
+import io.github.magisk317.mipush.common.utils.Utils
+import io.github.magisk317.mipush.manager.R
 import io.github.magisk317.mipush.manager.application.ManagerApplication
 import io.github.magisk317.mipush.manager.notification.NotificationChannelReadStatus
 import io.github.magisk317.mipush.manager.notification.NotificationChannelSnapshot
-import io.github.magisk317.mipush.manager.R
-import io.github.magisk317.mipush.common.utils.Utils
-import io.github.magisk317.mipush.common.Constants
-import io.github.magisk317.uikit.preference.AppSwitch
+import io.github.magisk317.uikit.preference.AppArrowItem
+import io.github.magisk317.uikit.surface.AppBadge
+import io.github.magisk317.uikit.surface.AppCard
+import io.github.magisk317.uikit.surface.AppCircularProgressIndicator
 import io.github.magisk317.uikit.surface.DetailDivider
+import io.github.magisk317.uikit.text.AppText
+import io.github.magisk317.uikit.text.AppTextRole
+import io.github.magisk317.uikit.theme.AppColorRole
+import io.github.magisk317.uikit.theme.AppShapeRole
+import io.github.magisk317.uikit.theme.UiKitStyle
+import io.github.magisk317.uikit.theme.appColor
+import io.github.magisk317.uikit.theme.appShape
+import io.github.magisk317.uikit.theme.currentUiKitStyle
 import io.github.magisk317.uikit.theme.spacing
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import io.github.magisk317.uikit.text.AppText
-import io.github.magisk317.uikit.text.AppTextRole
-import io.github.magisk317.uikit.theme.AppColorRole
-import io.github.magisk317.uikit.theme.appColor
-import io.github.magisk317.uikit.theme.AppShapeRole
-import io.github.magisk317.uikit.theme.appShape
 
 internal enum class NotificationChannelContentKind {
     EMPTY,
@@ -122,6 +124,10 @@ internal fun NotificationChannelSectionHeader(
     summary: String,
     showTopDivider: Boolean,
 ) {
+    if (currentUiKitStyle() == UiKitStyle.Miuix) {
+        SmallTitle(text = title, insideMargin = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp))
+        return
+    }
     if (showTopDivider) {
         DetailDivider()
     }
@@ -177,6 +183,23 @@ internal fun NotificationChannelRow(
     showDivider: Boolean,
     onClick: () -> Unit,
 ) {
+    if (currentUiKitStyle() == UiKitStyle.Miuix) {
+        AppArrowItem(
+            title = title,
+            summary = summary,
+            trailingContent = if (enabled) null else {
+                {
+                    NotificationChannelBadge(
+                        text = disabledBadge,
+                        containerColor = appColor(AppColorRole.ErrorContainer),
+                        contentColor = appColor(AppColorRole.OnErrorContainer),
+                    )
+                }
+            },
+            onClick = onClick,
+        )
+        return
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -257,7 +280,7 @@ internal fun SettingSwitchRow(
         summary = summary,
         checked = checked,
         enabled = enabled,
-        showDivider = showDivider,
+        showDivider = showDivider && currentUiKitStyle() != UiKitStyle.Miuix,
         onClickWhenDisabled = onClickWhenDisabled,
         onCheckedChange = onCheckedChange,
     )

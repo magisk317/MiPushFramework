@@ -1,10 +1,13 @@
 package io.github.magisk317.mipush.feature.main
 
+import io.github.magisk317.mipush.feature.main.subpage.MiuixListTitleWeight
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -22,25 +25,73 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.magisk317.mipush.manager.R
 import io.github.magisk317.mipush.manager.application.ManagerApplication
+import io.github.magisk317.uikit.preference.AppArrowItem
 import io.github.magisk317.uikit.surface.AppCard
 import io.github.magisk317.uikit.surface.AppIcon
-import io.github.magisk317.uikit.surface.AppIconButton
 import io.github.magisk317.uikit.surface.AppIconImage
 import io.github.magisk317.uikit.surface.DetailDivider
+import io.github.magisk317.uikit.surface.DetailSectionCard
 import io.github.magisk317.uikit.text.AppText
 import io.github.magisk317.uikit.text.AppTextRole
 import io.github.magisk317.uikit.theme.AppColorRole
+import io.github.magisk317.uikit.theme.UiKitStyle
 import io.github.magisk317.uikit.theme.appColor
+import io.github.magisk317.uikit.theme.currentUiKitStyle
 import io.github.magisk317.uikit.theme.spacing
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun ApplicationIdentityCard(info: ManagerApplication) {
+    if (currentUiKitStyle() == UiKitStyle.Miuix) {
+        val colors = MiuixTheme.colorScheme
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            insideMargin = PaddingValues(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppIconImage(packageName = info.packageName, size = 64.dp)
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text(
+                        text = info.appName,
+                        modifier = Modifier.basicMarquee(),
+                        fontWeight = MiuixListTitleWeight,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                    Text(
+                        text = info.packageName,
+                        modifier = Modifier.basicMarquee(),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.onSurfaceVariantSummary,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                    Text(
+                        text = stringResource(RegistrationStateStyle.registrationLabelResOf(info)) + " · " +
+                            stringResource(if (info.existServices) R.string.app_detail_service_ready else R.string.mipush_services_not_found),
+                        fontSize = 12.sp,
+                        color = colors.onSurfaceVariantSummary,
+                    )
+                    val lastPush = if (info.lastReceiveTimeMs > 0L) {
+                        stringResource(R.string.app_detail_last_push) + "  " + formatTime(info.lastReceiveTimeMs)
+                    } else {
+                        stringResource(R.string.app_detail_no_push_yet)
+                    }
+                    Text(lastPush, fontSize = 12.sp, color = colors.onSurfaceVariantSummary)
+                }
+            }
+        }
+        return
+    }
     AppCard(color = appColor(AppColorRole.SurfaceContainerLow)) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(MaterialTheme.spacing.large),
@@ -108,6 +159,15 @@ internal fun ApplicationDetailActionRow(
     showDivider: Boolean = false,
     onClick: () -> Unit,
 ) {
+    if (currentUiKitStyle() == UiKitStyle.Miuix) {
+        AppArrowItem(
+            title = title,
+            summary = if (actionLabel == title) summary else "$summary\n$actionLabel",
+            enabled = enabled,
+            onClick = onClick,
+        )
+        return
+    }
     Row(
         modifier = Modifier.fillMaxWidth()
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
@@ -149,6 +209,10 @@ internal fun ApplicationDetailAdvancedCard(
     onToggle: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (currentUiKitStyle() == UiKitStyle.Miuix) {
+        DetailSectionCard(title = stringResource(R.string.app_detail_advanced), content = content)
+        return
+    }
     val expansionState = stringResource(if (expanded) R.string.app_detail_expanded else R.string.app_detail_collapsed)
     AppCard {
         Column {
