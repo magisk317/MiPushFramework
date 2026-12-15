@@ -45,6 +45,7 @@ import io.github.magisk317.uikit.preference.RuntimeLogDiagnosticsLayout
 import io.github.magisk317.uikit.preference.RuntimeLogDiagnosticsState
 import io.github.magisk317.uikit.preference.RuntimeLogShareEntryMode
 import io.github.magisk317.uikit.preference.SectionCard
+import io.github.magisk317.uikit.preference.SettingsChoiceRow
 import io.github.magisk317.uikit.surface.AppAlertDialog
 import io.github.magisk317.uikit.surface.AppDialogTitle
 import io.github.magisk317.uikit.surface.AppTextButton
@@ -80,6 +81,7 @@ import top.yukonga.miuix.kmp.icon.symbol.PrivacySecurity
 import top.yukonga.miuix.kmp.icon.symbol.SmallWindow
 import top.yukonga.miuix.kmp.icon.symbol.SystemUpdate
 import top.yukonga.miuix.kmp.icon.symbol.Theme
+import top.yukonga.miuix.kmp.icon.symbol.ThemeCategories
 import top.yukonga.miuix.kmp.icon.symbol.Timer
 import top.yukonga.miuix.kmp.icon.symbol.Update
 import top.yukonga.miuix.kmp.icon.symbol.Wifi63Bars
@@ -162,6 +164,20 @@ internal fun ConnectionItems(onNavigateToConnectionStatus: () -> Unit) {
                 .putExtra(RequestPermissionPage.EXTRA_RECHECK_ONLY, true),
         )
     }
+}
+
+@Composable
+internal fun UiKitStylePreference(viewModel: SettingsViewModel) {
+    val style = currentUiKitStyle()
+    val options = listOf(stringResource(R.string.ui_kit_style_expressive), stringResource(R.string.ui_kit_style_miuix))
+    SettingsChoiceRow(
+        title = stringResource(R.string.pref_ui_kit_style_title),
+        summary = if (style == UiKitStyle.Miuix) stringResource(R.string.pref_ui_kit_style_summary) else options[style.value],
+        miuixIcon = MiuixIcons.Symbol.ThemeCategories,
+        options = options,
+        selectedIndex = style.value,
+        onSelect = viewModel::setUiKitStyle,
+    )
 }
 
 @Composable
