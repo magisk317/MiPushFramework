@@ -25,6 +25,17 @@ class BackgroundActivityStartContractTest {
     }
 
     @Test
+    fun `app foregrounding preserves the background activity start token`() {
+        val source = resolveSource(
+            "src/main/java/io/github/magisk317/mipush/service/runtime/AppPushMessageProcessor.kt",
+        ).readText()
+        assertTrue(source.contains("PendingIntent.getActivity"))
+        assertTrue(source.contains("NotificationShellBridge.clonePendingIntentForBackgroundActivityStart"))
+        assertTrue(source.contains("backgroundStartIntent.send()"))
+        assertTrue(source.contains("context.startActivity(intent)"))
+    }
+
+    @Test
     fun `message handler consumes the token only for notification clicks and keeps fallback`() {
         val source = resolveSource(
             "src/main/java/com/xiaomi/push/sdk/MyPushMessageHandler.kt",

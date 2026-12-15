@@ -6,6 +6,7 @@ import io.github.magisk317.mipush.common.utils.logI
 import io.github.magisk317.mipush.common.utils.logV
 import io.github.magisk317.mipush.common.utils.logW
 
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -18,6 +19,7 @@ import kotlinx.coroutines.runBlocking
 import io.github.magisk317.mipush.service.runtime.MIPushNotificationPublishHelper
 import com.xiaomi.push.service.PushConstants
 import com.xiaomi.xmpush.thrift.XmPushActionContainer
+import io.github.magisk317.mipush.notification.NotificationShellBridge
 import io.github.magisk317.mipush.notification.NotificationController
 import io.github.magisk317.mipush.utils.Configurations
 import io.github.magisk317.mipush.common.Constants
@@ -326,11 +328,24 @@ class AppPushMessageProcessor constructor(
             return
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val launchPendingIntent = PendingIntent.getActivity(
+            context,
+            targetPackage.hashCode(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val backgroundStartIntent =
+            NotificationShellBridge.clonePendingIntentForBackgroundActivityStart(launchPendingIntent)
         runCatching {
-            context.startActivity(intent)
-            logD { packageInfo(targetPackage, start activity intent=) }
+            if (backgroundStartIntent != null) {
+                backgroundStartIntent.send()
+                logD { packageInfo(targetPackage, "start activity via background-start PendingIntent") }
+            } else {
+                context.startActivity(intent)
+                logD { packageInfo(targetPackage, "start activity intent=$intent") }
+            }
         }.onFailure {
-            logE(it) { packageInfo(targetPackage, start activity failed) }
+            logE(it) { packageInfo(targetPackage, "start activity failed") }
         }
     }
 
