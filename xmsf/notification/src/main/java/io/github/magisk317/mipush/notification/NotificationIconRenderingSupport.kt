@@ -54,7 +54,7 @@ object NotificationIconRenderingSupport {
     ): Int {
         var color = getIconColor(context, packageName)
         notificationBuilder.setSmallIcon(CommonR.drawable.ic_notifications_black_24dp)
-        val packageContext = XMPushUtils.getPackageContext(context, packageName, Context.CONTEXT_IGNORE_SECURITY)
+        val packageContext = XMPushUtils.getPackageContextDirect(context, packageName, Context.CONTEXT_IGNORE_SECURITY)
         if (packageContext === context) {
             setAppIconSmallIcon(context, packageName, notificationBuilder)
             return color
@@ -146,7 +146,10 @@ object NotificationIconRenderingSupport {
     }
 
     private fun getIconId(context: Context, packageName: String, resourceName: String): Int =
-        context.resources.getIdentifier(resourceName, "drawable", packageName)
+        runCatching {
+            context.packageManager.getResourcesForApplication(packageName)
+                .getIdentifier(resourceName, "drawable", packageName)
+        }.getOrDefault(0)
 
     private fun setAppIconSmallIcon(
         context: Context,

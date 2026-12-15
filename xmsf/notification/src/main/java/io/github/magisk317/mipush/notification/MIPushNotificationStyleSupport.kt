@@ -10,6 +10,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.SystemClock
+import android.os.UserManager
 import android.content.pm.PackageManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
@@ -159,7 +160,7 @@ object MIPushNotificationStyleSupport {
             pkgCtx,
             packageName,
             conversation,
-            getMessagingUser(pkgCtx, packageName),
+            getMessagingUser(context, pkgCtx, packageName),
             groupConversation
         )
     }
@@ -385,9 +386,7 @@ object MIPushNotificationStyleSupport {
         notificationBuilder: NotificationCompat.Builder
     ) {
         val style = NotificationCompat.MessagingStyle(messagingUser)
-        if (groupConversation) {
-            style.setConversationTitle(conversation.name)
-        }
+        conversation.name?.let(style::setConversationTitle)
         style.setGroupConversation(groupConversation)
         messages.forEach { style.addMessage(it) }
         notificationBuilder.setStyle(style)
@@ -403,6 +402,10 @@ object MIPushNotificationStyleSupport {
     ) {
         try {
             val key = group.key ?: group.name.toString()
+            if (shouldClearConversationShortcut(group.icon)) {
+                ShortcutManagerCompat.removeLongLivedShortcuts(pkgCtx, listOf(key))
+                return
+            }
             val intent = getSdkIntentForMessagingStyle(context, container, packageName) ?: return
             val shortcut = ShortcutInfoCompat.Builder(pkgCtx, key)
                 .setIntent(intent)
@@ -520,12 +523,27 @@ object MIPushNotificationStyleSupport {
 
     internal fun shouldUseApplicationIconFallback(iconUri: String?): Boolean = iconUri.isNullOrBlank()
 
-    private fun getMessagingUser(pkgCtx: Context, packageName: String): Person {
+    private fun getMessagingUser(context: Context, pkgCtx: Context, packageName: String): Person {
         val label = runCatching {
             pkgCtx.packageManager.getApplicationLabel(pkgCtx.applicationInfo).toString()
         }.getOrNull()?.takeIf { it.isNotBlank() } ?: packageName
-        return Person.Builder().setName(label).build()
+        val userName = runCatching {
+            (context.getSystemService(Context.USER_SERVICE) as? UserManager)?.userName
+        }.getOrNull()
+        return Person.Builder()
+            .setName(resolveMessagingUserName(userName, label, packageName))
+            .build()
     }
+
+    internal fun resolveMessagingUserName(
+        userName: String?,
+        appLabel: String?,
+        packageName: String,
+    ): String = userName?.takeIf(String::isNotBlank)
+        ?: appLabel?.takeIf(String::isNotBlank)
+        ?: packageName
+
+    internal fun shouldClearConversationShortcut(icon: IconCompat?): Boolean = icon == null
 
     private fun determineTitleAndDespByDIP(
         context: Context,

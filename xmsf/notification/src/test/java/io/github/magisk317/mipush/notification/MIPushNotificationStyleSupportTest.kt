@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import androidx.core.graphics.drawable.IconCompat
 
 class MIPushNotificationStyleSupportTest {
     @Test
@@ -34,4 +35,31 @@ class MIPushNotificationStyleSupportTest {
         assertTrue(MIPushNotificationStyleSupport.shouldUseApplicationIconFallback("  "))
         assertFalse(MIPushNotificationStyleSupport.shouldUseApplicationIconFallback("content://broken"))
     }
+
+    @Test
+    fun `messaging user prefers current user and falls back safely`() {
+        assertEquals(
+            "John",
+            MIPushNotificationStyleSupport.resolveMessagingUserName("John", "Target", "com.example"),
+        )
+        assertEquals(
+            "Target",
+            MIPushNotificationStyleSupport.resolveMessagingUserName("  ", "Target", "com.example"),
+        )
+        assertEquals(
+            "com.example",
+            MIPushNotificationStyleSupport.resolveMessagingUserName(null, "", "com.example"),
+        )
+    }
+
+    @Test
+    fun `conversation shortcut is cleared only when avatar is absent`() {
+        assertTrue(MIPushNotificationStyleSupport.shouldClearConversationShortcut(null))
+        assertFalse(
+            MIPushNotificationStyleSupport.shouldClearConversationShortcut(
+                IconCompat.createWithContentUri("content://avatar"),
+            ),
+        )
+    }
+
 }
