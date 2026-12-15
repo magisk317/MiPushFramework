@@ -9,10 +9,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.rounded.Article
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Cottage
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -125,22 +129,23 @@ fun MainScreen(
     var appRefreshTrigger by rememberSaveable { mutableIntStateOf(0) }
     var aboutDialogContent by remember { mutableStateOf<String?>(null) }
 
+    val miuix = currentUiKitStyle() == UiKitStyle.Miuix
     val tabs = listOf(
         MainTabSpec(
             label = stringResource(R.string.main_overview),
-            icon = Icons.Default.Home,
+            icon = if (miuix) Icons.Rounded.Cottage else Icons.Default.Home,
         ),
         MainTabSpec(
             label = stringResource(R.string.main_apps),
-            icon = Icons.Default.Apps,
+            icon = if (miuix) Icons.Rounded.Apps else Icons.Default.Apps,
         ),
         MainTabSpec(
             label = stringResource(R.string.main_event),
-            icon = Icons.AutoMirrored.Filled.List,
+            icon = if (miuix) Icons.AutoMirrored.Rounded.Article else Icons.AutoMirrored.Filled.List,
         ),
         MainTabSpec(
             label = stringResource(R.string.main_settings),
-            icon = Icons.Default.Settings,
+            icon = if (miuix) Icons.Rounded.Settings else Icons.Default.Settings,
         ),
     )
     val tabRoutes = listOf(
