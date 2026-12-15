@@ -2,9 +2,9 @@ package io.github.magisk317.mipush.feature.main
 
 import android.content.Intent
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -13,26 +13,25 @@ import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
-import io.github.magisk317.uikit.surface.AppIcon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
 import io.github.magisk317.mipush.feature.main.subpage.ApplicationList
 import io.github.magisk317.mipush.feature.main.subpage.ConfigurationsPage
 import io.github.magisk317.mipush.feature.main.subpage.EventList
@@ -49,22 +48,22 @@ import io.github.magisk317.mipush.manager.telemetry.PagePerformanceHandle
 import io.github.magisk317.mipush.manager.telemetry.TransitionInputKind
 import io.github.magisk317.mipush.manager.telemetry.TransitionPerformanceRecorder
 import io.github.magisk317.uikit.pager.rememberMainPagerState
+import io.github.magisk317.uikit.surface.AppIcon
+import io.github.magisk317.uikit.surface.DialogAction
+import io.github.magisk317.uikit.surface.DialogActionRow
 import io.github.magisk317.uikit.surface.MainTabScaffold
 import io.github.magisk317.uikit.surface.MainTabSpec
 import io.github.magisk317.uikit.surface.PagerTabScaffold
 import io.github.magisk317.uikit.surface.rememberIsCompactWidth
 import io.github.magisk317.uikit.surface.rememberMainChromeController
-import io.github.magisk317.uikit.surface.DialogAction
-import io.github.magisk317.uikit.surface.DialogActionRow
-import io.github.magisk317.xposed.logging.XLog
 import io.github.magisk317.uikit.text.AppText
 import io.github.magisk317.uikit.text.AppTextRole
 import io.github.magisk317.uikit.theme.AppColorRole
 import io.github.magisk317.uikit.theme.UiKitStyle
 import io.github.magisk317.uikit.theme.appColor
 import io.github.magisk317.uikit.theme.currentUiKitStyle
+import io.github.magisk317.xposed.logging.XLog
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
-import androidx.compose.ui.graphics.Color
 
 private val navLog = XLog.tagged("NavDiag")
 
@@ -99,40 +98,21 @@ internal fun shouldShowCompactBottomBar(destination: NavDestination?): Boolean {
 }
 
 @Composable
-fun MainScreen(
-    startDestination: String,
-    initialRouteOverride: String? = null,
-) {
-    // Miuix anchored popups (SettingsChoiceRow) render into the root miuix Scaffold's
-    // popup host. The main window roots on MainTabScaffold chrome instead of a
-    // PageScaffold, so host one here; detail routes bring their own PageScaffold,
-    // which nests cleanly (the closest host serves the row, root-chain popups stay
-    // on this one). Expressive popups are window-backed and need no host.
+internal fun MainWindow(content: @Composable () -> Unit) {
+    // Activity-level dialogs and page popups share this root host.
     if (currentUiKitStyle() == UiKitStyle.Miuix) {
-        MiuixScaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = Color.Transparent,
-        ) {
-            MainScreenContent(
-                startDestination = startDestination,
-                initialRouteOverride = initialRouteOverride,
-            )
-        }
+        MiuixScaffold(modifier = Modifier.fillMaxSize(), containerColor = Color.Transparent) { content() }
     } else {
-        MainScreenContent(
-            startDestination = startDestination,
-            initialRouteOverride = initialRouteOverride,
-        )
+        Box(Modifier.fillMaxSize()) { content() }
     }
 }
 
 @Composable
-private fun MainScreenContent(
+fun MainScreen(
+    navController: NavHostController,
     startDestination: String,
-    initialRouteOverride: String? = null,
 ) {
     val context = LocalContext.current
-    val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val isCompact = rememberIsCompactWidth()
 
@@ -178,28 +158,25 @@ private fun MainScreenContent(
         }
     }
 
-    LaunchedEffect(initialRouteOverride) {
-        val route = initialRouteOverride?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
-        if (route == startDestination) return@LaunchedEffect
-        if (navController.currentDestination?.route == route) return@LaunchedEffect
-        navController.navigate(route) {
-            launchSingleTop = true
-        }
-    }
-
-    val currentDestination = navBackStackEntry?.destination
+    // When a style change remounts the pager, the controller already has a destination
+    // before currentBackStackEntryAsState emits its first value.
+    val currentDestination = navBackStackEntry?.destination ?: navController.currentDestination
     val currentRoute = currentDestination?.route
-    // Use currentRoute when available so AnimatedContent pager recreation starts on the right page.
     val initialPagerPage = tabRoutes.indexOf(
-        currentRoute?.takeIf { it in tabRoutes } ?: startDestination,
-    ).takeIf { it >= 0 } ?: 0
+        currentRoute?.takeIf { it in tabRoutes }
+            ?: navController.previousBackStackEntry?.destination?.route
+            ?: startDestination,
+    ).coerceAtLeast(0)
     val pagerState = rememberMainPagerState(
         pageCount = { tabRoutes.size },
         initialPage = initialPagerPage,
     )
     val pageActivationCoordinator = remember {
-        PageActivationCoordinator(initialPage = initialPagerPage)
+        // The pager restores its tab before the navigation graph restores its destination.
+        PageActivationCoordinator(initialPage = pagerState.pagerState.settledPage)
     }
+    // The coordinator is not Compose state. Publish accepted settles to retained pager pages.
+    var settledPage by remember { mutableIntStateOf(pageActivationCoordinator.state.settledPage) }
     val routePagerSynchronizer = remember { TopLevelRoutePagerSynchronizer() }
     // Starts unreconciled on purpose. The route visible during the first composition can still
     // be the graph start destination rather than the restored route, and deriving `true` from
@@ -369,6 +346,7 @@ private fun MainScreenContent(
                     transition.settledPage,
                     pageActivationCoordinator.token,
                 )
+                if (settled) settledPage = transition.settledPage
                 navLog.d {
                     "onChromeTransition: settledPage=${transition.settledPage} " +
                         "currentPage=${transition.currentPage} " +
@@ -411,7 +389,7 @@ private fun MainScreenContent(
                 }
             },
         ) { page, contentPadding ->
-            val pageIsSettled = pageActivationCoordinator.activationFor(page).isActive
+            val pageIsSettled = settledPage == page
             if (page == 3) navLog.d { "PageContent: page=$page isActive=$pageIsSettled coordSettled=${pageActivationCoordinator.state.settledPage}" }
             // Only the visible pager page may drive the shared chrome. Adjacent pages are
             // precomposed for fast navigation, but their list observers must not overwrite the

@@ -35,7 +35,8 @@ enum class TopLevelPage(
             route == AppDestinations.Settings.ROUTE ||
                 route == AppDestinations.ConnectionStatus.ROUTE ||
                 route == AppDestinations.StatusBarIconSettings.ROUTE ||
-                    route == AppDestinations.ThemeSettings.ROUTE -> SETTINGS
+                route == AppDestinations.ThemeSettings.ROUTE ||
+                route == AppDestinations.CloudBackup.ROUTE -> SETTINGS
             else -> null
         }
     }
