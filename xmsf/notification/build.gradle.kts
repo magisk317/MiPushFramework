@@ -5,9 +5,17 @@ plugins {
 android {
     namespace = "io.github.magisk317.mipush.xmsf.notification"
 
+    defaultConfig {
+        val callStyleExperiment = providers.gradleProperty("mipush.callStyleExperiment")
+            .map { it.toBooleanStrictOrNull() ?: false }
+            .getOrElse(false)
+        buildConfigField("boolean", "CALL_STYLE_EXPERIMENT", callStyleExperiment.toString())
+    }
+
     buildFeatures {
         // The extension-notification wire model lives here, so the module owns its AIDL too.
         aidl = true
+        buildConfig = true
     }
 }
 
