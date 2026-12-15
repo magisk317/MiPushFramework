@@ -263,6 +263,10 @@
         </receiver>
 
         <receiver
+                android:name="io.github.magisk317.mipush.notification.VoipControlReceiver"
+                android:exported="false" />
+
+        <receiver
                 android:name="io.github.magisk317.mipush.receiver.NetworkStatusReceiver"
                 android:exported="true">
             <intent-filter>

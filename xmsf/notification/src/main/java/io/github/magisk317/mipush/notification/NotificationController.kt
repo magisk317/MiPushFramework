@@ -382,6 +382,9 @@ object NotificationController {
             notificationBuilder.setAutoCancel(true)
         }
         val notification = NativeNotificationFeatureBuilder.buildNotification(context, notificationBuilder, nativeFeature)
+        if (VoipNotificationHelper.isRingableVoip(metaInfo)) {
+            notification.flags = notification.flags or Notification.FLAG_INSISTENT
+        }
         val channel = resolveFinalPublishChannel(
             resolvedChannel = resolvedChannel,
             builtChannelId = notification.channelId,
