@@ -882,5 +882,7 @@ This could be the application doing a reverse registration, or the registration 
     <string name="cloud_backup_restore_confirm_title">Restore cloud backup?</string>
     <string name="cloud_backup_restore_confirm_message">Existing local settings will be replaced by the selected backup.</string>
     <string name="cloud_backup_restore_confirm_action">Restore</string>
+    <string name="connection_status_state_idle">Idle</string>
+    <string name="connection_status_state_disconnecting">Disconnecting</string>
 </resources>
 
