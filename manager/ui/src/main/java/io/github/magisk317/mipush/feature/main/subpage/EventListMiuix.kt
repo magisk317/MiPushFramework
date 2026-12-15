@@ -141,7 +141,7 @@ internal fun MiuixEventCard(
         modifier = modifier.fillMaxWidth(),
         onClick = onClick,
         showIndication = true,
-        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
     ) {
         Row(modifier = Modifier.heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
             AppIconImage(packageName = packageName, modifier = Modifier.padding(end = 8.dp), size = 28.dp)
