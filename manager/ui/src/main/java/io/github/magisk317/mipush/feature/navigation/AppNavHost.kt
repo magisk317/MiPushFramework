@@ -1,5 +1,7 @@
 package io.github.magisk317.mipush.feature.navigation
 
+import io.github.magisk317.mipush.feature.main.subpage.SettingsDetail
+import io.github.magisk317.mipush.feature.main.subpage.SettingsDetailMiuix
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.navigation.NavHostController
@@ -154,6 +156,16 @@ fun AppNavHostContent(
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() },
             )
+        }
+
+        SettingsDetail.entries.forEach { detail ->
+            composable(detail.route) {
+                SettingsDetailMiuix(
+                    detail = detail,
+                    onBack = { navController.popBackStack() },
+                    onNavigateToStatusBarIconSettings = { navController.navigate(AppDestinations.StatusBarIconSettings.ROUTE) },
+                )
+            }
         }
 
         composable(

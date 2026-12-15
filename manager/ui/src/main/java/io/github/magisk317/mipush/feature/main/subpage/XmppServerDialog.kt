@@ -2,13 +2,12 @@ package io.github.magisk317.mipush.feature.main.subpage
 
 import android.widget.Toast
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import io.github.magisk317.uikit.surface.AppTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -17,12 +16,14 @@ import io.github.magisk317.mipush.main.viewmodel.XmppServerUiState
 import io.github.magisk317.mipush.main.viewmodel.XmppServerViewModel
 import io.github.magisk317.mipush.manager.R
 import io.github.magisk317.uikit.surface.AppAlertDialog
+import io.github.magisk317.uikit.surface.AppDialogTitle
+import io.github.magisk317.uikit.surface.AppTextField
 import io.github.magisk317.uikit.surface.DialogAction
 import io.github.magisk317.uikit.surface.DialogActionRow
+import io.github.magisk317.uikit.surface.DialogActionStyle
+import io.github.magisk317.uikit.theme.UiKitStyle
+import io.github.magisk317.uikit.theme.currentUiKitStyle
 import org.koin.compose.viewmodel.koinViewModel
-import io.github.magisk317.uikit.text.AppText
-import io.github.magisk317.uikit.theme.AppColorRole
-import io.github.magisk317.uikit.theme.appColor
 
 @Composable
 internal fun XmppServerEditor(
@@ -79,7 +80,7 @@ internal fun XmppServerDialog(
 
     AppAlertDialog(
         onDismissRequest = onDismissRequest,
-        title = { AppText(text = stringResource(R.string.settings_XMPP_server), color = appColor(AppColorRole.OnSurface)) },
+        title = { AppDialogTitle(stringResource(R.string.settings_XMPP_server)) },
         text = {
             AppTextField(
                 state = textState,
@@ -94,6 +95,7 @@ internal fun XmppServerDialog(
                 actions = listOf(
                     DialogAction(
                         label = stringResource(android.R.string.cancel),
+                        style = if (currentUiKitStyle() == UiKitStyle.Miuix) DialogActionStyle.Secondary else DialogActionStyle.Primary,
                         onClick = onDismissRequest,
                         enabled = !isSaving,
                     ),

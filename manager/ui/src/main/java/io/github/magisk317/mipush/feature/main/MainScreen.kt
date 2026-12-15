@@ -449,6 +449,7 @@ fun MainScreen(
                     onNavigateToConfigurations = {
                         context.startActivity(Intent(context, ConfigurationsPage::class.java))
                     },
+                    onNavigateToSettingsDetail = { navController.navigate(it) },
                     onNavigateToCloudBackup = {
                         navController.navigate(AppDestinations.CloudBackup.ROUTE)
                     },
@@ -554,6 +555,7 @@ fun MainScreen(
                         onNavigateToConfigurations = {
                             context.startActivity(Intent(context, ConfigurationsPage::class.java))
                         },
+                        onNavigateToSettingsDetail = { navController.navigate(it) },
                         onNavigateToCloudBackup = {
                             navController.navigate(AppDestinations.CloudBackup.ROUTE)
                         },
