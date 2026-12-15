@@ -39,6 +39,11 @@ object VoipNotificationHelper {
     const val ACTION_CALLSTYLE_FSI_NOOP = "io.github.magisk317.mipush.action.CALLSTYLE_FSI_NOOP"
     private const val REQUEST_CODE_FSI_NOOP = 0x564F5349
     const val EXTRA_CALL_STYLE_APPLIED = "xmsf.voip.call_style_applied"
+    const val ACTION_VOIP_CONTROL = io.github.magisk317.mipush.action.VOIP_CONTROL
+    const val EXTRA_TARGET_PACKAGE = io.github.magisk317.mipush.extra.target_package
+    const val EXTRA_NOTIFICATION_ID = io.github.magisk317.mipush.extra.notification_id
+    const val EXTRA_USER_ID = io.github.magisk317.mipush.extra.user_id
+    private const val REQUEST_CODE_CANCEL = 0x564F4950
     internal const val VOIP_TYPE_END = 0
     internal const val VOIP_TYPE_VOICE = 1
     internal const val VOIP_TYPE_VIDEO = 2
