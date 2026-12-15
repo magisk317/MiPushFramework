@@ -78,6 +78,8 @@
     <string name="fail">Fail</string>
     <string name="apply">Apply</string>
     <string name="retry">Retry</string>
+    <string name="app_list_no_matches">No matching apps</string>
+    <string name="list_no_matches_summary">Try a different search or change the filters.</string>
     <string name="app_list_unavailable_title">Application list unavailable</string>
     <string name="app_list_unavailable_runtime_missing">The XMSF runtime is not installed or cannot be reached.</string>
     <string name="app_list_unavailable_permission_denied">The manager is not authorized to read the XMSF runtime application list.</string>
