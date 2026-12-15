@@ -5,6 +5,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.magisk317.mipush.manager.R
 import io.github.magisk317.uikit.common.AppSnackbarHostState
+import io.github.magisk317.uikit.surface.AppIconImage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
@@ -108,18 +110,31 @@ internal fun MiuixEventItem(
         modifier = Modifier.fillMaxWidth(),
         onClick = onClick,
         showIndication = true,
-        insideMargin = PaddingValues(16.dp),
+        insideMargin = PaddingValues(start = 10.dp, top = 16.dp, end = 16.dp, bottom = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            AppIconImage(packageName = item.packageName, modifier = Modifier.padding(end = 10.dp), size = 48.dp)
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = item.title,
-                    modifier = Modifier.basicMarquee(),
-                    fontWeight = MiuixListTitleWeight,
-                    color = colors.onSurface,
-                    maxLines = 1,
-                    softWrap = false,
-                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = item.title,
+                        modifier = Modifier.padding(end = 10.dp).basicMarquee(),
+                        fontWeight = MiuixListTitleWeight,
+                        color = colors.onSurface,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                    Text(
+                        text = formatActivityTime(item.receiveDate.time, stringResource(R.string.recent_activity_time_yesterday)),
+                        color = colors.onSurfaceVariantActions,
+                        fontSize = 12.sp,
+                        fontWeight = MiuixListTitleWeight,
+                    )
+                }
                 if (item.content.isNotBlank()) {
                     Text(
                         text = item.content,
@@ -144,14 +159,6 @@ internal fun MiuixEventItem(
                     MiuixStatusTag(stringResource(R.string.recent_activity_filter_status_denied), colors.tertiaryContainer, colors.onTertiaryContainer)
                 }
             }
-            Text(
-                text = formatActivityTime(item.receiveDate.time, stringResource(R.string.recent_activity_time_yesterday)),
-                modifier = Modifier.padding(start = 16.dp),
-                color = colors.onSurfaceVariantActions,
-                fontSize = 12.sp,
-                fontWeight = MiuixListTitleWeight,
-                maxLines = 1,
-            )
             MiuixListChevron()
         }
     }
