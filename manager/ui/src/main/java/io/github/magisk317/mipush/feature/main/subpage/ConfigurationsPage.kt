@@ -2,12 +2,15 @@
 
 package io.github.magisk317.mipush.feature.main.subpage
 
+import io.github.magisk317.uikit.surface.rememberSearchOverlayState
+import io.github.magisk317.uikit.surface.AppDialogTitle
+import io.github.magisk317.mipush.feature.main.MainWindow
+import androidx.activity.ComponentActivity
 import android.content.Intent
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -25,7 +28,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -41,7 +43,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowUpward
 import io.github.magisk317.uikit.surface.AppFloatingActionButton
 import io.github.magisk317.uikit.surface.AppAlertDialog
@@ -65,7 +66,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.font.FontFamily
@@ -73,7 +73,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.magisk317.mipush.manager.R
 import io.github.magisk317.uikit.surface.WorkspaceEmptyState
-import io.github.magisk317.uikit.surface.WorkspaceListItem
 import io.github.magisk317.uikit.scroll.ScrollChromeState
 import io.github.magisk317.uikit.scroll.ReportLazyListScrollToChrome
 import io.github.magisk317.uikit.theme.spacing
@@ -107,11 +106,13 @@ class ConfigurationsPage : ComponentActivity() {
         val initialPath = intent.getStringExtra(EXTRA_INITIAL_PATH)
         setContent {
             Theme {
-                ConfigurationsPageContent(
-                    initialQuery = initialQuery,
-                    initialPath = initialPath,
-                    onFinish = { finish() },
-                )
+                MainWindow {
+                    ConfigurationsPageContent(
+                        initialQuery = initialQuery,
+                        initialPath = initialPath,
+                        onFinish = { finish() },
+                    )
+                }
             }
         }
     }
@@ -162,6 +163,7 @@ fun Configurations(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val miuix = currentUiKitStyle() == UiKitStyle.Miuix
     var editingRemoteSourceType by rememberSaveable { mutableStateOf<String?>(null) }
     var remoteRepositoryDraft by rememberSaveable { mutableStateOf("") }
     var remoteBranchDraft by rememberSaveable { mutableStateOf("") }
@@ -169,13 +171,6 @@ fun Configurations(
 
     var showImportDialog by rememberSaveable { mutableStateOf(false) }
     var pendingImportIsIcon by rememberSaveable { mutableStateOf(false) }
-    var configPreviewExpanded by rememberSaveable { mutableStateOf(true) }
-    var iconPreviewExpanded by rememberSaveable { mutableStateOf(true) }
-    // Icon categories default collapsed: only headers compose on page entry, which keeps
-    // the section card light and defers bitmap requests until a category is opened.
-    var iconAppExpanded by rememberSaveable { mutableStateOf(false) }
-    var iconGameExpanded by rememberSaveable { mutableStateOf(false) }
-    var iconSystemExpanded by rememberSaveable { mutableStateOf(false) }
     val openDirectoryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
     ) { uri ->
@@ -195,15 +190,16 @@ fun Configurations(
         }
     }
 
+    val listState = rememberLazyListState()
+    val search = if (miuix) rememberSearchOverlayState(initialQuery) { listState.requestScrollToItem(0) } else null
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     LaunchedEffect(Unit) {
-        if (initialQuery.isEmpty()) {
+        if (initialQuery.isEmpty() && search?.expanded != true) {
             focusManager.clearFocus()
         }
     }
-    LaunchedEffect(isActive, initialQuery) {
-        if (!isActive) return@LaunchedEffect
-        viewModel.setQuery(initialQuery)
+    LaunchedEffect(isActive, initialQuery, search?.query) {
+        if (isActive) viewModel.setQuery(search?.query ?: initialQuery)
     }
     var handledRefreshSignal by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(isActive, refreshSignal) {
@@ -239,9 +235,6 @@ fun Configurations(
             }
         }
     }
-    val listState = rememberLazyListState()
-    val scrollScope = rememberCoroutineScope()
-    ReportLazyListScrollToChrome(listState, scrollChromeState)
 
     if (editingRemoteSourceType != null) {
         RemoteSourceDialog(
@@ -273,7 +266,7 @@ fun Configurations(
     if (showImportDialog) {
         AppAlertDialog(
             onDismissRequest = { showImportDialog = false },
-            title = { AppText(stringResource(R.string.config_import_dialog_title)) },
+            title = { AppDialogTitle(stringResource(R.string.config_import_dialog_title)) },
             text = { AppText(stringResource(R.string.config_import_dialog_message)) },
             confirmButton = {
                 AppPrimaryButton(
@@ -298,6 +291,31 @@ fun Configurations(
         )
     }
 
+    if (search != null) {
+        ConfigurationsMiuix(
+            search = search,
+            state = uiState,
+            viewModel = viewModel,
+            files = filteredItems.filterNot { it.path.startsWith("icon/") },
+            listState = listState,
+            onBack = onBack,
+            onOpenEditor = onOpenEditor,
+            onEditSource = { editingRemoteSourceType = "config" },
+            onChooseDirectory = { openDirectoryLauncher.launch(null) },
+            onImport = { showImportDialog = true },
+        )
+        return
+    }
+
+    var configPreviewExpanded by rememberSaveable { mutableStateOf(true) }
+    var iconPreviewExpanded by rememberSaveable { mutableStateOf(true) }
+    // Icon categories default collapsed: only headers compose on page entry, which keeps
+    // the section card light and defers bitmap requests until a category is opened.
+    var iconAppExpanded by rememberSaveable { mutableStateOf(false) }
+    var iconGameExpanded by rememberSaveable { mutableStateOf(false) }
+    var iconSystemExpanded by rememberSaveable { mutableStateOf(false) }
+    val scrollScope = rememberCoroutineScope()
+    ReportLazyListScrollToChrome(listState, scrollChromeState)
     val body: @Composable (PaddingValues, Modifier) -> Unit = { listPadding, scrollModifier ->
         Box(modifier = Modifier.fillMaxSize()) {
         LaunchedEffect(iconPreviewExpanded) {
@@ -546,25 +564,14 @@ fun Configurations(
     }
     }
 
-    when (currentUiKitStyle()) {
-        UiKitStyle.Miuix -> ConfigurationsMiuix(
-            onBack = onBack,
-            contentPadding = contentPadding,
-            scrollChromeState = scrollChromeState,
-            listState = listState,
-            scrollScope = scrollScope,
-            body = body,
-        )
-
-        UiKitStyle.Expressive -> ConfigurationsMaterial(
-            onBack = onBack,
-            contentPadding = contentPadding,
-            scrollChromeState = scrollChromeState,
-            listState = listState,
-            scrollScope = scrollScope,
-            body = body,
-        )
-    }
+    ConfigurationsMaterial(
+        onBack = onBack,
+        contentPadding = contentPadding,
+        scrollChromeState = scrollChromeState,
+        listState = listState,
+        scrollScope = scrollScope,
+        body = body,
+    )
 }
 
 @Composable

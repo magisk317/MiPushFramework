@@ -2,6 +2,7 @@
 
 package io.github.magisk317.mipush.feature.main.subpage
 
+import io.github.magisk317.mipush.core.configuration.ConfigSyncStatus
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -9,49 +10,56 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import io.github.magisk317.uikit.surface.AppCircularProgressIndicator
-import io.github.magisk317.uikit.surface.AppPrimaryButton
-import io.github.magisk317.uikit.preference.AppArrowItem
-import io.github.magisk317.uikit.surface.AppSecondaryButton
-import io.github.magisk317.uikit.surface.AppLinearProgressIndicator
-import io.github.magisk317.uikit.surface.AppIcon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.github.magisk317.mipush.manager.R
-import io.github.magisk317.mipush.main.viewmodel.IconLibraryEntry
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import io.github.magisk317.uikit.surface.WorkspaceSearchField
-import io.github.magisk317.uikit.surface.WorkspaceListItem
-import io.github.magisk317.uikit.theme.spacing
-import io.github.magisk317.mipush.main.viewmodel.ConfigManagerViewModel
 import io.github.magisk317.mipush.core.configuration.ConfigListItem
+import io.github.magisk317.mipush.main.viewmodel.ConfigManagerViewModel
+import io.github.magisk317.mipush.main.viewmodel.IconLibraryEntry
+import io.github.magisk317.mipush.manager.R
 import io.github.magisk317.mipush.utils.ConfigDefaults
+import io.github.magisk317.uikit.preference.AppArrowItem
+import io.github.magisk317.uikit.surface.AppCircularProgressIndicator
+import io.github.magisk317.uikit.surface.AppIcon
+import io.github.magisk317.uikit.surface.AppLinearProgressIndicator
+import io.github.magisk317.uikit.surface.AppPrimaryButton
+import io.github.magisk317.uikit.surface.AppSecondaryButton
+import io.github.magisk317.uikit.surface.WorkspaceListItem
+import io.github.magisk317.uikit.surface.WorkspaceSearchField
 import io.github.magisk317.uikit.text.AppText
 import io.github.magisk317.uikit.text.AppTextRole
 import io.github.magisk317.uikit.theme.AppColorRole
-import io.github.magisk317.uikit.theme.appColor
 import io.github.magisk317.uikit.theme.AppShapeRole
+import io.github.magisk317.uikit.theme.UiKitStyle
+import io.github.magisk317.uikit.theme.appColor
 import io.github.magisk317.uikit.theme.appShape
+import io.github.magisk317.uikit.theme.currentUiKitStyle
+import io.github.magisk317.uikit.theme.spacing
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.File
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 internal fun LazyListScope.configListHeader(
     uiState: ConfigManagerViewModel.UiState,
@@ -153,24 +161,7 @@ internal fun LazyListScope.configListHeader(
                 )
             }
 
-            if (uiState.isSyncing && uiState.syncTotal > 0) {
-                AppLinearProgressIndicator(
-                    progress = uiState.syncCurrent.toFloat() / uiState.syncTotal.toFloat(),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                AppText(
-                    text = stringResource(
-                        R.string.config_sync_progress,
-                        uiState.syncCurrent,
-                        uiState.syncTotal,
-                        uiState.syncPath ?: "",
-                    ),
-                    role = AppTextRole.BodySmall,
-                    color = appColor(AppColorRole.OnSurfaceVariant),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            ConfigurationSyncProgress(uiState)
 
             uiState.remoteError?.takeIf { it.isNotBlank() }?.let { error ->
                 AppText(
@@ -180,6 +171,28 @@ internal fun LazyListScope.configListHeader(
                 )
             }
         }
+    }
+}
+
+@Composable
+internal fun ConfigurationSyncProgress(uiState: ConfigManagerViewModel.UiState) {
+    if (uiState.isSyncing && uiState.syncTotal > 0) {
+        AppLinearProgressIndicator(
+            progress = uiState.syncCurrent.toFloat() / uiState.syncTotal.toFloat(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        AppText(
+            text = stringResource(
+                R.string.config_sync_progress,
+                uiState.syncCurrent,
+                uiState.syncTotal,
+                uiState.syncPath ?: "",
+            ),
+            role = AppTextRole.BodySmall,
+            color = appColor(AppColorRole.OnSurfaceVariant),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -212,6 +225,49 @@ internal fun ConfigListEntry(
         }
     }
 
+    if (currentUiKitStyle() == UiKitStyle.Miuix) {
+        val category = secondarySubtitle.takeUnless { it == item.path || it.all(Char::isDigit) }
+        val update = item.local?.lastModified?.takeIf { it > 0L }?.asReadableTime()
+            ?: item.remote?.updatedAt.asReadableRemoteTime()
+        Card(Modifier.fillMaxWidth()) {
+            AppArrowItem(
+                title = primaryTitle,
+                summary = listOfNotNull(category, update?.substringBefore(' ')).joinToString(" · "),
+                miuixIcon = MiuixIcons.Symbol.File,
+                trailingContent = {
+                    AppText(
+                        text = statusLabel(item.status),
+                        role = AppTextRole.BodySmall,
+                        color = if (item.status == ConfigSyncStatus.INVALID_LOCAL) {
+                            appColor(AppColorRole.Error)
+                        } else {
+                            MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        },
+                    )
+                },
+                onClick = onClick,
+            )
+        }
+        return
+    }
+
+    val updateTimes = buildString {
+        append(
+            stringResource(
+                R.string.config_item_local,
+                item.local?.lastModified.asReadableTime(),
+            )
+        )
+        append('\n')
+        append(
+            stringResource(
+                R.string.config_item_remote,
+                item.remote?.updatedAt.asReadableRemoteTime()
+                    ?: stringResource(R.string.config_item_remote_missing),
+            )
+        )
+    }
+
     WorkspaceListItem(
         modifier = Modifier.fillMaxWidth(),
         onClick = onClick,
@@ -239,22 +295,7 @@ internal fun ConfigListEntry(
             overflow = TextOverflow.Ellipsis,
         )
         AppText(
-            text = buildString {
-                append(
-                    stringResource(
-                        R.string.config_item_local,
-                        item.local?.lastModified.asReadableTime(),
-                    )
-                )
-                append('\n')
-                append(
-                    stringResource(
-                        R.string.config_item_remote,
-                        item.remote?.updatedAt.asReadableRemoteTime()
-                            ?: stringResource(R.string.config_item_remote_missing),
-                    )
-                )
-            },
+            text = updateTimes,
             role = AppTextRole.BodySmall,
             color = appColor(AppColorRole.OnSurfaceVariant),
             maxLines = 3,
@@ -287,28 +328,47 @@ internal fun IconLibraryEntryRow(
     updatedAtLabel: String,
     modifier: Modifier = Modifier,
 ) {
+    val icon: @Composable () -> Unit = {
+        Box(
+            modifier = Modifier.size(ICON_ITEM_SIZE),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = entry.label,
+                    modifier = Modifier.size(ICON_ITEM_SIZE),
+                    colorFilter = if (currentUiKitStyle() == UiKitStyle.Miuix) {
+                        ColorFilter.tint(MiuixTheme.colorScheme.onSurface)
+                    } else null,
+                )
+            } else {
+                AppCircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                )
+            }
+        }
+    }
+    if (currentUiKitStyle() == UiKitStyle.Miuix) {
+        Card(modifier.fillMaxWidth()) {
+            BasicComponent(
+                title = entry.label.ifBlank { entry.packageName },
+                summary = buildList {
+                    if (entry.label.isNotBlank()) add(entry.packageName)
+                    if (updatedAtLabel.isNotBlank()) add(updatedAtLabel)
+                    if (entry.overlay) add(stringResource(R.string.icon_item_overlay))
+                }.joinToString("\n").ifBlank { null },
+                startAction = { Box(Modifier.padding(end = 12.dp)) { icon() } },
+            )
+        }
+        return
+    }
+
     WorkspaceListItem(
         modifier = modifier.fillMaxWidth(),
         onClick = {},
-        leadingContent = {
-            Box(
-                modifier = Modifier.size(ICON_ITEM_SIZE),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (bitmap != null) {
-                    Image(
-                        bitmap = bitmap,
-                        contentDescription = entry.label,
-                        modifier = Modifier.size(ICON_ITEM_SIZE),
-                    )
-                } else {
-                    AppCircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                    )
-                }
-            }
-        },
+        leadingContent = icon,
         trailingContent = {
             if (entry.overlay) {
                 AppText(

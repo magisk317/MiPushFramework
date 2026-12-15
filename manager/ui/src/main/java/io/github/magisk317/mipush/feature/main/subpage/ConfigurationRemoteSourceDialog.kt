@@ -2,26 +2,32 @@
 
 package io.github.magisk317.mipush.feature.main.subpage
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import io.github.magisk317.uikit.theme.UiKitStyle
+import io.github.magisk317.uikit.theme.currentUiKitStyle
+import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import io.github.magisk317.uikit.surface.AppAlertDialog
-import io.github.magisk317.uikit.surface.DialogAction
-import io.github.magisk317.uikit.surface.DialogActionRow
-import io.github.magisk317.uikit.surface.DialogActionStyle
 import androidx.compose.material3.MaterialTheme
-import io.github.magisk317.uikit.surface.AppTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import io.github.magisk317.mipush.manager.R
-import io.github.magisk317.uikit.theme.spacing
+import io.github.magisk317.uikit.surface.AppAlertDialog
+import io.github.magisk317.uikit.surface.AppDialogTitle
+import io.github.magisk317.uikit.surface.AppTextField
+import io.github.magisk317.uikit.surface.DialogAction
+import io.github.magisk317.uikit.surface.DialogActionRow
+import io.github.magisk317.uikit.surface.DialogActionStyle
 import io.github.magisk317.uikit.text.AppText
 import io.github.magisk317.uikit.text.AppTextRole
 import io.github.magisk317.uikit.theme.AppColorRole
 import io.github.magisk317.uikit.theme.appColor
+import io.github.magisk317.uikit.theme.spacing
 
 @Composable
 internal fun RemoteSourceDialog(
@@ -45,9 +51,10 @@ internal fun RemoteSourceDialog(
         val acceleratorState = rememberTextFieldState(accelerator)
         AppAlertDialog(
             onDismissRequest = onDismiss,
-            title = { AppText(stringResource(R.string.config_remote_source_title)) },
+            title = { AppDialogTitle(stringResource(R.string.config_remote_source_title)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
+                val form = if (currentUiKitStyle() == UiKitStyle.Miuix) Modifier.verticalScroll(rememberScrollState()) else Modifier
+                Column(modifier = form, verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
                     AppTextField(
                         state = repositoryState,
                         label = stringResource(R.string.config_remote_repository_label),

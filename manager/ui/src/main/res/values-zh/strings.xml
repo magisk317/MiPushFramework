@@ -890,6 +890,13 @@
     <string name="wizard_status_covered">已满足</string>
     <string name="connection_status_state_idle">空闲</string>
     <string name="connection_status_state_disconnecting">正在断开</string>
+    <string name="icon_category_games">游戏</string>
+    <string name="icon_search_placeholder">搜索应用或包名</string>
+    <string name="config_remote_unavailable_miuix">无法获取远程配置</string>
+    <string name="config_manage_miuix">来源与同步</string>
+    <string name="config_files_miuix">配置文件</string>
+    <string name="config_icons_miuix">图标库</string>
+    <string name="config_rate_limit_miuix">配置源请求次数已达上限，请稍后再试。</string>
     <string name="wizard_action_done_miuix">完成</string>
 </resources>
 

@@ -901,6 +901,13 @@ This could be the application doing a reverse registration, or the registration 
     <string name="wizard_status_covered">Covered</string>
     <string name="connection_status_state_idle">Idle</string>
     <string name="connection_status_state_disconnecting">Disconnecting</string>
+    <string name="icon_category_games">Games</string>
+    <string name="icon_search_placeholder">Search apps or packages</string>
+    <string name="config_remote_unavailable_miuix">Couldn’t load remote configurations</string>
+    <string name="config_manage_miuix">Sources and sync</string>
+    <string name="config_files_miuix">Files</string>
+    <string name="config_icons_miuix">Icon library</string>
+    <string name="config_rate_limit_miuix">The source has reached its request limit. Try again later.</string>
     <string name="wizard_action_done_miuix">Done</string>
 </resources>
 
