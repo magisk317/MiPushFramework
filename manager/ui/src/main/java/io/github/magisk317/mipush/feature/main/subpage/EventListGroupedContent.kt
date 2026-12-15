@@ -272,21 +272,18 @@ internal fun EventGroupList(
                 }
                 if (currentUiKitStyle() == UiKitStyle.Miuix) {
                     val colors = MiuixTheme.colorScheme
-                    MiuixAppCard(
-                        name = group.appName,
+                    MiuixEventCard(
                         packageName = group.packageName,
-                        modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp),
+                        title = group.appName,
+                        time = stringResource(R.string.recent_activity_updated_at, updatedAt),
+                        source = group.packageName.takeUnless { it == group.appName }.orEmpty(),
+                        modifier = MiuixEventRowPadding,
                         onClick = openGroup,
                     ) {
                         MiuixStatusTag(
                             pluralStringResource(R.plurals.recent_activity_group_count, group.events.size, group.events.size),
                             colors.tertiaryContainer,
                             colors.onTertiaryContainer,
-                        )
-                        MiuixStatusTag(
-                            stringResource(R.string.recent_activity_updated_at, updatedAt),
-                            colors.secondaryContainer,
-                            colors.onSurfaceVariantSummary,
                         )
                     }
                     return@items

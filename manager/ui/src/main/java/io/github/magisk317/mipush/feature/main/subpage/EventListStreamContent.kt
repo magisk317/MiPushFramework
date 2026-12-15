@@ -284,13 +284,8 @@ internal fun EventList(
         } else {
             items(filteredItems, key = { it.composeKey() }) {
                 if (isMiuixRows) {
-                    // Match the application-list rhythm: gapped 16dp-radius cards instead of
-                    // full-bleed rows + dividers (the swipe backdrop inherits the same inset).
-                    Box(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
+                    // Keep the swipe backdrop inside the card's insets.
+                    Box(modifier = MiuixEventRowPadding) {
                         SwipeToDeleteEventItem(
                             item = it,
                             onDelete = ::deleteEventWithUndo,
@@ -386,7 +381,8 @@ private fun EventItem(
         appName
     }
     if (currentUiKitStyle() == UiKitStyle.Miuix) {
-        MiuixEventItem(item, metaLine, disabled, denied) { onClick(item) }
+        val source = if (titleText == appName) item.channel else metaLine
+        MiuixEventItem(item, source, disabled, denied) { onClick(item) }
         return
     }
     val containerColor = appColor(AppColorRole.SurfaceContainerLow)

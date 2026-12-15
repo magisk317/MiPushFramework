@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
@@ -97,6 +98,8 @@ internal fun EventListMiuix(
     }
 }
 
+internal val MiuixEventRowPadding = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
+
 @Composable
 internal fun MiuixEventItem(
     item: EventInfoForDisplay,
@@ -106,57 +109,87 @@ internal fun MiuixEventItem(
     onClick: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
+    MiuixEventCard(
+        packageName = item.packageName,
+        title = item.title,
+        time = formatActivityTime(item.receiveDate.time, stringResource(R.string.recent_activity_time_yesterday)),
+        source = source,
+        content = item.content,
+        onClick = onClick,
+    ) {
+        if (disabled) {
+            MiuixStatusTag(stringResource(R.string.notification_channels_disabled_badge), colors.errorContainer, colors.onErrorContainer)
+        } else if (denied) {
+            MiuixStatusTag(stringResource(R.string.recent_activity_filter_status_denied), colors.tertiaryContainer, colors.onTertiaryContainer)
+        }
+    }
+}
+
+@Composable
+internal fun MiuixEventCard(
+    packageName: String,
+    title: String,
+    time: String,
+    source: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: String = "",
+    badge: @Composable () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         onClick = onClick,
         showIndication = true,
-        insideMargin = PaddingValues(start = 10.dp, top = 16.dp, end = 16.dp, bottom = 16.dp),
+        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            AppIconImage(packageName = item.packageName, modifier = Modifier.padding(end = 10.dp), size = 48.dp)
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(modifier = Modifier.heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
+            AppIconImage(packageName = packageName, modifier = Modifier.padding(end = 8.dp), size = 28.dp)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = item.title,
-                        modifier = Modifier.padding(end = 10.dp).basicMarquee(),
+                        text = title,
+                        modifier = Modifier.padding(end = 8.dp),
+                        style = MiuixTheme.textStyles.body2,
                         fontWeight = MiuixListTitleWeight,
                         color = colors.onSurface,
-                        maxLines = 1,
-                        softWrap = false,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = formatActivityTime(item.receiveDate.time, stringResource(R.string.recent_activity_time_yesterday)),
+                        text = time,
                         color = colors.onSurfaceVariantActions,
-                        fontSize = 12.sp,
-                        fontWeight = MiuixListTitleWeight,
+                        style = MiuixTheme.textStyles.footnote2,
                     )
                 }
-                if (item.content.isNotBlank()) {
+                if (content.isNotBlank()) {
                     Text(
-                        text = item.content,
+                        text = content,
                         fontSize = 12.sp,
                         color = colors.onSurfaceVariantSummary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Text(
-                    text = source,
-                    modifier = Modifier.basicMarquee(),
-                    fontSize = 12.sp,
-                    fontWeight = MiuixListTitleWeight,
-                    color = colors.onSurfaceVariantSummary,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-                if (disabled) {
-                    MiuixStatusTag(stringResource(R.string.notification_channels_disabled_badge), colors.errorContainer, colors.onErrorContainer)
-                } else if (denied) {
-                    MiuixStatusTag(stringResource(R.string.recent_activity_filter_status_denied), colors.tertiaryContainer, colors.onTertiaryContainer)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (source.isNotBlank()) {
+                        Text(
+                            text = source,
+                            modifier = Modifier.basicMarquee(),
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = colors.onSurfaceVariantSummary,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                    badge()
                 }
             }
             MiuixListChevron()
