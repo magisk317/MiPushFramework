@@ -242,6 +242,38 @@ object VoipNotificationHelper {
         return hasVoipStyle(extras) && voipType(extras) in VOIP_TYPE_VOICE..VOIP_TYPE_VIDEO
     }
 
+    /** Adds a local cancel action only when no payload decline action is available. */
+    @JvmStatic
+    fun addCancelActionIfMissing(
+        context: Context,
+        builder: NotificationCompat.Builder,
+        targetPackage: String,
+        notificationId: Int,
+    ) {
+        val callStyleApplied = builder.extras.getBoolean(EXTRA_CALL_STYLE_APPLIED, false)
+        val hasDeclineButton = callStyleApplied || builder.mActions.any { action ->
+            val title = action.title?.toString().orEmpty()
+            title.isNotBlank() && matchesAny(title, DECLINE_KEYWORDS)
+        }
+        if (hasDeclineButton) return
+        val intent = Intent(context, VoipControlReceiver::class.java).apply {
+            action = ACTION_VOIP_CONTROL
+            putExtra(EXTRA_TARGET_PACKAGE, targetPackage)
+            putExtra(EXTRA_NOTIFICATION_ID, notificationId)
+            putExtra(EXTRA_USER_ID, Utils.myUserId())
+        }
+        builder.addAction(
+            CommonR.drawable.ic_notifications_black_24dp,
+            取消,
+            PendingIntent.getBroadcast(
+                context,
+                notificationId xor REQUEST_CODE_CANCEL,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            ),
+        )
+    }
+
     private fun getLargeIcon(context: Context, metaInfo: PushMetaInfo): android.graphics.Bitmap? {
         val iconUri = metaInfo.extra?.get("large_icon") ?: return null
         return try {
