@@ -79,6 +79,7 @@
     <string name="apply">Apply</string>
     <string name="retry">Retry</string>
     <string name="app_list_no_matches">No matching apps</string>
+    <string name="events_no_matches">No matching events</string>
     <string name="list_no_matches_summary">Try a different search or change the filters.</string>
     <string name="app_list_unavailable_title">Application list unavailable</string>
     <string name="app_list_unavailable_runtime_missing">The XMSF runtime is not installed or cannot be reached.</string>

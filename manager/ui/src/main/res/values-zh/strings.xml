@@ -96,6 +96,7 @@
     <!-- Preference -->
     <string name="retry">重试</string>
     <string name="app_list_no_matches">未找到匹配的应用</string>
+    <string name="events_no_matches">未找到匹配的记录</string>
     <string name="list_no_matches_summary">试试其他关键词或调整筛选条件。</string>
     <string name="app_list_unavailable_title">应用列表不可用</string>
     <string name="app_list_unavailable_runtime_missing">未安装 XMSF 运行时，或当前无法访问。</string>

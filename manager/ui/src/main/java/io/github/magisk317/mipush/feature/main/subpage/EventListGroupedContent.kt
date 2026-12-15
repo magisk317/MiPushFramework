@@ -1,22 +1,18 @@
 package io.github.magisk317.mipush.feature.main.subpage
 
-import io.github.magisk317.mipush.feature.main.RecentEventListPage
 import android.content.Intent
-import androidx.core.net.toUri
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import io.github.magisk317.uikit.surface.AppIcon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -24,30 +20,37 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import io.github.magisk317.xposed.logging.XLog
-import io.github.magisk317.mipush.manager.R
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import androidx.core.net.toUri
 import io.github.magisk317.mipush.common.Constants
-import io.github.magisk317.mipush.manager.ManagerStatePolicies
-import io.github.magisk317.uikit.surface.AppIconImage
+import io.github.magisk317.mipush.feature.main.RecentEventListPage
 import io.github.magisk317.mipush.feature.ui.component.RefreshableLazyColumn
+import io.github.magisk317.mipush.main.viewmodel.EventListViewModel
+import io.github.magisk317.mipush.manager.ManagerStatePolicies
+import io.github.magisk317.mipush.manager.R
+import io.github.magisk317.mipush.manager.remote.RuntimeReadUnavailableException
+import io.github.magisk317.uikit.scroll.ScrollChromeState
+import io.github.magisk317.uikit.surface.AppIcon
+import io.github.magisk317.uikit.surface.AppIconImage
 import io.github.magisk317.uikit.surface.InfoPill
 import io.github.magisk317.uikit.surface.WorkspaceListItem
-import io.github.magisk317.uikit.scroll.ScrollChromeState
-import java.util.Date
-import io.github.magisk317.mipush.main.viewmodel.EventListViewModel
-import io.github.magisk317.mipush.manager.remote.RuntimeReadUnavailableException
 import io.github.magisk317.uikit.text.AppText
 import io.github.magisk317.uikit.text.AppTextRole
 import io.github.magisk317.uikit.theme.AppColorRole
+import io.github.magisk317.uikit.theme.UiKitStyle
 import io.github.magisk317.uikit.theme.appColor
+import io.github.magisk317.uikit.theme.currentUiKitStyle
+import io.github.magisk317.xposed.logging.XLog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.util.Date
 
 private data class EventGroupForDisplay(
     val packageName: String,
@@ -252,9 +255,7 @@ internal fun EventGroupList(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 } else {
-                    EmptyEventState(
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    EmptyEventState(modifier = Modifier.fillMaxWidth(), searching = query.isNotBlank())
                 }
             }
         } else {
@@ -264,17 +265,38 @@ internal fun EventGroupList(
                     Date(),
                     context
                 )
+                val openGroup = {
+                    context.startActivity(
+                        Intent(context, RecentEventListPage::class.java).setData(group.packageName.toUri()),
+                    )
+                }
+                if (currentUiKitStyle() == UiKitStyle.Miuix) {
+                    val colors = MiuixTheme.colorScheme
+                    MiuixAppCard(
+                        name = group.appName,
+                        packageName = group.packageName,
+                        modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp),
+                        onClick = openGroup,
+                    ) {
+                        MiuixStatusTag(
+                            pluralStringResource(R.plurals.recent_activity_group_count, group.events.size, group.events.size),
+                            colors.tertiaryContainer,
+                            colors.onTertiaryContainer,
+                        )
+                        MiuixStatusTag(
+                            stringResource(R.string.recent_activity_updated_at, updatedAt),
+                            colors.secondaryContainer,
+                            colors.onSurfaceVariantSummary,
+                        )
+                    }
+                    return@items
+                }
                 WorkspaceListItem(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp),
                     containerColor = appColor(AppColorRole.Primary).copy(alpha = 0.06f),
-                    onClick = {
-                        context.startActivity(
-                            Intent(context, RecentEventListPage::class.java)
-                                .setData(group.packageName.toUri()),
-                        )
-                    },
+                    onClick = openGroup,
                     leadingContent = {
                         AppIconImage(
                             packageName = group.packageName,
