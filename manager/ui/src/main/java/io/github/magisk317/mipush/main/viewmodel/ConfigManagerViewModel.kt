@@ -260,13 +260,11 @@ class ConfigManagerViewModel constructor(
         }
     }
 
-    fun reloadConfigurations() {
-        viewModelScope.launch {
-            failedRemoteSourceKey = null
-            configGateway.loadConfigurations(context)
-            _uiState.update { it.copy(message = "已重新加载配置") }
-            refreshInternal(forceRemote = true)
-        }
+    fun reloadConfigurations(showMessage: Boolean = true) = viewModelScope.launch {
+        failedRemoteSourceKey = null
+        configGateway.loadConfigurations(context)
+        if (showMessage) _uiState.update { it.copy(message = "已重新加载配置") }
+        refreshInternal(forceRemote = true)
     }
 
     /**
@@ -369,8 +367,7 @@ class ConfigManagerViewModel constructor(
         _uiState.update {
             it.copy(
                 items = localSnapshot.items,
-                remoteError = if (skipRemote) it.remoteError else null,
-                isLoading = false,
+                isLoading = !skipRemote && localSnapshot.items.isEmpty(),
             )
         }
         if (skipRemote) return
@@ -387,13 +384,14 @@ class ConfigManagerViewModel constructor(
                     current.copy(
                         items = if (snapshot.items.isEmpty() && current.items.isNotEmpty()) current.items else snapshot.items,
                         remoteError = snapshot.remoteError,
+                        isLoading = false,
                     )
                 }
             }
             .onFailure { error ->
                 if (generation != refreshGeneration) return
                 failedRemoteSourceKey = remoteSourceKey
-                _uiState.update { it.copy(remoteError = error.message ?: error.toString()) }
+                _uiState.update { it.copy(isLoading = false, remoteError = error.message ?: error.toString()) }
             }
     }
 

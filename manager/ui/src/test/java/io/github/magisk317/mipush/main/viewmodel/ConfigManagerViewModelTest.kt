@@ -40,6 +40,23 @@ class ConfigManagerViewModelTest {
     fun cleanup() = Dispatchers.resetMain()
 
     @Test
+    fun `empty local list waits for remote and pull retries a failed source`() {
+        val remote = CompletableDeferred<ManagerConfigListSnapshot>()
+        coEvery { sync.loadRemoteSnapshot(null) } coAnswers { remote.await() }
+        val manager = viewModel()
+        assertTrue(manager.uiState.value.isLoading)
+        remote.completeExceptionally(IllegalStateException("HTTP 429"))
+        assertFalse(manager.uiState.value.isLoading)
+        assertEquals("HTTP 429", manager.uiState.value.remoteError)
+
+        coEvery { sync.loadRemoteSnapshot(null) } returns ManagerConfigListSnapshot()
+        manager.reloadConfigurations(showMessage = false)
+        assertFalse(manager.uiState.value.isLoading)
+        assertNull(manager.uiState.value.remoteError)
+        assertNull(manager.uiState.value.message)
+    }
+
+    @Test
     fun `pull replaces the completed icon library from the first page and invalidates thumbnails`() {
         coEvery { sync.loadRemoteSnapshot(null) } returns ManagerConfigListSnapshot()
         val old = IconLibraryEntry("old.app")

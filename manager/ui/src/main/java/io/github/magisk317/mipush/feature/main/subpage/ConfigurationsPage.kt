@@ -323,7 +323,7 @@ fun Configurations(
                 onChooseDirectory = { openDirectoryLauncher.launch(null) },
                 onImportLocal = { showImportDialog = true },
                 onPullRemote = viewModel::pullRemote,
-                onReload = viewModel::reloadConfigurations,
+                onReload = { viewModel.reloadConfigurations() },
                 onQueryChange = viewModel::setQuery,
             )
 
