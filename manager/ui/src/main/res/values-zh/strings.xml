@@ -75,12 +75,16 @@
     <string name="pref_color_status_bar_icon_summary">配置 MiPush 与全局通知图标颜色策略（状态栏、通知中心）</string>
     <string name="pref_color_status_bar_icon_mipush_title">状态栏单色图标</string>
     <string name="pref_color_status_bar_icon_mipush_summary">默认开启：MiPush 通知的状态栏图标统一为白色单色剪影；关闭则保留应用原本的颜色</string>
+    <string name="pref_color_status_bar_icon_mipush_summary_miuix">将小米推送的状态栏图标显示为白色剪影，关闭后保留原色。</string>
     <string name="pref_monochrome_shade_icon_title">通知中心单色图标</string>
     <string name="pref_monochrome_shade_icon_summary">通知中心的应用图标渲染为单色剪影，并按卡片明暗主题着色。仅对 MiPush 通知和图标包覆盖的应用生效。</string>
+    <string name="pref_monochrome_shade_icon_summary_miuix">让小米推送和图标包支持的应用图标跟随通知卡片配色。</string>
     <string name="pref_icon_pack_third_party_title">三方应用</string>
     <string name="pref_icon_pack_third_party_summary">三方应用通知改用图标包图标。单色模式下，状态栏图标本身就是标准单色剪影的应用会保留自己的图标；其余仅对图标包内配置的应用生效，其它应用保持系统原生渲染</string>
+    <string name="pref_icon_pack_third_party_summary_miuix">仅替换图标包已适配的应用，保留符合规范的单色图标。</string>
     <string name="pref_icon_pack_system_app_title">系统应用</string>
     <string name="pref_icon_pack_system_app_summary">系统应用通知改用图标包图标。仅对图标包内配置的应用生效，其余应用保持系统原生渲染</string>
+    <string name="pref_icon_pack_system_app_summary_miuix">仅替换图标包已适配的系统应用图标。</string>
     <string name="settings_switch_enabled_feedback">%1$s：已开启</string>
     <string name="settings_switch_disabled_feedback">%1$s：已关闭</string>
     <string name="settings_runtime_preference_update_failed">无法更新%1$s，请确认推送服务已连接</string>

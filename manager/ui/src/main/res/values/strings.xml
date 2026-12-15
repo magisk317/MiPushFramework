@@ -57,12 +57,16 @@
     <string name="pref_color_status_bar_icon_summary">Configure MiPush and global notification icon color policy for the status bar and notification center</string>
     <string name="pref_color_status_bar_icon_mipush_title">Monochrome status bar icons</string>
     <string name="pref_color_status_bar_icon_mipush_summary">On by default: MiPush status-bar icons become white monochrome silhouettes. Turn off to keep the app\'s own colors</string>
+    <string name="pref_color_status_bar_icon_mipush_summary_miuix">Use white silhouettes for MiPush. Turn off to keep original colors.</string>
     <string name="pref_monochrome_shade_icon_title">Monochrome notification center icons</string>
     <string name="pref_monochrome_shade_icon_summary">Render notification-center app icons as single-color silhouettes tinted to the card theme. Applies to MiPush notifications and icon-pack-covered apps.</string>
+    <string name="pref_monochrome_shade_icon_summary_miuix">Match MiPush and supported app icons to the notification card color.</string>
     <string name="pref_icon_pack_third_party_title">Third-party apps</string>
     <string name="pref_icon_pack_third_party_summary">Use icon-pack glyphs for third-party app notifications. Under monochrome, an app whose own status-bar glyph is already a standard silhouette keeps it; otherwise only apps configured in the icon pack are affected and the rest keep the system\'s native rendering</string>
+    <string name="pref_icon_pack_third_party_summary_miuix">Use matching icons from the icon pack. Keep standard silhouettes.</string>
     <string name="pref_icon_pack_system_app_title">System apps</string>
     <string name="pref_icon_pack_system_app_summary">Use icon-pack glyphs for system app notifications. Only apps configured in the icon pack are affected; all others keep the system\'s native rendering</string>
+    <string name="pref_icon_pack_system_app_summary_miuix">Replace system icons only when the icon pack has a match.</string>
     <string name="settings_switch_enabled_feedback">%1$s enabled</string>
     <string name="settings_switch_disabled_feedback">%1$s disabled</string>
     <string name="settings_runtime_preference_update_failed">Could not update %1$s. Check that the push service is connected.</string>
