@@ -26,6 +26,7 @@ class CustomConfiguration(extra: Map<String, String>?) {
         private const val CHANNEL_NAME = "channel_name"
         private const val CHANNEL_DESCRIPTION = "channel_description"
         private const val SOUND_URL = "sound_url"
+        private const val NOTIFICATION_SOUND_URI = "sound_uri"
         private const val NOTIFICATION_GROUP = "notification_group"
         private const val NOTIFICATION_BIGPIC_URI = "notification_bigPic_uri"
         private const val FOCUS_PARAM = "miui.focus.param"
@@ -76,6 +77,9 @@ class CustomConfiguration(extra: Map<String, String>?) {
     fun channelDescription(defaultValue: String?): String? = get(CHANNEL_DESCRIPTION, defaultValue)
 
     fun soundUrl(defaultValue: String?): String? = get(SOUND_URL, defaultValue)
+
+    /** Sound carried by the notification payload itself. */
+    fun notificationSoundUri(defaultValue: String?): String? = get(NOTIFICATION_SOUND_URI, defaultValue)
 
     fun notificationGroup(defaultValue: String?): String? = get(NOTIFICATION_GROUP, defaultValue)
 
