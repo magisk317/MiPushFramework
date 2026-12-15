@@ -3,7 +3,7 @@ package io.github.magisk317.mipush.feature.main.subpage
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.setContent
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -67,7 +67,7 @@ internal fun connectionStatusIndicatorColor(state: String?): Color = when (state
     else -> Color.Gray
 }
 
-open class ConnectionStatusPage : ComponentActivity() {
+open class ConnectionStatusPage : AppCompatActivity() {
     private val viewModel: ConnectionStatusViewModel by viewModel()
 
     override fun onCreate(savedInstanceState: Bundle?) {

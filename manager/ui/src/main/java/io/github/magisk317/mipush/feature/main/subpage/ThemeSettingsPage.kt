@@ -1,6 +1,7 @@
 package io.github.magisk317.mipush.feature.main.subpage
 
 import android.os.Build
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,9 +17,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.magisk317.mipush.feature.ui.theme.ThemeAccent
 import io.github.magisk317.mipush.feature.ui.theme.ThemeMode
@@ -47,6 +52,8 @@ import top.yukonga.miuix.kmp.icon.symbol.SmallWindow
 import top.yukonga.miuix.kmp.icon.symbol.SystemPersonalization
 import top.yukonga.miuix.kmp.icon.symbol.Theme
 import top.yukonga.miuix.kmp.icon.symbol.ThemeCategories
+import top.yukonga.miuix.kmp.icon.symbol.Translate
+import io.github.magisk317.uikit.R as UiKitR
 import io.github.magisk317.uikit.preference.StateSwitchItem as SettingsSwitchItem
 
 @Composable
@@ -143,6 +150,7 @@ fun ThemeSettingsPage(
                     )
                 }
                 UiKitStylePreference(viewModel)
+                LanguagePreference()
                 SettingsChoiceRow(
                     miuixIcon = MiuixIcons.Symbol.ScreenSize,
                     title = stringResource(R.string.pref_layout_scale_title),
@@ -267,4 +275,31 @@ private fun ThemeGroup(title: String, content: @Composable ColumnScope.() -> Uni
     } else {
         SectionCard(title = title, content = content)
     }
+}
+
+@Composable
+private fun LanguagePreference() {
+    val options = listOf(
+        "" to stringResource(UiKitR.string.uikit_language_follow_system),
+        "en" to stringResource(UiKitR.string.uikit_language_en),
+        "zh-CN" to stringResource(UiKitR.string.uikit_language_zh_cn),
+    )
+    var selected by remember {
+        val current = AppCompatDelegate.getApplicationLocales()[0]?.language.orEmpty()
+        mutableIntStateOf(options.indexOfFirst { it.first.substringBefore('-') == current }.coerceAtLeast(0))
+    }
+    SettingsChoiceRow(
+        miuixIcon = MiuixIcons.Symbol.Translate,
+        title = stringResource(UiKitR.string.uikit_language_title),
+        summary = options[selected].second,
+        options = options.map { it.second },
+        selectedIndex = selected,
+        onSelect = { index ->
+            if (index != selected) {
+                // Picking the system language explicitly may leave the effective locale unchanged.
+                selected = index
+                AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(options[index].first))
+            }
+        },
+    )
 }

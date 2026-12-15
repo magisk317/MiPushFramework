@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -90,7 +91,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val TAG = "WizardPermission"
 
-open class RequestPermissionPage : ComponentActivity() {
+open class RequestPermissionPage : AppCompatActivity() {
     companion object {
         const val EXTRA_RECHECK_ONLY = "extra_recheck_only"
     }

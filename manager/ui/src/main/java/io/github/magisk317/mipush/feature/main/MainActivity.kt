@@ -1,7 +1,7 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 package io.github.magisk317.mipush.feature.main
 
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -56,7 +56,7 @@ import io.github.magisk317.uikit.theme.appColor
 
 private var placeholder by mutableStateOf("Search...")
 
-open class MainActivity : ComponentActivity() {
+open class MainActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_START_TAB = "extra_start_tab"
         const val START_TAB_SETTINGS = "settings"

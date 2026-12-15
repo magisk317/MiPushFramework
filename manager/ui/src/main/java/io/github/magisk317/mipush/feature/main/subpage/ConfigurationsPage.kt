@@ -6,7 +6,7 @@ import io.github.magisk317.uikit.surface.rememberSearchOverlayState
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import io.github.magisk317.uikit.surface.AppDialogTitle
 import io.github.magisk317.mipush.feature.main.MainWindow
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.imePadding
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import android.content.Intent
@@ -96,7 +96,7 @@ import io.github.magisk317.uikit.theme.appColor
 import io.github.magisk317.uikit.theme.AppShapeRole
 import io.github.magisk317.uikit.theme.appShape
 
-class ConfigurationsPage : ComponentActivity() {
+class ConfigurationsPage : AppCompatActivity() {
     companion object {
         const val EXTRA_INITIAL_QUERY = "extra_initial_query"
         const val EXTRA_INITIAL_PATH = "extra_initial_path"

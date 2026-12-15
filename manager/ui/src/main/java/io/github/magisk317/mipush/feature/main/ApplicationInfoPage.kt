@@ -7,7 +7,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.compose.setContent
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -72,7 +72,7 @@ import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import java.util.Locale
 
-open class ApplicationInfoPage : ComponentActivity() {
+open class ApplicationInfoPage : AppCompatActivity() {
     companion object : CompanionLogSupport {
         override val logTag = "ApplicationInfoPage"
         const val EXTRA_PACKAGE_NAME: String = "EXTRA_PACKAGE_NAME"
