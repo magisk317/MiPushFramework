@@ -62,4 +62,36 @@ class MIPushNotificationStyleSupportTest {
         )
     }
 
+    @Test
+    fun `group sender icon does not inherit conversation notification icon`() {
+        assertEquals(
+            null,
+            MIPushNotificationStyleSupport.selectSenderIconUri(
+                groupConversation = true,
+                senderIcon = "  ",
+                notificationIcon = "content://group",
+            ),
+        )
+        assertEquals(
+            "content://sender",
+            MIPushNotificationStyleSupport.selectSenderIconUri(
+                groupConversation = true,
+                senderIcon = "content://sender",
+                notificationIcon = "content://group",
+            ),
+        )
+    }
+
+    @Test
+    fun `one to one sender may use notification icon fallback`() {
+        assertEquals(
+            "content://notification",
+            MIPushNotificationStyleSupport.selectSenderIconUri(
+                groupConversation = false,
+                senderIcon = "  ",
+                notificationIcon = "content://notification",
+            ),
+        )
+    }
+
 }

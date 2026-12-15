@@ -466,12 +466,10 @@ object MIPushNotificationStyleSupport {
         if (conversationId != null) {
             personBuilder.setKey(conversationId)
         }
+        // A group conversation has its own avatar; do not substitute the target application
+        // icon when that avatar is absent. The sender rows below must remain independently
+        // identifiable, while ordinary notification large-icon handling stays unchanged.
         val largeIcon = NotificationController.getLargeIcon(context, metaInfo, conversationIcon)
-            ?: if (shouldUseApplicationIconFallback(conversationIcon)) {
-                getAppLogo(context, metaInfo, packageName)
-            } else {
-                null
-            }
         if (largeIcon != null) {
             personBuilder.setIcon(IconCompat.createWithBitmap(largeIcon))
         }
@@ -486,9 +484,10 @@ object MIPushNotificationStyleSupport {
         val custom = XMPushUtils.getConfiguration(metaInfo)
         val sender = custom.conversationSender(null)
         val senderId = custom.conversationSenderId(null)
-        val senderIcon = selectConversationIconUri(
-            primary = custom.conversationSenderIcon(null),
-            fallback = custom.notificationLargeIconUri(null),
+        val senderIcon = selectSenderIconUri(
+            groupConversation = custom.conversationTitle(null) != null,
+            senderIcon = custom.conversationSenderIcon(null),
+            notificationIcon = custom.notificationLargeIconUri(null),
         )
 
         val personBuilder = Person.Builder().setName(sender)
@@ -497,7 +496,7 @@ object MIPushNotificationStyleSupport {
             personBuilder.setKey(senderId)
         }
         val largeIcon = NotificationController.getLargeIcon(context, metaInfo, senderIcon)
-            ?: if (shouldUseApplicationIconFallback(senderIcon)) {
+            ?: if (shouldUseApplicationIconFallback(senderIcon) && !isGroupConversation(metaInfo)) {
                 getAppLogo(context, metaInfo, packageName)
             } else {
                 null
@@ -520,6 +519,17 @@ object MIPushNotificationStyleSupport {
     /** A configured URI remains authoritative even when its payload cannot be decoded. */
     internal fun selectConversationIconUri(primary: String?, fallback: String?): String? =
         primary?.takeIf { it.isNotBlank() } ?: fallback?.takeIf { it.isNotBlank() }
+
+    /** Group senders must not inherit the conversation-level notification icon. */
+    internal fun selectSenderIconUri(
+        groupConversation: Boolean,
+        senderIcon: String?,
+        notificationIcon: String?,
+    ): String? = if (groupConversation) {
+        senderIcon?.takeIf { it.isNotBlank() }
+    } else {
+        selectConversationIconUri(senderIcon, notificationIcon)
+    }
 
     internal fun shouldUseApplicationIconFallback(iconUri: String?): Boolean = iconUri.isNullOrBlank()
 
