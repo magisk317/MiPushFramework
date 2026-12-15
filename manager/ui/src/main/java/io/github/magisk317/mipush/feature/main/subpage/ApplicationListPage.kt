@@ -49,10 +49,6 @@ import androidx.compose.ui.unit.dp
 import io.github.magisk317.mipush.manager.R
 import io.github.magisk317.mipush.main.viewmodel.ApplicationListViewModel
 import io.github.magisk317.mipush.manager.application.ApplicationReadStatus
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import io.github.magisk317.mipush.manager.application.ManagerApplication
 import androidx.compose.ui.res.stringResource
 import io.github.magisk317.uikit.scroll.ScrollChromeState
@@ -104,7 +100,7 @@ fun ApplicationList(
     val itemsInfo by listViewModel.itemsInfo.collectAsState()
     val stats by listViewModel.stats.collectAsState()
     val unavailableStatus by listViewModel.unavailableStatus.collectAsState()
-    val showSystemApps by listViewModel.showSystemApps.collectAsState()
+    val showSystemApps = listViewModel.showSystemApps.collectAsState().value ?: false
     val context = LocalContext.current
     var showListSettingsSheet by rememberSaveable { mutableStateOf(false) }
 
@@ -152,26 +148,22 @@ fun ApplicationList(
             isNeedRefresh = false
             return@LaunchedEffect
         }
-        listViewModel.loadApplications(currentQuery, filterMode) {
-            handledRefreshSignal = refreshSignal
-            isNeedRefresh = false
-        }
-    }
-
-    val refreshScope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
-    DisposableEffect(Unit) {
-        onDispose {
-            refreshScope.cancel()
+        listViewModel.loadApplications(currentQuery, filterMode).invokeOnCompletion { error ->
+            if (error == null) {
+                handledRefreshSignal = refreshSignal
+                isNeedRefresh = false
+            }
         }
     }
 
     val onRefresh: (onRefreshed: () -> Unit) -> Unit = { onRefreshed ->
-        listViewModel.loadApplications(currentQuery, filterMode) {
-            handledRefreshSignal = refreshSignal
+        listViewModel.loadApplications(currentQuery, filterMode).invokeOnCompletion { error ->
+            if (error == null) handledRefreshSignal = refreshSignal
             isNeedRefresh = false
             onRefreshed()
         }
     }
+
 
     fun closeSearch() {
         searchState.close()

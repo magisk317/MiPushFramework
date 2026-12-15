@@ -1,26 +1,26 @@
 package io.github.magisk317.mipush.main.viewmodel
 
+import kotlinx.coroutines.coroutineScope
 import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.magisk317.mipush.common.utils.logW
 import io.github.magisk317.mipush.data.PreferenceRepository
 import io.github.magisk317.mipush.feature.main.RegistrationStateStyle
 import io.github.magisk317.mipush.feature.main.subpage.AppInfoForDisplay
-import io.github.magisk317.mipush.feature.main.subpage.ApplicationPageOperation
 import io.github.magisk317.mipush.feature.main.subpage.ApplicationListLoadOutcome
+import io.github.magisk317.mipush.feature.main.subpage.ApplicationPageOperation
 import io.github.magisk317.mipush.feature.main.subpage.ApplicationStats
 import io.github.magisk317.mipush.feature.main.subpage.friendlyDateString
 import io.github.magisk317.mipush.feature.main.subpage.toApplicationStats
 import io.github.magisk317.mipush.manager.R
-import io.github.magisk317.mipush.manager.application.RemoteApplicationListSource
+import io.github.magisk317.mipush.manager.SettingsManager
 import io.github.magisk317.mipush.manager.application.ApplicationListCacheStore
 import io.github.magisk317.mipush.manager.application.ApplicationReadStatus
 import io.github.magisk317.mipush.manager.application.CachedApplicationSnapshot
-import io.github.magisk317.mipush.manager.remote.RuntimeReadUnavailableException
-import io.github.magisk317.mipush.manager.SettingsManager
+import io.github.magisk317.mipush.manager.application.RemoteApplicationListSource
 import io.github.magisk317.mipush.manager.client.ManagerRuntimeClient
-import io.github.magisk317.mipush.common.utils.logW
-import java.util.Date
+import io.github.magisk317.mipush.manager.remote.RuntimeReadUnavailableException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -28,9 +28,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Date
 
 class ApplicationListViewModel constructor(
     applicationSource: RemoteApplicationListSource,
@@ -55,8 +58,9 @@ class ApplicationListViewModel constructor(
     private val _unavailableStatus = MutableStateFlow<ApplicationReadStatus?>(null)
     val unavailableStatus: StateFlow<ApplicationReadStatus?> = _unavailableStatus.asStateFlow()
 
-    val showSystemApps: StateFlow<Boolean> = preferenceRepository.showSystemApps
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    // A cold DataStore has no filter yet. Do not cache user-only totals for an all-apps list.
+    val showSystemApps: StateFlow<Boolean?> = preferenceRepository.showSystemApps
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     @Volatile
     private var lastQuery: String = ""
@@ -73,9 +77,13 @@ class ApplicationListViewModel constructor(
         viewModelScope.launch {
             collectAvailableRuntimeReloads(
                 availability = runtimeClient.availability,
-                shouldReloadWhenAvailable = { !listLoaded },
+                shouldReloadWhenAvailable = { !listLoaded && loadJob?.isActive != true },
             ) {
-                reloadApplications(query = lastQuery, filterMode = lastFilterMode)
+                // Keep recovery attached to collectLatest so the next disconnect cancels it.
+                coroutineScope {
+                    loadJob?.cancel()
+                    loadJob = launch { reloadApplications(lastQuery, lastFilterMode, showSystemApps.value) }
+                }
             }
         }
     }
@@ -90,7 +98,7 @@ class ApplicationListViewModel constructor(
     fun hasCachedList(
         query: String,
         filterMode: Int,
-        includeSystemApps: Boolean = showSystemApps.value,
+        includeSystemApps: Boolean? = showSystemApps.value,
     ): Boolean {
         if (!listLoaded || lastQuery != query || lastFilterMode != filterMode ||
             lastIncludeSystemApps != includeSystemApps
@@ -114,22 +122,20 @@ class ApplicationListViewModel constructor(
     fun loadApplications(
         query: String,
         filterMode: Int,
-        includeSystemApps: Boolean = showSystemApps.value,
-        onRefreshed: (() -> Unit)? = null,
-    ) {
+        includeSystemApps: Boolean? = showSystemApps.value,
+    ): Job {
         lastQuery = query
         lastFilterMode = filterMode
-        lastIncludeSystemApps = includeSystemApps
         loadJob?.cancel()
-        loadJob = viewModelScope.launch {
-            reloadApplications(query, filterMode, includeSystemApps, onRefreshed)
-        }
+        return viewModelScope.launch {
+            reloadApplications(query, filterMode, includeSystemApps)
+        }.also { loadJob = it }
     }
 
     fun refreshApplications(
         query: String,
         filterMode: Int,
-        includeSystemApps: Boolean = showSystemApps.value,
+        includeSystemApps: Boolean? = showSystemApps.value,
     ) {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
@@ -140,7 +146,7 @@ class ApplicationListViewModel constructor(
     suspend fun restoreCachedApplications(
         query: String,
         filterMode: Int,
-        includeSystemApps: Boolean = showSystemApps.value,
+        includeSystemApps: Boolean,
     ): Boolean {
         val cached = cacheStore.getCached(query, filterMode, includeSystemApps) ?: return false
         val applications = ApplicationPageOperation.MiPushApplications().apply {
@@ -168,9 +174,10 @@ class ApplicationListViewModel constructor(
     private suspend fun reloadApplications(
         query: String,
         filterMode: Int,
-        includeSystemApps: Boolean = showSystemApps.value,
-        onRefreshed: (() -> Unit)? = null,
+        requestedSystemApps: Boolean?,
     ) {
+        val includeSystemApps = requestedSystemApps ?: showSystemApps.filterNotNull().first()
+        lastIncludeSystemApps = includeSystemApps
         // Restore a valid disk snapshot before the remote call. This is deliberately done in the
         // same job as refresh: explicit refresh keeps old content while the new result is fetched.
         restoreCachedApplications(query, filterMode, includeSystemApps)
@@ -183,18 +190,15 @@ class ApplicationListViewModel constructor(
                 )
             }
             applyLoadOutcome(outcome, query, filterMode, includeSystemApps)
-            onRefreshed?.invoke()
         } catch (error: CancellationException) {
             throw error
         } catch (error: RuntimeReadUnavailableException) {
             // Transport failure must not stick as a successful empty list cache.
             if (!hasVisibleSnapshot) listLoaded = false
             logW("loadApplications unavailable op=${error.operation} status=${error.status}")
-            onRefreshed?.invoke()
         } catch (error: Exception) {
             if (!hasVisibleSnapshot) listLoaded = false
             logW("loadApplications failed: ${error.message}")
-            onRefreshed?.invoke()
         }
     }
 
