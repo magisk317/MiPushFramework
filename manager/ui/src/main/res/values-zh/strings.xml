@@ -193,9 +193,11 @@
 
     <string name="wizard_title_stats_permission">使用情况统计</string>
     <string name="wizard_title_stats_permission_text">启用“使用情况”前台检测。与“辅助模式”二选一即可，用于判断应用是否在前台。</string>
+    <string name="wizard_title_stats_permission_text_miuix">通过使用情况识别前台应用。</string>
 
     <string name="wizard_title_accessibility_permission">辅助模式前台检测</string>
     <string name="wizard_title_accessibility_text">启用辅助模式前台检测。与“使用情况统计”二选一即可，兼容性更好但性能稍差。</string>
+    <string name="wizard_title_accessibility_text_miuix">与使用情况访问二选一，用于识别前台应用。</string>
 
     <string name="wizard_title_root_permission">Root 权限</string>
     <string name="wizard_title_root_permission_text">Root 按 Android 用户和应用分别授权。当前空间的运行时操作需要授权 XMSF，MiPush 管理器状态单独显示。</string>
@@ -209,8 +211,10 @@
     <string name="wizard_root_space_other">当前空间：User %1$d</string>
     <string name="wizard_root_manager_title">MiPush 管理器</string>
     <string name="wizard_root_manager_summary">当前实现中为可选项，管理器本地 Root 操作独立使用。</string>
+    <string name="wizard_root_manager_summary_miuix">用于管理器本地操作，可选。</string>
     <string name="wizard_root_runtime_title">XMSF 推送服务</string>
     <string name="wizard_root_runtime_summary">当前 Android 用户中的运行时命令需要此授权。</string>
+    <string name="wizard_root_runtime_summary_miuix">为当前用户执行推送服务命令。</string>
     <string name="wizard_root_status_granted">已授权</string>
     <string name="wizard_root_status_not_granted">未授权</string>
     <string name="wizard_root_status_unavailable">不可用</string>
@@ -218,9 +222,11 @@
 
     <string name="wizard_title_alert_window_permission">显示在其他应用上层</string>
     <string name="wizard_title_alert_window_text">您需要授予“显示在其他应用上层”权限，否则您无法通过配置自动调起应用。</string>
+    <string name="wizard_title_alert_window_text_miuix">允许按配置规则自动打开应用。</string>
 
     <string name="wizard_title_live_update_permission">实时动态通知发布</string>
     <string name="wizard_title_live_update_text">允许 XMSF 以目标应用身份发布 Android 实时动态通知。仅 Android 16 及以上版本需要，并需要 Root 权限。</string>
+    <string name="wizard_title_live_update_text_miuix">在 Android 16 及以上版本发布实时通知，需要 root。</string>
     <string name="wizard_descr_finish">大功告成！本软件已准备就绪。</string>
     <string name="status_ok">成功</string>
     <string name="wizard_title_finish_button">开启推送之旅</string>
@@ -694,8 +700,10 @@
     <string name="notification_channels_group_summary">检查这一组通知渠道，并继续钻取具体 channel 的行为差异。</string>
     <string name="wizard_title_ignore_battery_optimizations_permission">XMSF 电池优化豁免</string>
     <string name="wizard_title_ignore_battery_optimizations_text">请将 com.xiaomi.xmsf（XMSF）加入电池优化白名单，否则灭屏后可能无法维持推送连接。</string>
+    <string name="wizard_title_ignore_battery_optimizations_text_miuix">允许推送服务在息屏后保持连接。</string>
     <string name="wizard_title_notification_permission">通知权限</string>
     <string name="wizard_title_notification_text">您需要授予“通知”权限，以便在 Android 13+ 上接收推送通知。</string>
+    <string name="wizard_title_notification_text_miuix">在 Android 13 及以上版本显示推送通知。</string>
     <string name="permission_notifications_denied">请授予通知权限以测试此功能。</string>
     <string-array name="theme_mode_entries">
         <item>@string/theme_follow_system</item>
@@ -817,6 +825,7 @@
     <string name="wizard_section_optional">可选</string>
     <string name="wizard_action_grant_all">全部静默授权</string>
     <string name="wizard_action_enter_app">进入应用</string>
+    <string name="wizard_system_permissions">系统权限</string>
     <string name="wizard_report_title">权限状态</string>
     <string name="wizard_report_granted">已就绪 %1$d / %2$d 项</string>
     <string name="wizard_report_missing">仍有 %1$d 项缺失，未处理时推送可能不可用。</string>
@@ -878,7 +887,9 @@
     <string name="app_detail_native_live_update_failed">&#x65E0;&#x6CD5;&#x66F4;&#x65B0;&#x539F;&#x751F; Live Update&#xFF0C;&#x8FD0;&#x884C;&#x65F6;&#x53EF;&#x80FD;&#x9700;&#x8981;&#x5347;&#x7EA7;&#x3002;</string>
     <string name="connection_status_session">XMPP 连接</string>
     <string name="connection_status_section_miuix">服务状态</string>
+    <string name="wizard_status_covered">已满足</string>
     <string name="connection_status_state_idle">空闲</string>
     <string name="connection_status_state_disconnecting">正在断开</string>
+    <string name="wizard_action_done_miuix">完成</string>
 </resources>
 
