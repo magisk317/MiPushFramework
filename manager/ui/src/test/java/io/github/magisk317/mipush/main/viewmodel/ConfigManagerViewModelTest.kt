@@ -108,7 +108,7 @@ class ConfigManagerViewModelTest {
         val manager = viewModel()
         manager.ensureIconLibraryLoaded()
 
-        coEvery { icons.loadLibraryPage(0) } returns IconLibraryPage(emptyList(), 0, "offline")
+        coEvery { icons.loadLibraryPage(0) } returns IconLibraryPage(emptyList(), 0, "offline", failed = true)
         manager.ensureIconLibraryLoaded(forceReload = true)
         main.scheduler.advanceUntilIdle()
         assertEquals(old, manager.uiState.value.iconLibraryItems)
@@ -120,6 +120,25 @@ class ConfigManagerViewModelTest {
         manager.ensureIconLibraryLoaded()
         assertEquals(updated, manager.uiState.value.iconLibraryItems)
         assertNull(manager.uiState.value.iconLibraryError)
+    }
+
+    @Test
+    fun `a successful empty icon catalog is treated as loaded`() {
+        coEvery { sync.loadRemoteSnapshot(null) } returns ManagerConfigListSnapshot()
+        coEvery { icons.loadLibraryPage(0) } returns IconLibraryPage(
+            entries = emptyList(),
+            nextOffset = null,
+            diagnostic = "ok entries=0",
+        )
+        val manager = viewModel()
+
+        manager.ensureIconLibraryLoaded()
+
+        assertTrue(manager.uiState.value.iconLibraryItems.isEmpty())
+        assertNull(manager.uiState.value.iconLibraryNextOffset)
+        assertNull(manager.uiState.value.iconLibraryError)
+        assertFalse(manager.uiState.value.isIconLibraryLoading)
+        coVerify(exactly = 1) { icons.loadLibraryPage(0) }
     }
 
     @Test

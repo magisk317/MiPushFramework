@@ -112,7 +112,7 @@ internal fun statusIcon(status: ConfigSyncStatus): ImageVector {
 @Composable
 internal fun Long?.asReadableTime(): String {
     if (this == null || this <= 0L) {
-        return if (currentUiKitStyle() == UiKitStyle.Miuix) stringResource(R.string.config_time_unknown) else "未记录"
+        return stringResource(R.string.config_time_unknown)
     }
     return Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.getDefault()))
 }

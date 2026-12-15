@@ -100,8 +100,10 @@ class ApplicationListViewModel constructor(
         filterMode: Int,
         includeSystemApps: Boolean? = showSystemApps.value,
     ): Boolean {
+        // A cache hit is only valid after the persisted filter has been resolved.
+        val resolvedIncludeSystemApps = includeSystemApps ?: return false
         if (!listLoaded || lastQuery != query || lastFilterMode != filterMode ||
-            lastIncludeSystemApps != includeSystemApps
+            lastIncludeSystemApps != resolvedIncludeSystemApps
         ) return false
         // Empty + totalPkg=0 after a failed remote read used to stick forever; only cache real results.
         return true

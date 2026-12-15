@@ -137,6 +137,7 @@
     <string name="icon_library_retry">重试</string>
     <string name="icon_library_load_more">加载更多</string>
     <string name="icon_library_loaded_all">已加载全部图标</string>
+    <string name="icon_library_empty_summary">图标库为空。</string>
     <string name="icon_item_updated">更新：%1$s</string>
     <string name="icon_item_overlay">叠加</string>
     <string name="config_import_dialog_title">本地导入</string>

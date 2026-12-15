@@ -289,10 +289,11 @@ class ConfigManagerViewModel constructor(
                             emptyList(),
                             next,
                             "vm caught ${error.javaClass.simpleName}: ${error.message?.take(120)}",
+                            failed = true,
                         )
                     }
                 // A successful empty page after an exact multiple of the page size ends the catalog.
-                if (page.entries.isEmpty() && (next == 0 || page.nextOffset != null)) {
+                if (page.failed) {
                     attempts++
                     XLog.w(tag = TAG, message = "icon library attempt $attempts/$ICON_LIBRARY_MAX_ATTEMPTS empty: ${page.diagnostic}")
                     _uiState.update {

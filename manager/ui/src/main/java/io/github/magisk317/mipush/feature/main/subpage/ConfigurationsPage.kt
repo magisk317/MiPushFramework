@@ -446,8 +446,20 @@ fun Configurations(
                             }
                             uiState.iconLibraryItems.isEmpty() -> {
                                 WorkspaceEmptyState(
-                                    title = stringResource(R.string.icon_library_unavailable_title),
-                                    summary = stringResource(R.string.icon_library_unavailable_summary),
+                                    title = stringResource(
+                                        if (uiState.iconLibraryNextOffset == null) {
+                                            R.string.icon_library_loaded_all
+                                        } else {
+                                            R.string.icon_library_unavailable_title
+                                        },
+                                    ),
+                                    summary = stringResource(
+                                        if (uiState.iconLibraryNextOffset == null) {
+                                            R.string.icon_library_empty_summary
+                                        } else {
+                                            R.string.icon_library_unavailable_summary
+                                        },
+                                    ),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = 180.dp),

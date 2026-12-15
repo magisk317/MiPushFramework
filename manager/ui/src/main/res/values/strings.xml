@@ -120,6 +120,7 @@
     <string name="icon_library_retry">Retry</string>
     <string name="icon_library_load_more">Load more</string>
     <string name="icon_library_loaded_all">All icons loaded</string>
+    <string name="icon_library_empty_summary">The icon library is empty.</string>
     <string name="icon_item_updated">Updated: %1$s</string>
     <string name="icon_item_overlay">overlay</string>
     <string name="config_import_dialog_title">Local import</string>
