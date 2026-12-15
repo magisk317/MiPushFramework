@@ -37,7 +37,7 @@ data class IconLibraryEntry(
 
 data class IconLibraryPage(
     val entries: List<IconLibraryEntry>,
-    val nextOffset: Int,
+    val nextOffset: Int?,
     /** Human-readable trace of what the runtime answered; surfaced in the UI when the page is empty. */
     val diagnostic: String? = null,
 )
@@ -117,7 +117,8 @@ class RemoteIconLibrarySource(
         XLog.i(tag = TAG, message = "icon library page ok offset=$offset entries=${entries.size} payloadLen=${payload.length} tookMs=$tookMs")
         val diagnostic =
             "ok entries=${entries.size} payloadLen=${payload.length} tookMs=$tookMs head=${payload.take(LOG_HEAD_LIMIT)}"
-        return IconLibraryPage(entries, nextOffset = offset + entries.size, diagnostic = diagnostic)
+        val nextOffset = if (entries.size < ManagerProtocol.ICON_LIBRARY_PAGE_SIZE) null else offset + entries.size
+        return IconLibraryPage(entries, nextOffset, diagnostic)
     }
 
     override suspend fun loadIconBitmap(packageName: String): ImageBitmap? {

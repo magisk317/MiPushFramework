@@ -138,6 +138,7 @@ object ManagerProtocol {
     const val WRITE_OP_GET_EVENT_JSON = "get_event_json"
     const val WRITE_OP_FETCH_ICON_RESOURCES = "fetch_icon_resources"
     const val WRITE_OP_GET_ICON_LIBRARY_PAGE = "get_icon_library_page"
+    const val ICON_LIBRARY_PAGE_SIZE = 200
     const val WRITE_OP_LOAD_ICON_BITMAP = "load_icon_bitmap"
     const val WRITE_DETAIL_COUNT_EVENTS_BY_DAY_OK = "count_events_by_day_ok"
     const val WRITE_DETAIL_CLEAR_LOG_FOLDERS_OK = "clear_log_folders_ok"

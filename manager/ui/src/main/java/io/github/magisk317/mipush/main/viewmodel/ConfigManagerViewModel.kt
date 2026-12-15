@@ -3,24 +3,25 @@ package io.github.magisk317.mipush.main.viewmodel
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
-import androidx.core.net.toUri
-import io.github.magisk317.xposed.logging.XLog
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.magisk317.mipush.manager.application.ManagerConfigGateway
 import io.github.magisk317.mipush.common.XMSF_PACKAGE_NAME
-import io.github.magisk317.mipush.manager.configuration.RemoteConfigurationCatalogSource
-import io.github.magisk317.mipush.manager.application.ManagerConfigSyncGateway
-import io.github.magisk317.mipush.data.PreferenceRepository
-import io.github.magisk317.mipush.utils.ConfigDefaults
 import io.github.magisk317.mipush.core.configuration.ConfigListItem
+import io.github.magisk317.mipush.data.PreferenceRepository
+import io.github.magisk317.mipush.manager.application.ManagerConfigGateway
+import io.github.magisk317.mipush.manager.application.ManagerConfigSyncGateway
+import io.github.magisk317.mipush.manager.configuration.RemoteConfigurationCatalogSource
+import io.github.magisk317.mipush.utils.ConfigDefaults
 import io.github.magisk317.mipush.utils.ConfigRemoteSource
+import io.github.magisk317.xposed.logging.XLog
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -38,7 +39,6 @@ class ConfigManagerViewModel constructor(
 ) : ViewModel() {
     private companion object {
         const val TAG = "MiPushConfigManager"
-        const val ICON_LIBRARY_PAGE_SIZE = 100
         const val ICON_LIBRARY_MAX_ATTEMPTS = 3
         const val ICON_LIBRARY_RETRY_DELAY_MS = 2_000L
         const val ICON_BITMAP_CONCURRENCY = 4
@@ -69,6 +69,8 @@ class ConfigManagerViewModel constructor(
     private val _uiState = MutableStateFlow(UiState())
     val uiState = _uiState.asStateFlow()
     private var refreshGeneration = 0L
+    private var iconLibraryGeneration = 0L
+    private var iconLibraryJob: Job? = null
     private var failedRemoteSourceKey: String? = null
 
     init {
@@ -271,14 +273,17 @@ class ConfigManagerViewModel constructor(
      * Loads ANIP icon library metadata pages sequentially until the catalog is complete, so
      * the preview grid can filter/search over the whole library without per-page UI states.
      */
-    fun ensureIconLibraryLoaded() {
-        if (_uiState.value.isIconLibraryLoading) return
-        viewModelScope.launch {
+    fun ensureIconLibraryLoaded(forceReload: Boolean = false): Job {
+        iconLibraryJob?.takeIf { it.isActive }?.let { return it }
+        return viewModelScope.launch { loadIconLibrary(forceReload) }.also { iconLibraryJob = it }
+    }
+
+    private suspend fun loadIconLibrary(forceReload: Boolean) {
+        var next = if (forceReload) 0 else _uiState.value.iconLibraryNextOffset ?: return
+        _uiState.update { it.copy(isIconLibraryLoading = true, iconLibraryError = null) }
+        try {
             var attempts = 0
-            while (attempts < ICON_LIBRARY_MAX_ATTEMPTS) {
-                attempts++
-                val next = _uiState.value.iconLibraryNextOffset ?: return@launch
-                _uiState.update { it.copy(isIconLibraryLoading = true, iconLibraryError = null) }
+            while (true) {
                 val page = runCatching { iconLibrarySource.loadLibraryPage(next) }
                     .onFailure { XLog.w(tag = TAG, message = "icon library page load failed offset=$next", it) }
                     .getOrElse { error ->
@@ -288,46 +293,52 @@ class ConfigManagerViewModel constructor(
                             "vm caught ${error.javaClass.simpleName}: ${error.message?.take(120)}",
                         )
                     }
-                if (page.entries.isEmpty()) {
-                    // The runtime answered (or refused); keep the diagnostic visible instead of
-                    // silently reporting "not connected", and retry shortly.
+                // A successful empty page after an exact multiple of the page size ends the catalog.
+                if (page.entries.isEmpty() && (next == 0 || page.nextOffset != null)) {
+                    attempts++
                     XLog.w(tag = TAG, message = "icon library attempt $attempts/$ICON_LIBRARY_MAX_ATTEMPTS empty: ${page.diagnostic}")
                     _uiState.update {
                         it.copy(
-                            isIconLibraryLoading = false,
                             iconLibraryError = page.diagnostic ?: "empty page, no diagnostic",
+                            iconLibraryNextOffset = next,
                         )
                     }
                     if (attempts < ICON_LIBRARY_MAX_ATTEMPTS) {
                         delay(ICON_LIBRARY_RETRY_DELAY_MS)
                         continue
                     }
-                    return@launch
+                    return
                 }
+                attempts = 0
+                if (next == 0) iconLibraryGeneration++
                 _uiState.update {
                     it.copy(
-                        iconLibraryItems = it.iconLibraryItems + page.entries,
-                        iconLibraryNextOffset =
-                            if (page.entries.size < ICON_LIBRARY_PAGE_SIZE) null else page.nextOffset,
-                        isIconLibraryLoading = false,
-                        iconLibraryError = if (page.entries.isEmpty()) page.diagnostic else null,
+                        iconLibraryItems = if (next == 0) page.entries else it.iconLibraryItems + page.entries,
+                        iconBitmaps = if (next == 0) emptyMap() else it.iconBitmaps,
+                        iconLibraryNextOffset = page.nextOffset,
+                        iconLibraryError = null,
                     )
                 }
-                if (page.entries.size < ICON_LIBRARY_PAGE_SIZE) return@launch
+                next = page.nextOffset ?: return
             }
+        } finally {
+            _uiState.update { it.copy(isIconLibraryLoading = false) }
         }
     }
 
     /** Fetches (and caches) one preview bitmap from the runtime's ANIP icon library. */
     fun requestIconBitmap(packageName: String) {
         if (_uiState.value.iconBitmaps.containsKey(packageName)) return
+        val generation = iconLibraryGeneration
         _uiState.update { it.copy(iconBitmaps = it.iconBitmaps + (packageName to null as ImageBitmap?)) }
         viewModelScope.launch {
             // Each icon is a separate write command; cap concurrency so a full page cannot
             // saturate the (8s timeboxed) runtime channel.
             iconBitmapGate.withPermit {
                 val bitmap = runCatching { iconLibrarySource.loadIconBitmap(packageName) }.getOrNull()
-                _uiState.update { it.copy(iconBitmaps = it.iconBitmaps + (packageName to bitmap)) }
+                if (generation == iconLibraryGeneration) {
+                    _uiState.update { it.copy(iconBitmaps = it.iconBitmaps + (packageName to bitmap)) }
+                }
             }
         }
     }

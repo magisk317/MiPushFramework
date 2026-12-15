@@ -494,7 +494,7 @@ fun Configurations(
                                         uiState.iconLibraryNextOffset != null ->
                                             AppSecondaryButton(
                                                 text = stringResource(R.string.icon_library_load_more),
-                                                onClick = viewModel::ensureIconLibraryLoaded,
+                                                onClick = { viewModel.ensureIconLibraryLoaded() },
                                                 modifier = Modifier.fillMaxWidth(),
                                             )
                                         else -> AppText(
