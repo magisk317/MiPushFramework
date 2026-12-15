@@ -7,6 +7,7 @@ import com.xiaomi.xmpush.thrift.XmPushActionContainer
 import android.text.TextUtils
 import io.github.magisk317.mipush.manager.application.MockReplayOutcome
 import io.github.magisk317.mipush.notification.NotificationController
+import io.github.magisk317.mipush.service.runtime.AppPushMessageProcessor
 import io.github.magisk317.mipush.push.pipeline.MockMessageRegistry
 import io.github.magisk317.mipush.service.runtime.buildStockMiuiIdentityExtras
 import io.github.magisk317.mipush.service.runtime.getNotificationId
@@ -121,6 +122,51 @@ class MIPushNotificationPublishHelperTest {
         assertFalse(MIPushNotificationPublishHelper.shouldPublishNotification(ackNotification))
         assertFalse(MIPushNotificationPublishHelper.shouldPublishNotification(command))
         assertFalse(MIPushNotificationPublishHelper.shouldPublishNotification(XmPushActionContainer()))
+    }
+
+    @Test
+    fun `duplicate forward policy skips display and business messages but preserves app-owned paths`() {
+        val display = XmPushActionContainer().apply {
+            action = ActionType.Notification
+            packageName = "com.example.app"
+            metaInfo = PushMetaInfo().apply { title = "title"; passThrough = 0 }
+        }
+        val passThrough = XmPushActionContainer().apply {
+            action = ActionType.Notification
+            packageName = "com.example.app"
+            metaInfo = PushMetaInfo().apply { passThrough = 1 }
+        }
+        val callKit = XmPushActionContainer().apply {
+            action = ActionType.Notification
+            packageName = "com.example.app"
+            metaInfo = PushMetaInfo().apply {
+                title = "call"
+                setPassThrough(0)
+                putToExtra("hyper_type", "3")
+            }
+        }
+        val business = XmPushActionContainer().apply {
+            action = ActionType.Notification
+            packageName = "com.example.app"
+            metaInfo = PushMetaInfo().apply {
+                setId("s" + "a".repeat(21))
+                setIgnoreRegInfo(true)
+            }
+        }
+        val nonDisplay = XmPushActionContainer().apply {
+            action = ActionType.Notification
+            packageName = "com.example.app"
+            metaInfo = PushMetaInfo().apply { setPassThrough(0) }
+        }
+
+        assertTrue(AppPushMessageProcessor.shouldSkipDuplicateForwardForTest(display))
+        assertFalse(AppPushMessageProcessor.shouldSkipDuplicateForwardForTest(passThrough))
+        assertFalse(AppPushMessageProcessor.shouldSkipDuplicateForwardForTest(callKit))
+        assertFalse(AppPushMessageProcessor.shouldSkipDuplicateForwardForTest(nonDisplay))
+        val processorSource = readShellSource(
+            "io/github/magisk317/mipush/service/runtime/AppPushMessageProcessor.kt",
+        )
+        assertTrue(processorSource.contains("MIPushNotificationHelper.isBusinessMessage(container)"))
     }
 
     @Test

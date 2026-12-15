@@ -135,12 +135,19 @@ class AppPushMessageProcessor constructor(
     }
 
     fun forwardToTargetApplication(context: Context, payload: ByteArray): ComponentName? {
+        val container = XMPushUtils.packToContainer(payload)
+        if (container != null && shouldSkipDuplicateForward(container)) {
+            return null
+        }
         return forwardToTargetApplicationResult(
             context = context,
             payload = payload,
             notifyRuntime = true
         ).serviceComponent
     }
+
+    private fun shouldSkipDuplicateForward(container: XmPushActionContainer): Boolean =
+        shouldSkipDuplicateForwardPolicy(container)
 
     fun deliverToApplication(
         context: Context,
@@ -321,11 +328,32 @@ class AppPushMessageProcessor constructor(
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         runCatching {
             context.startActivity(intent)
-            logD { packageInfo(targetPackage, "start activity intent=$intent") }
+            logD { packageInfo(targetPackage, start activity intent=) }
         }.onFailure {
-            logE(it) { packageInfo(targetPackage, "start activity failed") }
+            logE(it) { packageInfo(targetPackage, start activity failed) }
         }
     }
 
     private fun packageInfo(packageName: String, message: String): String = "[$packageName] $message"
+    companion object {
+        internal fun shouldSkipDuplicateForwardForTest(container: XmPushActionContainer): Boolean =
+            shouldSkipDuplicateForwardPolicy(container)
+
+        private fun shouldSkipDuplicateForwardPolicy(container: XmPushActionContainer): Boolean {
+            val metaInfo = container.metaInfo
+            if (metaInfo?.passThrough == 1) return false
+            if (container.action == com.xiaomi.xmpush.thrift.ActionType.Notification &&
+                metaInfo?.extra?.get("hyper_type") == "3"
+            ) return false
+            if (container.packageName.isNullOrBlank()) return false
+            if (com.xiaomi.push.service.MIPushNotificationHelper.isBusinessMessage(container)) return true
+            return MIPushNotificationPolicy.shouldPublishNotification(
+                action = container.action,
+                passThrough = metaInfo?.passThrough,
+                title = metaInfo?.title,
+                description = metaInfo?.description,
+            )
+        }
+    }
+
 }
