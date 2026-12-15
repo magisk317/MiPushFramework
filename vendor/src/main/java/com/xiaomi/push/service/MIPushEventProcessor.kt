@@ -718,9 +718,8 @@ class MIPushEventProcessor {
          * (prefix+pkg -> msgId), a fresh message goes to u0.a (hc.a.c call-kit hand-off,
          * "0" on success -> u0.H timeout watch) and every failure or duplicate is reported
          * back with the stock error ack (m0.l -> b.b -> metaInfo error/reason). This tree has
-         * no hc/ package, so the product observer logs + otels and returns the stock-shaped
-         * failure result, which makes the vendor emit the same callkit_msg_handle_error ack
-         * stock sends when the call-kit service is absent.
+         * no hc/ package. If the handoff is unavailable, preserve the payload for the normal
+         * app-delivery path instead of consuming it and reporting a terminal error ack.
          */
         private fun routeCallKitMessageIfRequired(
             pushAction: IPushServiceAction,
@@ -767,20 +766,21 @@ class MIPushEventProcessor {
                     "callkit_message_routed",
                     "MIPushEventProcessor.routeCallKitMessageIfRequired",
                 )
+                return true
             } else {
-                MIPushAckDispatcher.sendErrorAck(
-                    pushAction,
-                    container,
-                    "callkit_msg_handle_error",
-                    result,
+                // This tree has no CallKit service. Keep the message alive so the normal
+                // notification/app delivery pipeline can wake the target application.
+                MyLog.w(
+                    "callkit handoff unavailable; falling back to app delivery " +
+                        "pkg=$packageName result=$result",
                 )
                 pushAction.runtimeObserver.onNotificationEvent(
                     packageName,
-                    "callkit_message_handle_error",
+                    "callkit_message_fallback_to_app",
                     "MIPushEventProcessor.routeCallKitMessageIfRequired",
                 )
+                return false
             }
-            return true
         }
 
         private fun maybeAckInboundSendMessage(
