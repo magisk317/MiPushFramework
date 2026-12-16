@@ -32,7 +32,7 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/resolve-ci-toolkit
         with:
-          ref: dc40840eac551403ce0acd6293193acd9e38f1d1
+          ref: 6b3a0974260c1f64d8950af836d329cd28811dce
       - name: Setup Android CI
         uses: ./.magisk-ci-toolkit/.github/actions/setup-android-ci
         with:
@@ -111,7 +111,7 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/resolve-ci-toolkit
         with:
-          ref: dc40840eac551403ce0acd6293193acd9e38f1d1
+          ref: 6b3a0974260c1f64d8950af836d329cd28811dce
       - name: Setup Android CI
         uses: ./.magisk-ci-toolkit/.github/actions/setup-android-ci
         with:
@@ -248,7 +248,7 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/resolve-ci-toolkit
         with:
-          ref: dc40840eac551403ce0acd6293193acd9e38f1d1
+          ref: 6b3a0974260c1f64d8950af836d329cd28811dce
       - name: Setup Android CI
         uses: ./.magisk-ci-toolkit/.github/actions/setup-android-ci
         with:
@@ -333,7 +333,7 @@ jobs:
         run: echo "MAGISK_BUILD_TIMESTAMP=$(date -u +%Y%m%d%H%M%S)" >> "$GITHUB_ENV"
       - uses: ./.github/actions/resolve-ci-toolkit
         with:
-          ref: dc40840eac551403ce0acd6293193acd9e38f1d1
+          ref: 6b3a0974260c1f64d8950af836d329cd28811dce
       - name: Setup Android CI
         uses: ./.magisk-ci-toolkit/.github/actions/setup-android-ci
         with:
@@ -630,7 +630,7 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/resolve-ci-toolkit
         with:
-          ref: dc40840eac551403ce0acd6293193acd9e38f1d1
+          ref: 6b3a0974260c1f64d8950af836d329cd28811dce
       - name: Setup Android CI
         uses: ./.magisk-ci-toolkit/.github/actions/setup-android-ci
         with:
