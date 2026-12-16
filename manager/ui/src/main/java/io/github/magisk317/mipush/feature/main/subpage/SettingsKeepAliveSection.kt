@@ -36,10 +36,13 @@ import top.yukonga.miuix.kmp.icon.symbol.Processor
 internal fun KeepAliveBlock(viewModel: SettingsViewModel, snackbarHostState: AppSnackbarHostState) {
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val isStartForeground by viewModel.isStartForeground.collectAsStateWithLifecycle()
-    val keepAliveOomAdj by viewModel.keepAliveOomAdj.collectAsStateWithLifecycle()
-    val keepAliveAntiKill by viewModel.keepAliveAntiKill.collectAsStateWithLifecycle()
-    val keepAliveStandbyBypass by viewModel.keepAliveStandbyBypass.collectAsStateWithLifecycle()
+    val isStartForeground = viewModel.isStartForeground.collectAsStateWithLifecycle().value
+    val keepAliveOomAdj = viewModel.keepAliveOomAdj.collectAsStateWithLifecycle().value
+    val keepAliveAntiKill = viewModel.keepAliveAntiKill.collectAsStateWithLifecycle().value
+    val keepAliveStandbyBypass = viewModel.keepAliveStandbyBypass.collectAsStateWithLifecycle().value
+    if (isStartForeground == null || keepAliveOomAdj == null ||
+        keepAliveAntiKill == null || keepAliveStandbyBypass == null
+    ) return
     val showSwitchFeedback = rememberSwitchFeedback(snackbarHostState)
     val lifecycleOwner = LocalLifecycleOwner.current
     var accessibilityStatusRefresh by remember { mutableIntStateOf(0) }

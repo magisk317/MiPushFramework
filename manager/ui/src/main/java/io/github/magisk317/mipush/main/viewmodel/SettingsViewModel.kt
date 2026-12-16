@@ -63,7 +63,7 @@ class SettingsViewModel constructor(
 ) : ViewModel() {
     data class ThemeState(
         val mode: Int,
-        val uiKitStyle: Int = UiKitStyle.Expressive.value,
+        val uiKitStyle: Int? = null,
         val dynamicColor: Boolean = true,
         val accentColorArgb: Int = 0,
         val monetEnabled: Boolean = false,
@@ -109,20 +109,20 @@ class SettingsViewModel constructor(
     val runtimeLogRetentionDays: StateFlow<Int> = preferenceRepository.runtimeLogRetentionDays
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 2)
 
-    val isStartForeground: StateFlow<Boolean> = preferenceRepository.isStartForeground
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+    val isStartForeground: StateFlow<Boolean?> = preferenceRepository.isStartForeground
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    val keepAliveOomAdj: StateFlow<Boolean> = preferenceRepository.keepAliveOomAdj
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+    val keepAliveOomAdj: StateFlow<Boolean?> = preferenceRepository.keepAliveOomAdj
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    val keepAliveAntiKill: StateFlow<Boolean> = preferenceRepository.keepAliveAntiKill
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+    val keepAliveAntiKill: StateFlow<Boolean?> = preferenceRepository.keepAliveAntiKill
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    val keepAliveStandbyBypass: StateFlow<Boolean> = preferenceRepository.keepAliveStandbyBypass
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+    val keepAliveStandbyBypass: StateFlow<Boolean?> = preferenceRepository.keepAliveStandbyBypass
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    val freezeEnabled: StateFlow<Boolean> = preferenceRepository.freezeEnabled
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+    val freezeEnabled: StateFlow<Boolean?> = preferenceRepository.freezeEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val islandEnabled: StateFlow<Boolean> = preferenceRepository.islandEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
@@ -163,8 +163,8 @@ class SettingsViewModel constructor(
     val systemAppIconPack: StateFlow<Boolean> = preferenceRepository.systemAppIconPack
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
-    val dualAppEnabled: StateFlow<Boolean> = preferenceRepository.dualAppEnabled
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+    val dualAppEnabled: StateFlow<Boolean?> = preferenceRepository.dualAppEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val navigationFloatingBottomBar: StateFlow<Boolean> = preferenceRepository.navigationFloatingBottomBar
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)

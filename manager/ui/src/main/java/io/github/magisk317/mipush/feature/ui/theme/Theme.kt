@@ -62,7 +62,8 @@ fun Theme(
     val preferenceRepository: io.github.magisk317.mipush.data.PreferenceRepository =
         org.koin.compose.koinInject()
     val storedThemeMode by preferenceRepository.themeMode.collectAsState(initial = ThemeMode.System.value)
-    val storedUiKitStyle by preferenceRepository.uiKitStyle.collectAsState(initial = UiKitStyle.Expressive.value)
+    val resolvedUiKitStyle = uiKitStyle ?: preferenceRepository.uiKitStyle.collectAsState(initial = null).value
+        ?: return
     val storedDynamicColor by preferenceRepository.themeDynamicColor.collectAsState(initial = true)
     val storedAccentColor by preferenceRepository.themeAccentColor.collectAsState(initial = 0)
     val storedMonetEnabled by preferenceRepository.themeMonetEnabled.collectAsState(initial = false)
@@ -73,7 +74,7 @@ fun Theme(
 
     MagiskUiKitTheme(
         themeMode = (themeMode ?: ThemeMode.fromValue(storedThemeMode)).value,
-        uiKitStyle = UiKitStyle.fromValue(uiKitStyle ?: storedUiKitStyle),
+        uiKitStyle = UiKitStyle.fromValue(resolvedUiKitStyle),
         dynamicColor = dynamicColor ?: storedDynamicColor,
         accentColor = accentColorArgb ?: storedAccentColor,
         monetEnabled = monetEnabled ?: storedMonetEnabled,

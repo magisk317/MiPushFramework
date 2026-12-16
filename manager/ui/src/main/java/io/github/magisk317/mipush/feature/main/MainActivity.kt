@@ -125,9 +125,10 @@ open class MainActivity : AppCompatActivity() {
 
         setContent {
             val themeState by settingsViewModel.themeState.collectAsStateWithLifecycle()
+            val uiKitStyle = themeState.uiKitStyle ?: return@setContent
 
             var currentThemeMode by remember { mutableIntStateOf(themeState.mode) }
-            var currentUiKitStyle by remember { mutableIntStateOf(themeState.uiKitStyle) }
+            var currentUiKitStyle by remember { mutableIntStateOf(uiKitStyle) }
             var currentDynamicColor by remember { mutableStateOf(themeState.dynamicColor) }
             var currentAccentColor by remember { mutableIntStateOf(themeState.accentColorArgb) }
             var currentMonetEnabled by remember { mutableStateOf(themeState.monetEnabled) }
@@ -142,7 +143,7 @@ open class MainActivity : AppCompatActivity() {
 
             val applyThemeState: () -> Unit = {
                 currentThemeMode = themeState.mode
-                currentUiKitStyle = themeState.uiKitStyle
+                currentUiKitStyle = uiKitStyle
                 currentDynamicColor = themeState.dynamicColor
                 currentAccentColor = themeState.accentColorArgb
                 currentMonetEnabled = themeState.monetEnabled

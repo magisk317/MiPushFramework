@@ -217,7 +217,7 @@ internal fun CloudBackupBlock(
 @Composable
 internal fun DualAppItem(viewModel: SettingsViewModel, snackbarHostState: AppSnackbarHostState) {
     val scope = rememberCoroutineScope()
-    val dualAppEnabled by viewModel.dualAppEnabled.collectAsStateWithLifecycle()
+    val dualAppEnabled = viewModel.dualAppEnabled.collectAsStateWithLifecycle().value ?: return
     val dualAppProcessing by viewModel.dualAppProcessing.collectAsStateWithLifecycle()
 
     SettingsSwitchItem(
