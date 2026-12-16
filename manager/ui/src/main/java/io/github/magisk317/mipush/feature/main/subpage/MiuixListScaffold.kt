@@ -158,7 +158,15 @@ internal fun MiuixListScaffold(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(backdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier),
+                    .then(backdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier)
+                    // The layer only records this subtree, so everything the body leaves unpainted --
+                    // the band behind the top bar and above the first card -- is empty in it, and
+                    // miuix-blur renders an empty sample as nothing rather than as surface. That is
+                    // the menu's clear leading band over the title, with the frosted list showing
+                    // through only where the body does reach. Filling the recording with the page
+                    // surface gives every band of the popup and the glass top bar something to frost;
+                    // it has to come after layerBackdrop to land inside the recording.
+                    .then(if (backdrop != null) Modifier.background(colors.background) else Modifier),
             ) {
                 CompositionLocalProvider(LocalPullToRefreshTopBar provides scrollBehavior.takeUnless { searchState.expanded }) {
                     body(padding.calculateTopPadding())
