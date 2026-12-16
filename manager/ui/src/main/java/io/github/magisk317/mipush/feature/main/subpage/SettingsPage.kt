@@ -45,6 +45,7 @@ import io.github.magisk317.xposed.permission.PermissionBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koin.compose.viewmodel.koinViewModel
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 private val settingsPageLogger = XLog.tagged("SettingsPage")
 
@@ -140,6 +141,12 @@ private fun SettingsBody(
     SectionColumn(
         modifier = Modifier
             .fillMaxSize()
+            // The settings menu is shorter than the viewport, so the scrollable never reaches a
+            // bound and the theme's MiuixOverscrollFactory never receives a leftover delta: the
+            // page feels dead to a drag. overScrollVertical drives the same spring from the raw
+            // drag instead, which is miuix's documented remedy for content that fits. It must stay
+            // ahead of verticalScroll because the modifier owns the drag gesture once it can move.
+            .then(if (miuix) Modifier.overScrollVertical() else Modifier)
             .verticalScroll(scrollState)
             .then(scrollModifier),
         contentPadding = PaddingValues(
