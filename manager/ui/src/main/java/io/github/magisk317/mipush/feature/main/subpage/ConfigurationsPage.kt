@@ -5,7 +5,6 @@ package io.github.magisk317.mipush.feature.main.subpage
 import io.github.magisk317.uikit.surface.rememberSearchOverlayState
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import io.github.magisk317.uikit.surface.AppDialogTitle
-import io.github.magisk317.mipush.feature.main.MainWindow
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.imePadding
 import top.yukonga.miuix.kmp.basic.SmallTitle
@@ -83,7 +82,7 @@ import io.github.magisk317.mipush.main.viewmodel.ConfigEditorViewModel
 import io.github.magisk317.mipush.main.viewmodel.ConfigManagerViewModel
 import io.github.magisk317.mipush.core.configuration.ConfigContentSource
 import io.github.magisk317.mipush.utils.ConfigDefaults
-import io.github.magisk317.mipush.feature.ui.theme.Theme
+import io.github.magisk317.mipush.feature.navigation.StandalonePage
 import io.github.magisk317.uikit.theme.applyEdgeToEdge
 import io.github.magisk317.uikit.theme.UiKitStyle
 import io.github.magisk317.uikit.theme.currentUiKitStyle
@@ -108,13 +107,14 @@ class ConfigurationsPage : AppCompatActivity() {
         val initialQuery = intent.getStringExtra(EXTRA_INITIAL_QUERY).orEmpty()
         val initialPath = intent.getStringExtra(EXTRA_INITIAL_PATH)
         setContent {
-            Theme {
-                MainWindow {
-                    ConfigurationsPageContent(
-                        initialQuery = initialQuery,
-                        initialPath = initialPath,
-                        onFinish = { finish() },
-                    )
+            StandalonePage(
+                initialChild = initialPath,
+                child = { path, back -> ConfigurationEditor(path, back) },
+            ) { openEditor ->
+                if (openEditor != null) {
+                    Configurations(initialQuery = initialQuery, onOpenEditor = openEditor, onBack = ::finish)
+                } else {
+                    ConfigurationsPageContent(initialQuery, initialPath, ::finish)
                 }
             }
         }

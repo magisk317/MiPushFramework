@@ -37,7 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.magisk317.mipush.feature.ui.theme.Theme
+import io.github.magisk317.mipush.feature.navigation.StandalonePage
 import io.github.magisk317.mipush.main.viewmodel.ConnectionStatusViewModel
 import io.github.magisk317.mipush.main.viewmodel.ReconnectFeedback
 import io.github.magisk317.mipush.manager.R
@@ -74,7 +74,7 @@ open class ConnectionStatusPage : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         applyEdgeToEdge(this)
         setContent {
-            Theme() {
+            StandalonePage {
                 ConnectionStatusContent(
                     viewModel = viewModel,
                     onBack = { finish() },

@@ -7,7 +7,6 @@ import android.content.Context
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.Arrangement
@@ -46,7 +45,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.magisk317.mipush.data.PreferenceRepository
-import io.github.magisk317.mipush.feature.ui.theme.Theme
+import io.github.magisk317.mipush.feature.navigation.StandalonePage
 import io.github.magisk317.mipush.feature.wizard.permission.AccessibilityPermissionInfo
 import io.github.magisk317.mipush.feature.wizard.permission.AlertWindowPermissionInfo
 import io.github.magisk317.mipush.feature.wizard.permission.LiveUpdatePermissionInfo
@@ -107,12 +106,11 @@ open class RequestPermissionPage : AppCompatActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val recheckOnly = intent?.getBooleanExtra(EXTRA_RECHECK_ONLY, false) ?: false
         setContent {
-            // Theme() resolves every field from the stored preferences itself.
-            Theme {
+            StandalonePage {
                 PermissionMainActivity(
                     recheckOnly = recheckOnly,
                     onFinishWizard = {
-                        WizardSPUtils.finishWizard(this, preferenceRepository)
+                        if (recheckOnly) finish() else WizardSPUtils.finishWizard(this, preferenceRepository)
                     },
                 )
             }
@@ -171,7 +169,7 @@ fun PermissionMainActivity(
 
     val navigationIcon: @Composable () -> Unit = {
         if (recheckOnly) {
-            AppIconButton(onClick = { (context as? ComponentActivity)?.finish() }) {
+            AppIconButton(onClick = onFinishWizard) {
                 AppIcon(
                     Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = stringResource(R.string.action_back),
@@ -182,9 +180,6 @@ fun PermissionMainActivity(
 
     val grantAll: () -> Unit = { permissionViewModel.grantAll(permissionInfos) }
     val grantEnabled = canGrantSilently && !grantingAll
-    val done: () -> Unit = {
-        if (recheckOnly) (context as? ComponentActivity)?.finish() else onFinishWizard()
-    }
     val bottomBar: @Composable () -> Unit = {
         Row(
             modifier = Modifier
@@ -204,7 +199,7 @@ fun PermissionMainActivity(
                 text = stringResource(
                     if (recheckOnly) R.string.status_ok else R.string.wizard_action_enter_app,
                 ),
-                onClick = done,
+                onClick = onFinishWizard,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -256,10 +251,10 @@ fun PermissionMainActivity(
 
     when (currentUiKitStyle()) {
         UiKitStyle.Miuix -> RequestPermissionMiuix(
-            onBack = done.takeIf { recheckOnly },
+            onBack = onFinishWizard.takeIf { recheckOnly },
             onGrantAll = grantAll,
             grantEnabled = grantEnabled,
-            onDone = done,
+            onDone = onFinishWizard,
             body = body,
         )
 

@@ -21,13 +21,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalView
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import androidx.compose.ui.window.DialogProperties
 import io.github.magisk317.mipush.manager.application.ManagerPermissionGateway
 import io.github.magisk317.mipush.manager.R
 import io.github.magisk317.mipush.feature.navigation.*
 import io.github.magisk317.mipush.feature.main.MainActivityUtils
-import io.github.magisk317.mipush.feature.main.subpage.Settings
 import io.github.magisk317.mipush.feature.main.subpage.VersionUpdateCoordinator
 import io.github.magisk317.mipush.feature.main.subpage.PairedOtaDialog
 import io.github.magisk317.mipush.feature.ui.theme.*
@@ -41,13 +41,13 @@ import io.github.magisk317.mipush.manager.SettingsManager
 import io.github.magisk317.mipush.manager.LegacyModuleDetector
 import io.github.magisk317.mipush.manager.application.ManagerConfigGateway
 import io.github.magisk317.mipush.manager.di.ManagerUpdateSources
-import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.koin.compose.koinInject
 import io.github.magisk317.uikit.update.AppUpdateController
 import io.github.magisk317.uikit.update.AppUpdateDialog
 import io.github.magisk317.uikit.theme.applyEdgeToEdge
+import io.github.magisk317.uikit.theme.UiKitStyle
 import io.github.magisk317.uikit.theme.ThemeRevealOverlay
 import io.github.magisk317.uikit.theme.rememberThemeRevealState
 import io.github.magisk317.uikit.text.AppText
@@ -87,42 +87,11 @@ open class MainActivity : AppCompatActivity() {
             ?.takeIf { it.isNotBlank() }
         val startTab = intent?.getStringExtra(EXTRA_START_TAB)
         val startDestination = when {
-            explicitRoute?.startsWith(AppDestinations.Settings.ROUTE) == true ||
-                explicitRoute?.startsWith(AppDestinations.StatusBarIconSettings.ROUTE) == true ||
-                explicitRoute?.startsWith(AppDestinations.ConnectionStatus.ROUTE) == true ||
+            explicitRoute?.let(TopLevelPage::fromRoute) == TopLevelPage.SETTINGS ||
                 startTab == START_TAB_SETTINGS -> AppDestinations.Settings.ROUTE
 
             else -> AppDestinations.Overview.ROUTE
         }
-        // The report overlays the main screen instead of replacing it: everything the
-        // user can grant later is still grantable from inside, and the runtime client
-        // starts connecting behind the report instead of after it. The check is one-shot
-        // per build version: it is consumed here whether or not the report is shown, so a
-        // fully granted device never sees it and ordinary restarts never replay it.
-        if (savedInstanceState == null) {
-            lifecycleScope.launch {
-                val hasOutstanding = WizardRequirementProbe.hasOutstandingRequirement(
-                    context = this@MainActivity,
-                    permissionGateway = permissionGateway,
-                )
-                if (WizardSPUtils.consumeLaunchReport(
-                        this@MainActivity,
-                        preferenceRepository,
-                        hasOutstandingRequirement = hasOutstanding,
-                    )
-                ) {
-                    startActivity(
-                        Intent(this@MainActivity, RequestPermissionPage::class.java)
-                            .addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION),
-                    )
-                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                        @Suppress("DEPRECATION")
-                        overridePendingTransition(0, 0)
-                    }
-                }
-            }
-        }
-
         setContent {
             val themeState by settingsViewModel.themeState.collectAsStateWithLifecycle()
             val uiKitStyle = themeState.uiKitStyle ?: return@setContent
@@ -220,10 +189,13 @@ open class MainActivity : AppCompatActivity() {
                                 navController = navController,
                                 startDestination = startDestination,
                             )
-                            if (!launchRouteHandled && explicitRoute != null && explicitRoute != startDestination) {
+                            if (!launchRouteHandled) {
                                 LaunchedEffect(navController) {
-                                    if (navController.currentDestination?.route != explicitRoute) {
-                                        navController.navigate(explicitRoute) { launchSingleTop = true }
+                                    if (explicitRoute != null && explicitRoute != startDestination) {
+                                        navController.navigateDetail(explicitRoute)
+                                    }
+                                    if (savedInstanceState == null) {
+                                        showLaunchReportIfNeeded(navController, currentUiKitStyle)
                                     }
                                     launchRouteHandled = true
                                 }
@@ -246,6 +218,20 @@ open class MainActivity : AppCompatActivity() {
 
                     ThemeRevealOverlay(themeRevealState)
                 }
+            }
+        }
+    }
+
+    private suspend fun showLaunchReportIfNeeded(navController: NavHostController, uiKitStyle: Int) {
+        val hasOutstanding = WizardRequirementProbe.hasOutstandingRequirement(this, permissionGateway)
+        if (!WizardSPUtils.consumeLaunchReport(this, preferenceRepository, hasOutstanding)) return
+        if (uiKitStyle == UiKitStyle.Miuix.value) {
+            navController.navigateDetail(AppDestinations.LaunchReport.ROUTE)
+        } else {
+            startActivity(Intent(this, RequestPermissionPage::class.java).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                @Suppress("DEPRECATION")
+                overridePendingTransition(0, 0)
             }
         }
     }

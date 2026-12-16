@@ -61,6 +61,7 @@ private data class EventGroupForDisplay(
 
 @Composable
 internal fun EventGroupList(
+    onOpenRecentEvents: ((String) -> Unit)?,
     query: String,
     refreshSignal: Int,
     isActive: Boolean,
@@ -266,7 +267,7 @@ internal fun EventGroupList(
                     context
                 )
                 val openGroup = {
-                    context.startActivity(
+                    onOpenRecentEvents?.invoke(group.packageName) ?: context.startActivity(
                         Intent(context, RecentEventListPage::class.java).setData(group.packageName.toUri()),
                     )
                 }

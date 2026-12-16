@@ -365,7 +365,7 @@ internal fun Tips(description: String) {
 
 @Preview(showBackground = true)
 @Composable
-private fun SettingsPreview() {
+private fun ApplicationIdentityPreview() {
     val context = LocalContext.current
     Utils.context = context
 
@@ -373,7 +373,5 @@ private fun SettingsPreview() {
         packageName = Constants.SERVICE_APP_NAME,
         appName = "test app",
     )
-    val page = ApplicationInfoPage()
-    page.init(app)
-    page.SettingsApp()
+    ApplicationIdentityCard(info = app)
 }

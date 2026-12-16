@@ -1,6 +1,5 @@
 package io.github.magisk317.mipush.feature.main.subpage
 
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +37,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 internal fun EventListMiuix(
     state: EventListUiState,
+    onBack: (() -> Unit)?,
     showAllEvents: Boolean,
     groupByApp: Boolean,
     eventRetentionDays: Int,
@@ -52,11 +52,10 @@ internal fun EventListMiuix(
     contentBottomPadding: Dp,
     body: @Composable (PaddingValues) -> Unit,
 ) {
-    val activity = LocalActivity.current
     val bottom = if (state.showSettings) contentBottomPadding else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Box(modifier = Modifier.fillMaxSize()) {
         MiuixListScaffold(
-            onBack = if (state.showSettings) null else activity?.let { it::finish },
+            onBack = onBack,
             title = state.heroTitle,
             searchState = state.searchState,
             onCloseSearch = actions.onCloseSearch,

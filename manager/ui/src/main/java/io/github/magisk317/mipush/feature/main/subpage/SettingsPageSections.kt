@@ -142,7 +142,10 @@ internal fun rememberSwitchFeedback(snackbarHostState: AppSnackbarHostState): (S
 }
 
 @Composable
-internal fun ConnectionItems(onNavigateToConnectionStatus: () -> Unit) {
+internal fun ConnectionItems(
+    onNavigateToConnectionStatus: () -> Unit,
+    onCheckPermissions: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val miuix = currentUiKitStyle() == UiKitStyle.Miuix
 
@@ -159,7 +162,7 @@ internal fun ConnectionItems(onNavigateToConnectionStatus: () -> Unit) {
         title = stringResource(R.string.settings_permission_check),
         summary = if (miuix) "" else stringResource(R.string.settings_permission_check_summary),
     ) {
-        context.startActivity(
+        onCheckPermissions?.invoke() ?: context.startActivity(
             Intent(context, RequestPermissionPage::class.java)
                 .putExtra(RequestPermissionPage.EXTRA_RECHECK_ONLY, true),
         )
