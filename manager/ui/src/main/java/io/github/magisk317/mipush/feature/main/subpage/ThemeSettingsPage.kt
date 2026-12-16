@@ -61,7 +61,7 @@ fun ThemeSettingsPage(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
 ) {
-    val themeState by viewModel.themeState.collectAsStateWithLifecycle()
+    val themeState = viewModel.themeState.collectAsStateWithLifecycle().value ?: return
 
     val themeOptions = listOf(
         stringResource(R.string.theme_follow_system),

@@ -15,11 +15,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalView
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
@@ -93,55 +91,25 @@ open class MainActivity : AppCompatActivity() {
             else -> AppDestinations.Overview.ROUTE
         }
         setContent {
-            val themeState by settingsViewModel.themeState.collectAsStateWithLifecycle()
+            val themeState = settingsViewModel.themeState.collectAsStateWithLifecycle().value ?: return@setContent
             val floatingBottomBar = settingsViewModel.navigationFloatingBottomBar.collectAsStateWithLifecycle().value
                 ?: return@setContent
-            val uiKitStyle = themeState.uiKitStyle ?: return@setContent
 
-            var currentThemeMode by remember { mutableIntStateOf(themeState.mode) }
-            var currentUiKitStyle by remember { mutableIntStateOf(uiKitStyle) }
-            var currentDynamicColor by remember { mutableStateOf(themeState.dynamicColor) }
-            var currentAccentColor by remember { mutableIntStateOf(themeState.accentColorArgb) }
-            var currentMonetEnabled by remember { mutableStateOf(themeState.monetEnabled) }
-            var currentPaletteStyle by remember { mutableIntStateOf(themeState.paletteStyle) }
-            var currentColorSpec by remember { mutableIntStateOf(themeState.colorSpec) }
-            var currentSurfaceBlur by remember { mutableStateOf(themeState.surfaceBlur) }
-            var currentLayoutScale by remember { mutableIntStateOf(themeState.layoutScale) }
-
+            var currentTheme by remember { mutableStateOf(themeState) }
             val themeRevealState = rememberThemeRevealState()
 
             val view = LocalView.current
 
-            val applyThemeState: () -> Unit = {
-                currentThemeMode = themeState.mode
-                currentUiKitStyle = uiKitStyle
-                currentDynamicColor = themeState.dynamicColor
-                currentAccentColor = themeState.accentColorArgb
-                currentMonetEnabled = themeState.monetEnabled
-                currentPaletteStyle = themeState.paletteStyle
-                currentColorSpec = themeState.colorSpec
-                currentSurfaceBlur = themeState.surfaceBlur
-                currentLayoutScale = themeState.layoutScale
-            }
-
             LaunchedEffect(themeState) {
-                if (themeState.mode != currentThemeMode) {
-                    val requestedCenter = if (themeState.centerX >= 0f && themeState.centerY >= 0f) {
-                        Offset(themeState.centerX, themeState.centerY)
-                    } else {
-                        Offset.Unspecified
-                    }
+                if (themeState.mode != currentTheme.mode) {
                     val animated = themeRevealState.animateThemeChange(
                         view = view,
-                        requestedCenter = requestedCenter,
-                        onContentUpdate = applyThemeState,
+                        requestedCenter = settingsViewModel.themeRevealCenter,
+                        onContentUpdate = { currentTheme = themeState },
                     )
-                    if (!animated) {
-                        applyThemeState()
-                    }
-                } else {
-                    applyThemeState()
+                    if (animated) return@LaunchedEffect
                 }
+                currentTheme = themeState
             }
 
             // A style change replaces the themed content, but it is still the same launch.
@@ -160,17 +128,7 @@ open class MainActivity : AppCompatActivity() {
                 }
             }
 
-            Theme(
-                themeMode = ThemeMode.fromValue(currentThemeMode),
-                uiKitStyle = currentUiKitStyle,
-                dynamicColor = currentDynamicColor,
-                accentColorArgb = currentAccentColor,
-                monetEnabled = currentMonetEnabled,
-                paletteStyle = currentPaletteStyle,
-                colorSpec = currentColorSpec,
-                surfaceBlur = currentSurfaceBlur,
-                layoutScale = currentLayoutScale,
-            ) {
+            Theme(currentTheme) {
                 MainWindow {
                     val managerWarning = incompatibleModules.isNotEmpty()
 
@@ -198,7 +156,7 @@ open class MainActivity : AppCompatActivity() {
                                         navController.navigateDetail(explicitRoute)
                                     }
                                     if (savedInstanceState == null) {
-                                        showLaunchReportIfNeeded(navController, currentUiKitStyle)
+                                        showLaunchReportIfNeeded(navController, currentTheme.uiKitStyle)
                                     }
                                     launchRouteHandled = true
                                 }

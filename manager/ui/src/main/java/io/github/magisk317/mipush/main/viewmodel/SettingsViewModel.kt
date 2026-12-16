@@ -2,6 +2,7 @@ package io.github.magisk317.mipush.main.viewmodel
 
 import android.content.Intent
 import io.github.magisk317.xposed.logging.XLog
+import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.magisk317.mipush.common.SYSTEM_APP_ICON_PACK_KEY
@@ -23,6 +24,7 @@ import io.github.magisk317.mipush.common.KEEPALIVE_PREF_OOM_ADJ
 import io.github.magisk317.mipush.common.KEEPALIVE_PREF_STANDBY_BYPASS
 import io.github.magisk317.mipush.common.BuildConfig
 import io.github.magisk317.mipush.data.PreferenceRepository
+import io.github.magisk317.mipush.data.ThemeSettingsSnapshot
 import io.github.magisk317.mipush.manager.client.ManagerRuntimeAvailability
 import io.github.magisk317.mipush.manager.client.ManagerRuntimeClient
 import io.github.magisk317.mipush.manager.preferences.RuntimePreferenceGateway
@@ -42,7 +44,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -61,22 +62,10 @@ class SettingsViewModel constructor(
     private val runtimeClient: ManagerRuntimeClient,
     currentUserIdProvider: () -> Int = { Utils.requireValidUserId(Utils.myUserId()) },
 ) : ViewModel() {
-    data class ThemeState(
-        val mode: Int,
-        val uiKitStyle: Int? = null,
-        val dynamicColor: Boolean = true,
-        val accentColorArgb: Int = 0,
-        val monetEnabled: Boolean = false,
-        val paletteStyle: Int = UiKitPaletteStyle.TonalSpot.value,
-        val colorSpec: Int = UiKitColorSpec.Spec2025.value,
-        val surfaceBlur: Boolean = false,
-        val layoutScale: Int = UiKitLayoutScale.Standard.value,
-        val centerX: Float = -1f,
-        val centerY: Float = -1f,
-    )
-
-    private val _themeState = MutableStateFlow(ThemeState(0))
-    val themeState: StateFlow<ThemeState> = _themeState.asStateFlow()
+    val themeState: StateFlow<ThemeSettingsSnapshot?> = preferenceRepository.themeSettings
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    var themeRevealCenter: Offset = Offset.Unspecified
+        private set
 
     val configDirectory: StateFlow<String?> = preferenceRepository.configDirectory
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
@@ -193,83 +182,6 @@ class SettingsViewModel constructor(
                 ManagerDualAppInstallationResult.Installed -> preferenceRepository.setDualAppEnabled(true)
                 ManagerDualAppInstallationResult.NotInstalled -> preferenceRepository.setDualAppEnabled(false)
                 is ManagerDualAppInstallationResult.Unavailable -> Unit
-            }
-        }
-    }
-
-    init {
-        viewModelScope.launch {
-            preferenceRepository.themeMode.collect { mode ->
-                val previous = _themeState.value
-                if (previous.mode != mode) {
-                    _themeState.value = previous.copy(mode = mode)
-                }
-            }
-        }
-        viewModelScope.launch {
-            preferenceRepository.uiKitStyle.collect { style ->
-                val previous = _themeState.value
-                if (previous.uiKitStyle != style) {
-                    _themeState.value = previous.copy(uiKitStyle = style)
-                }
-            }
-        }
-        viewModelScope.launch {
-            preferenceRepository.themeDynamicColor.collect { enabled ->
-                val previous = _themeState.value
-                if (previous.dynamicColor != enabled) {
-                    _themeState.value = previous.copy(dynamicColor = enabled)
-                }
-            }
-        }
-        viewModelScope.launch {
-            preferenceRepository.themeAccentColor.collect { colorArgb ->
-                val previous = _themeState.value
-                if (previous.accentColorArgb != colorArgb) {
-                    _themeState.value = previous.copy(accentColorArgb = colorArgb)
-                }
-            }
-        }
-        viewModelScope.launch {
-            preferenceRepository.themeMonetEnabled.collect { enabled ->
-                val previous = _themeState.value
-                if (previous.monetEnabled != enabled) {
-                    _themeState.value = previous.copy(monetEnabled = enabled)
-                }
-            }
-        }
-        viewModelScope.launch {
-            preferenceRepository.themePaletteStyle.collect { style ->
-                val previous = _themeState.value
-                val resolved = UiKitPaletteStyle.fromValue(style).value
-                if (previous.paletteStyle != resolved) {
-                    _themeState.value = previous.copy(paletteStyle = resolved)
-                }
-            }
-        }
-        viewModelScope.launch {
-            preferenceRepository.themeColorSpec.collect { spec ->
-                val previous = _themeState.value
-                val resolved = UiKitColorSpec.fromValue(spec).value
-                if (previous.colorSpec != resolved) {
-                    _themeState.value = previous.copy(colorSpec = resolved)
-                }
-            }
-        }
-        viewModelScope.launch {
-            preferenceRepository.themeSurfaceBlur.collect { enabled ->
-                val previous = _themeState.value
-                if (previous.surfaceBlur != enabled) {
-                    _themeState.value = previous.copy(surfaceBlur = enabled)
-                }
-            }
-        }
-        viewModelScope.launch {
-            preferenceRepository.uiLayoutScale.collect { layoutScale ->
-                val previous = _themeState.value
-                if (previous.layoutScale != layoutScale) {
-                    _themeState.value = previous.copy(layoutScale = layoutScale)
-                }
             }
         }
     }
@@ -442,15 +354,14 @@ class SettingsViewModel constructor(
 
     fun setThemeMode(mode: Int, x: Float = -1f, y: Float = -1f) {
         viewModelScope.launch {
+            themeRevealCenter = if (x >= 0f && y >= 0f) Offset(x, y) else Offset.Unspecified
             preferenceRepository.setThemeMode(mode)
-            _themeState.value = _themeState.value.copy(mode = mode, centerX = x, centerY = y)
         }
     }
 
     fun setUiKitStyle(style: Int) {
         viewModelScope.launch {
             preferenceRepository.setUiKitStyle(style)
-            _themeState.value = _themeState.value.copy(uiKitStyle = style)
             if (UiKitStyle.fromValue(style) != UiKitStyle.Miuix) {
                 // Liquid glass is exclusive to the Miuix floating bar; when leaving Miuix
                 // for the Expressive/MD style (which uses a plain translucent surface) drop
@@ -464,21 +375,18 @@ class SettingsViewModel constructor(
     fun setDynamicColor(enabled: Boolean) {
         viewModelScope.launch {
             preferenceRepository.setThemeDynamicColor(enabled)
-            _themeState.value = _themeState.value.copy(dynamicColor = enabled)
         }
     }
 
     fun setAccentColor(colorArgb: Int) {
         viewModelScope.launch {
             preferenceRepository.setThemeAccentColor(colorArgb)
-            _themeState.value = _themeState.value.copy(accentColorArgb = colorArgb)
         }
     }
 
     fun setMonetEnabled(enabled: Boolean) {
         viewModelScope.launch {
             preferenceRepository.setThemeMonetEnabled(enabled)
-            _themeState.value = _themeState.value.copy(monetEnabled = enabled)
         }
     }
 
@@ -486,7 +394,6 @@ class SettingsViewModel constructor(
         val resolved = UiKitPaletteStyle.fromValue(value).value
         viewModelScope.launch {
             preferenceRepository.setThemePaletteStyle(resolved)
-            _themeState.value = _themeState.value.copy(paletteStyle = resolved)
         }
     }
 
@@ -494,14 +401,12 @@ class SettingsViewModel constructor(
         val resolved = UiKitColorSpec.fromValue(value).value
         viewModelScope.launch {
             preferenceRepository.setThemeColorSpec(resolved)
-            _themeState.value = _themeState.value.copy(colorSpec = resolved)
         }
     }
 
     fun setSurfaceBlur(enabled: Boolean) {
         viewModelScope.launch {
             preferenceRepository.setThemeSurfaceBlur(enabled)
-            _themeState.value = _themeState.value.copy(surfaceBlur = enabled)
         }
     }
 
@@ -509,7 +414,6 @@ class SettingsViewModel constructor(
         val resolved = UiKitLayoutScale.fromValue(value).value
         viewModelScope.launch {
             preferenceRepository.setUiLayoutScale(resolved)
-            _themeState.value = _themeState.value.copy(layoutScale = resolved)
         }
     }
 

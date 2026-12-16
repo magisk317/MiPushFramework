@@ -2,12 +2,14 @@ package io.github.magisk317.mipush.feature.ui.theme
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import io.github.magisk317.mipush.data.PreferenceRepository
+import io.github.magisk317.mipush.data.ThemeSettingsSnapshot
 import io.github.magisk317.uikit.theme.MagiskUiKitTheme
 import io.github.magisk317.uikit.theme.UiKitColorSpec
 import io.github.magisk317.uikit.theme.UiKitLayoutScale
 import io.github.magisk317.uikit.theme.UiKitPaletteStyle
 import io.github.magisk317.uikit.theme.UiKitStyle
+import org.koin.compose.koinInject
 
 enum class ThemeMode(val value: Int) {
     System(0),
@@ -41,47 +43,24 @@ enum class ThemeAccent(val value: Int, val colorArgb: Int?) {
     }
 }
 
-/**
- * Single application theme root (KernelSU `App`/`Theme` model): every field
- * falls back to the stored preference unless a caller passes an explicit
- * value (MainActivity overrides all of them to drive the reveal animation).
- */
+/** MainActivity supplies the theme during a reveal. Standalone pages observe the same snapshot. */
 @Composable
 fun Theme(
-    themeMode: ThemeMode? = null,
-    uiKitStyle: Int? = null,
-    dynamicColor: Boolean? = null,
-    accentColorArgb: Int? = null,
-    monetEnabled: Boolean? = null,
-    paletteStyle: Int? = null,
-    colorSpec: Int? = null,
-    surfaceBlur: Boolean? = null,
-    layoutScale: Int? = null,
+    theme: ThemeSettingsSnapshot? = null,
     content: @Composable () -> Unit,
 ) {
-    val preferenceRepository: io.github.magisk317.mipush.data.PreferenceRepository =
-        org.koin.compose.koinInject()
-    val storedThemeMode by preferenceRepository.themeMode.collectAsState(initial = ThemeMode.System.value)
-    val resolvedUiKitStyle = uiKitStyle ?: preferenceRepository.uiKitStyle.collectAsState(initial = null).value
+    val settings = theme ?: koinInject<PreferenceRepository>().themeSettings.collectAsState(initial = null).value
         ?: return
-    val storedDynamicColor by preferenceRepository.themeDynamicColor.collectAsState(initial = true)
-    val storedAccentColor by preferenceRepository.themeAccentColor.collectAsState(initial = 0)
-    val storedMonetEnabled by preferenceRepository.themeMonetEnabled.collectAsState(initial = false)
-    val storedPaletteStyle by preferenceRepository.themePaletteStyle.collectAsState(initial = UiKitPaletteStyle.TonalSpot.value)
-    val storedColorSpec by preferenceRepository.themeColorSpec.collectAsState(initial = UiKitColorSpec.Spec2025.value)
-    val storedSurfaceBlur by preferenceRepository.themeSurfaceBlur.collectAsState(initial = false)
-    val storedLayoutScale by preferenceRepository.uiLayoutScale.collectAsState(initial = UiKitLayoutScale.Standard.value)
-
     MagiskUiKitTheme(
-        themeMode = (themeMode ?: ThemeMode.fromValue(storedThemeMode)).value,
-        uiKitStyle = UiKitStyle.fromValue(resolvedUiKitStyle),
-        dynamicColor = dynamicColor ?: storedDynamicColor,
-        accentColor = accentColorArgb ?: storedAccentColor,
-        monetEnabled = monetEnabled ?: storedMonetEnabled,
-        paletteStyle = UiKitPaletteStyle.fromValue(paletteStyle ?: storedPaletteStyle),
-        colorSpec = UiKitColorSpec.fromValue(colorSpec ?: storedColorSpec),
-        surfaceBlur = surfaceBlur ?: storedSurfaceBlur,
-        layoutScale = UiKitLayoutScale.fromValue(layoutScale ?: storedLayoutScale),
+        themeMode = ThemeMode.fromValue(settings.mode).value,
+        uiKitStyle = UiKitStyle.fromValue(settings.uiKitStyle),
+        dynamicColor = settings.dynamicColor,
+        accentColor = settings.accentColorArgb,
+        monetEnabled = settings.monetEnabled,
+        paletteStyle = UiKitPaletteStyle.fromValue(settings.paletteStyle),
+        colorSpec = UiKitColorSpec.fromValue(settings.colorSpec),
+        surfaceBlur = settings.surfaceBlur,
+        layoutScale = UiKitLayoutScale.fromValue(settings.layoutScale),
         content = content,
     )
 }
