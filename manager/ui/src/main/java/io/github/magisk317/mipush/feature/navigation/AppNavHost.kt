@@ -2,16 +2,21 @@ package io.github.magisk317.mipush.feature.navigation
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph
 import androidx.navigation.NavHostController
@@ -47,8 +52,8 @@ import io.github.magisk317.uikit.theme.currentUiKitStyle
 import org.koin.compose.viewmodel.koinViewModel
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
+import top.yukonga.miuix.kmp.nav.core.NavEntryBuilder
 import top.yukonga.miuix.kmp.nav.core.NavKey
-import top.yukonga.miuix.kmp.nav.core.navBackStackOf
 
 internal fun NavHostController.navigateDetail(route: String) {
     navigate(route) { launchSingleTop = true }
@@ -98,7 +103,7 @@ private fun DetailPage(
 ) {
     val onBack: () -> Unit = {
         // An unavailable app can finish loading while its exit transition is still running.
-        if (navController.currentDestination?.route == page.route) navController.popBackStack()
+        if (navController.currentBackStackEntry?.toDetail() == page) navController.popBackStack()
     }
     when (page.route) {
         AppDestinations.AppDetails.ROUTE_PATTERN -> ApplicationInfoContent(
@@ -143,6 +148,34 @@ private fun NavBackStackEntry.toDetail() = Detail(
 
 private data class Child(val argument: String) : NavKey
 
+@Composable
+private fun MiuixPageDisplay(
+    pages: List<NavKey>,
+    onBack: () -> Unit,
+    content: NavEntryBuilder.() -> Unit,
+) {
+    // NavDisplay keeps the original stack for the lifetime of its exit animations.
+    val stack = remember { pages.toMutableStateList() }
+    SideEffect {
+        if (stack.toList() != pages) {
+            Snapshot.withMutableSnapshot {
+                stack.clear()
+                stack.addAll(pages)
+            }
+        }
+    }
+    // Drop the display's entry stores when switching away from Miuix.
+    CompositionLocalProvider(LocalViewModelStoreOwner provides rememberViewModelStoreOwner()) {
+        NavDisplay(
+            backStack = stack,
+            modifier = Modifier.fillMaxSize(),
+            onBack = onBack,
+            effects = NavDisplayEffects(blockInputDuringTransition = true),
+            content = content,
+        )
+    }
+}
+
 /** Keep explicit activity entry points usable by Runtime and notifications. */
 @Composable
 internal fun StandalonePage(
@@ -154,16 +187,8 @@ internal fun StandalonePage(
         MainWindow {
             if (currentUiKitStyle() == UiKitStyle.Miuix) {
                 var argument by rememberSaveable { mutableStateOf(initialChild) }
-                val pages = remember(argument) {
-                    navBackStackOf(Root).apply { argument?.let { add(Child(it)) } }
-                }
                 val back = { argument = null }
-                NavDisplay(
-                    backStack = pages,
-                    modifier = Modifier.fillMaxSize(),
-                    onBack = back,
-                    effects = NavDisplayEffects(blockInputDuringTransition = true),
-                ) {
+                MiuixPageDisplay(listOfNotNull(Root, argument?.let(::Child)), back) {
                     entry<Root> { content { argument = it } }
                     entry<Child> { child?.invoke(it.argument, back) }
                 }
@@ -182,7 +207,8 @@ internal fun MiuixAppNavHost(
     settings: SettingsViewModel,
     pager: @Composable () -> Unit,
 ) {
-    navController.setViewModelStore(checkNotNull(LocalViewModelStoreOwner.current).viewModelStore)
+    val owner = checkNotNull(LocalViewModelStoreOwner.current)
+    navController.setViewModelStore(owner.viewModelStore)
     navController.setLifecycleOwner(LocalLifecycleOwner.current)
     navController.graph = graph
     val navigator = navController.navigatorProvider[ComposeNavigator::class]
@@ -193,21 +219,20 @@ internal fun MiuixAppNavHost(
     }
 
     val pages = remember(entries) {
-        val stack = navBackStackOf(Root)
-        for (entry in entries) {
-            if (TopLevelPage.entries.none { it.route == entry.destination.route }) {
-                stack.add(entry.toDetail())
+        buildList {
+            add(Root)
+            for (entry in entries) {
+                if (TopLevelPage.entries.none { it.route == entry.destination.route }) {
+                    add(entry.toDetail())
+                }
             }
         }
-        stack
     }
-    NavDisplay(
-        backStack = pages,
-        modifier = Modifier.fillMaxSize(),
-        onBack = { navController.popBackStack() },
-        effects = NavDisplayEffects(blockInputDuringTransition = true),
-    ) {
-        entry<Root> { pager() }
+    MiuixPageDisplay(pages, onBack = { navController.popBackStack() }) {
+        entry<Root> {
+            // Both styles share the same Activity-scoped tab ViewModels.
+            CompositionLocalProvider(LocalViewModelStoreOwner provides owner, content = pager)
+        }
         entry<Detail> { DetailPage(it, settings, navController) }
     }
 }
