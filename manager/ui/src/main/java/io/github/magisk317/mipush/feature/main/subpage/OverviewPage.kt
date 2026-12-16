@@ -3,6 +3,7 @@
 package io.github.magisk317.mipush.feature.main.subpage
 
 import android.app.Activity
+import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -41,6 +42,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -51,7 +53,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import io.github.magisk317.mipush.common.BuildConfig as CommonBuildConfig
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.magisk317.mipush.manager.BuildConfig as ManagerBuildConfig
 import io.github.magisk317.mipush.manager.di.ManagerUpdateSources
 import io.github.magisk317.mipush.feature.main.MainActivityOperation
@@ -63,6 +65,8 @@ import io.github.magisk317.uikit.common.AppSnackbarHostState
 import io.github.magisk317.uikit.common.showLatestSnackbar
 import io.github.magisk317.uikit.surface.DonateDialog
 import io.github.magisk317.uikit.surface.QRCodeDialog
+import io.github.magisk317.uikit.platform.resolveAndroidDeviceDisplayName
+import io.github.magisk317.uikit.surface.OverviewInfoItem
 import io.github.magisk317.uikit.surface.OverviewValueState
 import io.github.magisk317.uikit.surface.saveImageToGalleryAsync
 import io.github.magisk317.uikit.surface.startAlipayPlatformDonate
@@ -88,7 +92,6 @@ internal data class OverviewUiState(
     val appStats: ApplicationStats,
     val runtimeVersionName: String?,
     val appVersionName: String?,
-    val commitInfo: String,
     /**
      * Raw runtime connection state (`ManagerProtocol.CONNECTION_STATE_*`). The Miuix status card is
      * driven by this rather than by the hook flag: hook state is a diagnostic detail and now lives
@@ -178,8 +181,6 @@ fun Overview(
     val scope = rememberCoroutineScope()
     val appStats by overviewViewModel.stats.collectAsState()
     val runtimeVersionName by overviewViewModel.runtimeVersionName.collectAsState()
-    // Same activity-scoped instance that drives the diagnostics page, so the status card rides
-    // along with the auto-refreshing connection snapshot instead of adding a second remote poll.
     val connectionStatusViewModel: io.github.magisk317.mipush.main.viewmodel.ConnectionStatusViewModel =
         koinViewModel()
     val connectionSnapshot by connectionStatusViewModel.snapshot.collectAsState()
@@ -187,10 +188,10 @@ fun Overview(
     // runtime), so a stale runtime never masks a fresh manager build.
     val managerVersionHint by updateCoordinator.managerHint.collectAsState()
     val runtimeVersionHint by updateCoordinator.runtimeHint.collectAsState()
-    // The Miuix card is the only connection readout on this page now that the top-bar indicator is
-    // gone, so the page itself has to keep the snapshot fresh.
-    LaunchedEffect(Unit) {
+    // Diagnostics owns its own refresh while it covers the pager.
+    LifecycleResumeEffect(connectionStatusViewModel) {
         connectionStatusViewModel.startAutoRefresh()
+        onPauseOrDispose { connectionStatusViewModel.stopAutoRefresh() }
     }
     var hasLoadedStats by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(isActive) {
@@ -202,17 +203,11 @@ fun Overview(
     }
 
     val packageInfo = remember { context.packageManager.getPackageInfo(context.packageName, 0) }
-    val appVersionName = packageInfo.versionName
-        ?: context.getString(UiKitR.string.unknown)
-    val commitInfo = CommonBuildConfig.GIT_COMMIT
-        .takeIf { it.isNotBlank() && it != "unknown" }
-        ?: context.getString(UiKitR.string.unknown)
 
     val state = OverviewUiState(
         appStats = appStats,
         runtimeVersionName = runtimeVersionName,
-        appVersionName = appVersionName,
-        commitInfo = commitInfo,
+        appVersionName = packageInfo.versionName,
         connectionState = connectionSnapshot?.connectionState,
     )
     val actions = OverviewActions(
@@ -312,16 +307,56 @@ fun Overview(
 }
 
 @Composable
-internal fun ConnectionStatusIndicator(onClick: () -> Unit = {}) {
-    val viewModel: io.github.magisk317.mipush.main.viewmodel.ConnectionStatusViewModel = koinViewModel()
-    val snapshot by viewModel.snapshot.collectAsState()
+internal fun OverviewInfoRows(
+    state: OverviewUiState,
+    actions: OverviewActions,
+    managerValueState: OverviewValueState?,
+    runtimeValueState: OverviewValueState?,
+    managerIcon: ImageVector,
+    runtimeIcon: ImageVector,
+    deviceIcon: ImageVector,
+    androidIcon: ImageVector,
+) {
+    val unknown = stringResource(UiKitR.string.unknown)
+    OverviewInfoItem(
+        icon = managerIcon,
+        label = stringResource(UiKitR.string.uikit_manager_version),
+        value = managerValueState?.text ?: state.appVersionName ?: unknown,
+        hasBadge = managerValueState?.badge == true,
+        valueColorRole = managerValueState?.colorRole,
+        badgeColorRole = managerValueState?.badgeColorRole,
+        onClick = actions.onManagerVersionClick,
+    )
+    OverviewInfoItem(
+        icon = runtimeIcon,
+        label = stringResource(UiKitR.string.uikit_runtime_version),
+        value = runtimeValueState?.text ?: state.runtimeVersionName ?: unknown,
+        hasBadge = runtimeValueState?.badge == true,
+        valueColorRole = runtimeValueState?.colorRole,
+        badgeColorRole = runtimeValueState?.badgeColorRole,
+        onClick = actions.onRuntimeVersionClick,
+    )
+    OverviewInfoItem(
+        icon = deviceIcon,
+        label = stringResource(R.string.overview_device_model),
+        value = remember { deviceModelName(Build.MANUFACTURER, resolveAndroidDeviceDisplayName()) },
+    )
+    OverviewInfoItem(
+        icon = androidIcon,
+        label = stringResource(UiKitR.string.uikit_android_version),
+        value = stringResource(R.string.overview_android_version_api, Build.VERSION.RELEASE, Build.VERSION.SDK_INT),
+    )
+}
 
-    LaunchedEffect(Unit) {
-        viewModel.startAutoRefresh()
+internal fun deviceModelName(manufacturer: String, model: String): String =
+    if (model.startsWith("$manufacturer ", ignoreCase = true) || model.equals(manufacturer, ignoreCase = true)) {
+        model
+    } else {
+        "$manufacturer $model"
     }
 
-    val data = snapshot
-    val state = data?.connectionState ?: "Idle"
+@Composable
+internal fun ConnectionStatusIndicator(state: String, onClick: () -> Unit) {
     val indicatorColor = connectionStatusIndicatorColor(state)
 
     Row(

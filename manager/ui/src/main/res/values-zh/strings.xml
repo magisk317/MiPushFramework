@@ -702,6 +702,8 @@
     <string name="overview_chart_not_integrated_label">未接入</string>
     <string name="overview_chart_registered_label">已注册</string>
     <string name="overview_chart_unregistered_label">未注册</string>
+    <string name="overview_device_model">设备型号</string>
+    <string name="overview_android_version_api">%1$s（API %2$d）</string>
     <string name="overview_status_working">工作中</string>
     <string name="overview_status_not_connected">未连接</string>
     <string name="overview_version_format">版本 %1$s</string>
