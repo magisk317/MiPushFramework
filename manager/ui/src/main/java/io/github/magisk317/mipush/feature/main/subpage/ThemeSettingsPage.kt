@@ -102,7 +102,7 @@ fun ThemeSettingsPage(
     val paletteStyle = UiKitPaletteStyle.fromValue(themeState.paletteStyle)
     val colorSpec = UiKitColorSpec.fromValue(themeState.colorSpec)
     val selectedAccent = ThemeAccent.fromArgb(themeState.accentColorArgb)
-    val floatingBottomBar by viewModel.navigationFloatingBottomBar.collectAsStateWithLifecycle()
+    val floatingBottomBar = viewModel.navigationFloatingBottomBar.collectAsStateWithLifecycle().value ?: return
     val bottomBarBlur by viewModel.navigationBottomBarBlur.collectAsStateWithLifecycle()
     val bottomBarBackdrop by viewModel.navigationBottomBarBackdrop.collectAsStateWithLifecycle()
     val navigationBadges by viewModel.navigationBadges.collectAsStateWithLifecycle()

@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
     @Test
-    fun `style and integration switches stay unset until preferences supply their first values`() = runTest {
+    fun `style, bottom bar and integration switches stay unset until preferences supply their first values`() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val preferences = preferencesOf(
             intPreferencesKey("ui_kit_style") to UiKitStyle.Miuix.value,
@@ -49,11 +49,13 @@ class SettingsViewModelTest {
                 settings.keepAliveStandbyBypass, settings.freezeEnabled, settings.dualAppEnabled,
             )
             assertNull(settings.themeState.value.uiKitStyle)
+            assertNull(settings.navigationFloatingBottomBar.value)
             switches.forEach { assertNull(it.value) }
             assertEquals(
                 listOf(false, true, false, false, true, true),
                 switches.map { it.filterNotNull().first() },
             )
+            assertEquals(true, settings.navigationFloatingBottomBar.filterNotNull().first())
             assertEquals(UiKitStyle.Miuix.value, settings.themeState.value.uiKitStyle)
         } finally {
             settings.viewModelScope.cancel()

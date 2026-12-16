@@ -1,9 +1,12 @@
 package io.github.magisk317.mipush.feature.main
 
 import android.content.Intent
+import android.os.Build
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -28,8 +31,11 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination
@@ -55,10 +61,12 @@ import io.github.magisk317.mipush.manager.R
 import io.github.magisk317.mipush.manager.telemetry.PagePerformanceHandle
 import io.github.magisk317.mipush.manager.telemetry.TransitionInputKind
 import io.github.magisk317.mipush.manager.telemetry.TransitionPerformanceRecorder
+import io.github.magisk317.uikit.pager.MainPagerState
 import io.github.magisk317.uikit.pager.rememberMainPagerState
 import io.github.magisk317.uikit.surface.AppIcon
 import io.github.magisk317.uikit.surface.DialogAction
 import io.github.magisk317.uikit.surface.DialogActionRow
+import io.github.magisk317.uikit.surface.MAIN_TAB_DOUBLE_TAP_REFRESH_WINDOW_MS
 import io.github.magisk317.uikit.surface.MainTabScaffold
 import io.github.magisk317.uikit.surface.MainTabSpec
 import io.github.magisk317.uikit.surface.PagerTabScaffold
@@ -71,6 +79,11 @@ import io.github.magisk317.uikit.theme.UiKitStyle
 import io.github.magisk317.uikit.theme.appColor
 import io.github.magisk317.uikit.theme.currentUiKitStyle
 import io.github.magisk317.xposed.logging.XLog
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassNavigationBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 
 private val navLog = XLog.tagged("NavDiag")
@@ -119,6 +132,7 @@ internal fun MainWindow(content: @Composable () -> Unit) {
 fun MainScreen(
     navController: NavHostController,
     startDestination: String,
+    floatingBottomBar: Boolean,
 ) {
     val context = LocalContext.current
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -126,7 +140,6 @@ fun MainScreen(
 
     val settingsViewModel: io.github.magisk317.mipush.main.viewmodel.SettingsViewModel =
         org.koin.androidx.compose.koinViewModel()
-    val floatingBottomBar by settingsViewModel.navigationFloatingBottomBar.collectAsStateWithLifecycle()
     val bottomBarBlur by settingsViewModel.navigationBottomBarBlur.collectAsStateWithLifecycle()
     val bottomBarBackdrop by settingsViewModel.navigationBottomBarBackdrop.collectAsStateWithLifecycle()
     var eventRefreshTrigger by rememberSaveable { mutableIntStateOf(0) }
@@ -134,24 +147,7 @@ fun MainScreen(
     var aboutDialogContent by remember { mutableStateOf<String?>(null) }
 
     val miuix = currentUiKitStyle() == UiKitStyle.Miuix
-    val tabs = listOf(
-        MainTabSpec(
-            label = stringResource(R.string.main_overview),
-            icon = if (miuix) Icons.Rounded.Cottage else Icons.Default.Home,
-        ),
-        MainTabSpec(
-            label = stringResource(R.string.main_apps),
-            icon = if (miuix) Icons.Rounded.Apps else Icons.Default.Apps,
-        ),
-        MainTabSpec(
-            label = stringResource(R.string.main_event),
-            icon = if (miuix) Icons.AutoMirrored.Rounded.Article else Icons.AutoMirrored.Filled.List,
-        ),
-        MainTabSpec(
-            label = stringResource(R.string.main_settings),
-            icon = if (miuix) Icons.Rounded.Settings else Icons.Default.Settings,
-        ),
-    )
+    val tabs = mainTabs(miuix)
     val tabRoutes = remember { TopLevelPage.entries.map { it.route } }
 
     fun triggerRefreshForRoute(route: String) {
@@ -306,9 +302,11 @@ fun MainScreen(
     // scroll chrome for every Pager settle: doing so restarts the header animation and forces a
     // content inset/layout pass during the same frame as the page transition.
     val chromeResetKey = if (miuix || isTopLevelRoute) "main-tabs" else currentRoute
+    val useGlassBar = miuix && isCompact && floatingBottomBar
     val chromeController = rememberMainChromeController(
         isCompact = isCompact,
-        compactChromeRouteAvailable = miuix || (shouldShowCompactBottomBar(currentDestination) && isTopLevelRoute),
+        compactChromeRouteAvailable = !useGlassBar &&
+            (miuix || (shouldShowCompactBottomBar(currentDestination) && isTopLevelRoute)),
         keepVisible = shouldKeepMainChromeVisible(currentRoute),
         allowScrollHide = allowScrollChrome,
         resetKey = chromeResetKey,
@@ -320,36 +318,41 @@ fun MainScreen(
         if (miuix) navController.navigateDetail(AppDestinations.ConnectionStatus.ROUTE)
         else context.startActivity(Intent(context, ConnectionStatusPage::class.java))
     }
+    val selectTab: (Int) -> Unit = { index ->
+        navLog.d { "onTabSelected: index=$index isTop=$isTopLevelRoute selectedPage=${pagerState.selectedPage} currentPage=${pagerState.currentPage}" }
+        // Register the tap before anything moves. Until the route controller catches up,
+        // a route -> pager lookup still reads the route the user is leaving, and without
+        // this registration that stale lookup bounces the pager straight back to it.
+        routePagerSynchronizer.notifyUserIntent(index)
+        // Always navigate. On a top-level route launchSingleTop makes this a no-op for the
+        // tab already showing, so route and pager advance within the same frame instead of
+        // waiting for EffectE to publish the tap after the animation settles. On a deep
+        // route (settings section, theme page, ...) the pager layer is hidden, so the same
+        // canonical navigateTopLevel policy pops that branch back onto the tapped tab.
+        tabRoutes.getOrNull(index)?.let(navController::navigateTopLevel)
+        if (isTopLevelRoute) {
+            pagerState.animateToPage(index)
+        }
+    }
+    val reselectTab: (Int) -> Unit = { index ->
+        if (isTopLevelRoute) {
+            tabRoutes.getOrNull(index)?.let(::triggerRefreshForRoute)
+        } else {
+            tabRoutes.getOrNull(index)?.let(navController::navigateTopLevel)
+        }
+    }
     val pager: @Composable () -> Unit = {
+        val backdrop = rememberBottomBarBackdrop(useGlassBar, bottomBarBlur, bottomBarBackdrop)
+        var barHeight by remember(useGlassBar) { mutableStateOf(0.dp) }
         PagerTabScaffold(
+            modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier,
             tabs = tabs,
             pagerState = pagerState,
             isCompact = isCompact,
             showSystemBarsScrim = false,
             chromeController = chromeController,
-            onTabSelected = { index ->
-                navLog.d { "onTabSelected: index=$index isTop=$isTopLevelRoute selectedPage=${pagerState.selectedPage} currentPage=${pagerState.currentPage}" }
-                // Register the tap before anything moves. Until the route controller catches up,
-                // a route -> pager lookup still reads the route the user is leaving, and without
-                // this registration that stale lookup bounces the pager straight back to it.
-                routePagerSynchronizer.notifyUserIntent(index)
-                // Always navigate. On a top-level route launchSingleTop makes this a no-op for the
-                // tab already showing, so route and pager advance within the same frame instead of
-                // waiting for EffectE to publish the tap after the animation settles. On a deep
-                // route (settings section, theme page, ...) the pager layer is hidden, so the same
-                // canonical navigateTopLevel policy pops that branch back onto the tapped tab.
-                tabRoutes.getOrNull(index)?.let(navController::navigateTopLevel)
-                if (isTopLevelRoute) {
-                    pagerState.animateToPage(index)
-                }
-            },
-            onTabReselected = { index ->
-                if (isTopLevelRoute) {
-                    tabRoutes.getOrNull(index)?.let(::triggerRefreshForRoute)
-                } else {
-                    tabRoutes.getOrNull(index)?.let(navController::navigateTopLevel)
-                }
-            },
+            onTabSelected = selectTab,
+            onTabReselected = reselectTab,
             pagerVisible = miuix || isTopLevelRoute,
             onChromeTransition = { transition ->
                 routePagerSynchronizer.notifyTargetPage(transition.settledPage)
@@ -378,7 +381,7 @@ fun MainScreen(
             retainPageContentAfterFirstFrame = true,
             onDiagnostic = { message -> navLog.d { message } },
             reserveCompactBottomBarSpace = true,
-            floatingBottomBar = floatingBottomBar,
+            floatingBottomBar = floatingBottomBar && !useGlassBar,
             bottomBarBlur = bottomBarBlur,
             bottomBarBackdrop = bottomBarBackdrop,
             animationMillis = MAIN_CHROME_ANIMATION_MILLIS,
@@ -399,7 +402,8 @@ fun MainScreen(
                     )
                 }
             },
-        ) { page, contentPadding ->
+        ) { page, padding ->
+            val contentPadding = if (useGlassBar) PaddingValues(bottom = barHeight) else padding
             val pageIsSettled = settledPage == page
             if (page == 3) navLog.d { "PageContent: page=$page isActive=$pageIsSettled coordSettled=${pageActivationCoordinator.state.settledPage}" }
             // Only the visible pager page may drive the shared chrome. Adjacent pages are
@@ -467,6 +471,17 @@ fun MainScreen(
                     scrollChromeState = activePageScrollChromeState,
                 )
             }
+        }
+        if (useGlassBar) {
+            MiuixBottomBar(
+                tabs = tabs,
+                pagerState = pagerState,
+                backdrop = backdrop,
+                visible = pageScrollChromeState?.isChromeVisible != false,
+                selectTab = selectTab,
+                reselectTab = reselectTab,
+                onHeightChanged = { barHeight = it },
+            )
         }
     }
     Box(modifier = Modifier.fillMaxSize().background(appColor(AppColorRole.Background))) {
@@ -544,5 +559,62 @@ fun MainScreen(
                 text = { AppText(aboutDialogContent!!) },
             )
         }
+    }
+}
+
+@Composable
+private fun mainTabs(miuix: Boolean) = listOf(
+    MainTabSpec(
+        label = stringResource(R.string.main_overview),
+        icon = if (miuix) Icons.Rounded.Cottage else Icons.Default.Home,
+    ),
+    MainTabSpec(
+        label = stringResource(R.string.main_apps),
+        icon = if (miuix) Icons.Rounded.Apps else Icons.Default.Apps,
+    ),
+    MainTabSpec(
+        label = stringResource(R.string.main_event),
+        icon = if (miuix) Icons.AutoMirrored.Rounded.Article else Icons.AutoMirrored.Filled.List,
+    ),
+    MainTabSpec(
+        label = stringResource(R.string.main_settings),
+        icon = if (miuix) Icons.Rounded.Settings else Icons.Default.Settings,
+    ),
+)
+
+@Composable
+private fun rememberBottomBarBackdrop(floating: Boolean, blur: Boolean, samplePage: Boolean) =
+    if (floating && blur && samplePage && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        rememberLayerBackdrop()
+    } else null
+
+@Composable
+private fun MiuixBottomBar(
+    tabs: List<MainTabSpec>,
+    pagerState: MainPagerState,
+    backdrop: Backdrop?,
+    visible: Boolean,
+    selectTab: (Int) -> Unit,
+    reselectTab: (Int) -> Unit,
+    onHeightChanged: (Dp) -> Unit,
+) {
+    val density = LocalDensity.current
+    val selected = if (pagerState.isNavigating) pagerState.selectedPage else pagerState.currentPage
+    val lastTap = remember { LongArray(tabs.size) }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        GlassNavigationBar(
+            items = tabs.map { GlassNavigationItem(icon = it.icon, label = it.label) },
+            selectedIndex = selected,
+            onSelect = { index ->
+                val now = SystemClock.elapsedRealtime()
+                if (index != selected) selectTab(index)
+                else if (now - lastTap[index] <= MAIN_TAB_DOUBLE_TAP_REFRESH_WINDOW_MS) reselectTab(index)
+                lastTap[index] = now
+            },
+            backdrop = backdrop,
+            visible = visible,
+            modifier = Modifier.onSizeChanged { onHeightChanged(with(density) { it.height.toDp() }) }
+                .padding(horizontal = 28.dp),
+        )
     }
 }

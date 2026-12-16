@@ -166,8 +166,8 @@ class SettingsViewModel constructor(
     val dualAppEnabled: StateFlow<Boolean?> = preferenceRepository.dualAppEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    val navigationFloatingBottomBar: StateFlow<Boolean> = preferenceRepository.navigationFloatingBottomBar
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+    val navigationFloatingBottomBar: StateFlow<Boolean?> = preferenceRepository.navigationFloatingBottomBar
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val navigationBottomBarBlur: StateFlow<Boolean> = preferenceRepository.navigationBottomBarBlur
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)

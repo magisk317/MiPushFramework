@@ -94,6 +94,8 @@ open class MainActivity : AppCompatActivity() {
         }
         setContent {
             val themeState by settingsViewModel.themeState.collectAsStateWithLifecycle()
+            val floatingBottomBar = settingsViewModel.navigationFloatingBottomBar.collectAsStateWithLifecycle().value
+                ?: return@setContent
             val uiKitStyle = themeState.uiKitStyle ?: return@setContent
 
             var currentThemeMode by remember { mutableIntStateOf(themeState.mode) }
@@ -188,6 +190,7 @@ open class MainActivity : AppCompatActivity() {
                             MainScreen(
                                 navController = navController,
                                 startDestination = startDestination,
+                                floatingBottomBar = floatingBottomBar,
                             )
                             if (!launchRouteHandled) {
                                 LaunchedEffect(navController) {
