@@ -478,7 +478,10 @@ fun MainScreen(
                 pagerState = pagerState,
                 backdrop = backdrop,
                 visible = pageScrollChromeState?.isChromeVisible != false,
-                selectTab = selectTab,
+                selectTab = { index ->
+                    chromeController.scrollChromeState.animateToTop()
+                    selectTab(index)
+                },
                 reselectTab = reselectTab,
                 onHeightChanged = { barHeight = it },
             )
