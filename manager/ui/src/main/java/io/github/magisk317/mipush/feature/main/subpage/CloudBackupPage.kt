@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -18,8 +19,10 @@ import io.github.magisk317.uikit.backup.CloudBackupPanel
 import io.github.magisk317.uikit.common.AppSnackbarHostState
 import io.github.magisk317.uikit.foundation.LocalSnackbarHostState
 import io.github.magisk317.uikit.surface.ConfirmActionDialog
+import io.github.magisk317.uikit.theme.LocalUiKitSurfaceBlur
 import io.github.magisk317.uikit.theme.UiKitStyle
 import io.github.magisk317.uikit.theme.currentUiKitStyle
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 
 /**
  * Cloud backup settings page: hosts the ui-kit [CloudBackupPanel] and adds the
@@ -33,11 +36,15 @@ fun CloudBackupPage(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { AppSnackbarHostState() }
+    var webDavDialogOpen by rememberSaveable { mutableStateOf(false) }
     var pendingRestoreId by remember { mutableStateOf<String?>(null) }
 
     val body: @Composable (PaddingValues, Modifier) -> Unit = { listPadding, scrollModifier ->
         CompositionLocalProvider(LocalSnackbarHostState provides snackbarHostState) {
+            val backdrop = LocalUiKitSurfaceBlur.current.backdrop
             CloudBackupPanel(
+                webDavDialogOpen = webDavDialogOpen,
+                onWebDavDialogOpenChange = { webDavDialogOpen = it },
                 state = state,
                 actions = viewModel.actions.copy(
                     onRestoreBackup = { backupId -> pendingRestoreId = backupId },
@@ -45,6 +52,7 @@ fun CloudBackupPage(
                 modifier = Modifier
                     .fillMaxSize()
                     .then(if (currentUiKitStyle() == UiKitStyle.Miuix) scrollModifier else Modifier)
+                    .then(backdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier)
                     .padding(top = listPadding.calculateTopPadding()),
             )
         }
