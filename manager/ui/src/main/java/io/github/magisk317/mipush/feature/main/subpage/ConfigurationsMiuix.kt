@@ -295,10 +295,25 @@ private fun LazyListScope.iconPreviewMiuix(
                 Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-            entries.isEmpty() -> MiuixListMessage(
-                title = stringResource(if (query.isEmpty()) R.string.icon_library_unavailable_title else R.string.app_list_no_matches),
-                summary = stringResource(if (query.isEmpty()) R.string.icon_library_unavailable_summary else R.string.list_no_matches_summary),
-            )
+            entries.isEmpty() -> {
+                val catalogLoaded = state.iconLibraryNextOffset == null
+                MiuixListMessage(
+                    title = stringResource(
+                        when {
+                            query.isNotEmpty() -> R.string.app_list_no_matches
+                            catalogLoaded -> R.string.icon_library_loaded_all
+                            else -> R.string.icon_library_unavailable_title
+                        },
+                    ),
+                    summary = stringResource(
+                        when {
+                            query.isNotEmpty() -> R.string.list_no_matches_summary
+                            catalogLoaded -> R.string.icon_library_empty_summary
+                            else -> R.string.icon_library_unavailable_summary
+                        },
+                    ),
+                )
+            }
             state.iconLibraryNextOffset != null ->
                 TextButton(
                     text = stringResource(R.string.icon_library_load_more),
