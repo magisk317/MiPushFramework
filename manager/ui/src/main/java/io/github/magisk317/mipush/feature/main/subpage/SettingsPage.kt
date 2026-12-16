@@ -6,43 +6,45 @@ package io.github.magisk317.mipush.feature.main.subpage
 import android.content.ComponentName
 import android.content.Context
 import android.provider.Settings
-
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import io.github.magisk317.uikit.common.AppSnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.magisk317.mipush.main.viewmodel.SettingsViewModel
-import io.github.magisk317.mipush.manager.R
 import io.github.magisk317.mipush.common.Constants
 import io.github.magisk317.mipush.common.utils.Utils
+import io.github.magisk317.mipush.feature.ui.theme.Theme
+import io.github.magisk317.mipush.main.viewmodel.SettingsViewModel
+import io.github.magisk317.mipush.main.viewmodel.SettingsViewModel.SectionId
+import io.github.magisk317.mipush.manager.R
+import io.github.magisk317.uikit.common.AppSnackbarHostState
 import io.github.magisk317.uikit.scroll.ScrollChromeState
 import io.github.magisk317.uikit.surface.SectionColumn
-import io.github.magisk317.mipush.feature.ui.theme.Theme
+import io.github.magisk317.uikit.theme.UiKitStyle
+import io.github.magisk317.uikit.theme.currentUiKitStyle
 import io.github.magisk317.uikit.theme.spacing
-import io.github.magisk317.xposed.permission.PermissionBridge
 import io.github.magisk317.xposed.logging.XLog
+import io.github.magisk317.xposed.permission.PermissionBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koin.compose.viewmodel.koinViewModel
-import io.github.magisk317.uikit.theme.UiKitStyle
-import io.github.magisk317.uikit.theme.currentUiKitStyle
 
 private val settingsPageLogger = XLog.tagged("SettingsPage")
 
@@ -56,6 +58,7 @@ fun Settings(
     onNavigateToThemeSettings: () -> Unit = {},
     onNavigateToConfigurations: () -> Unit = {},
     onNavigateToCloudBackup: () -> Unit = {},
+    onNavigateToSettingsDetail: (String) -> Unit = {},
     isActive: Boolean = true,
     scrollChromeState: ScrollChromeState? = null,
 ) {
@@ -76,6 +79,7 @@ fun Settings(
             onNavigateToThemeSettings = onNavigateToThemeSettings,
             onNavigateToConfigurations = onNavigateToConfigurations,
             onNavigateToCloudBackup = onNavigateToCloudBackup,
+            onNavigateToSettingsDetail = onNavigateToSettingsDetail,
             isActive = isActive,
             snackbarHostState = snackbarHostState,
         )
@@ -84,7 +88,6 @@ fun Settings(
     when (currentUiKitStyle()) {
         UiKitStyle.Miuix -> SettingsMiuix(
             contentPadding = contentPadding,
-            scrollChromeState = scrollChromeState,
             scrollState = scrollState,
             scrollScope = scrollScope,
             snackbarHostState = snackbarHostState,
@@ -115,20 +118,19 @@ private fun SettingsBody(
     onNavigateToThemeSettings: () -> Unit,
     onNavigateToConfigurations: () -> Unit,
     onNavigateToCloudBackup: () -> Unit,
+    onNavigateToSettingsDetail: (String) -> Unit,
     isActive: Boolean,
     snackbarHostState: AppSnackbarHostState,
 ) {
     val title = stringResource(R.string.main_settings)
-    val sectionExpanded by viewModel.sectionExpanded.collectAsStateWithLifecycle()
-    settingsPageLogger.d("compose: service=${sectionExpanded.service} isActive=$isActive")
-    val toggleSection = remember(viewModel) { { id: SettingsViewModel.SectionId -> viewModel.toggleSection(id) } }
+    val miuix = currentUiKitStyle() == UiKitStyle.Miuix
     var hasLoadedRuntimeState by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(title) {
         onSectionChanged(title)
     }
     LaunchedEffect(isActive) {
-        if (!isActive || hasLoadedRuntimeState) return@LaunchedEffect
+        if (miuix || !isActive || hasLoadedRuntimeState) return@LaunchedEffect
         // Settings state is not part of the tab transition; defer the runtime binder read.
         withFrameNanos { }
         viewModel.refreshDualAppFromRuntime()
@@ -142,72 +144,67 @@ private fun SettingsBody(
             .then(scrollModifier),
         contentPadding = PaddingValues(
             start = MaterialTheme.spacing.medium,
-            top = listPadding.calculateTopPadding() + MaterialTheme.spacing.small,
+            top = listPadding.calculateTopPadding() + if (miuix) MaterialTheme.spacing.medium else MaterialTheme.spacing.small,
             end = MaterialTheme.spacing.medium,
             bottom = contentPadding.calculateBottomPadding() + MaterialTheme.spacing.large,
         ),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
     ) {
-        SettingsSectionCard(
-            title = stringResource(R.string.settings_home_appearance_title),
-            summary = stringResource(R.string.settings_home_appearance_summary),
-            expanded = sectionExpanded[SettingsViewModel.SectionId.APPEARANCE],
-            onExpandedChange = { toggleSection(SettingsViewModel.SectionId.APPEARANCE) },
-        ) {
-            AppearanceBlock(viewModel, onNavigateToStatusBarIconSettings, onNavigateToThemeSettings)
-        }
-
-        SettingsSectionCard(
-            title = stringResource(R.string.settings_home_service_title),
-            summary = stringResource(R.string.settings_home_service_summary),
-            expanded = sectionExpanded[SettingsViewModel.SectionId.SERVICE],
-            onExpandedChange = { toggleSection(SettingsViewModel.SectionId.SERVICE) },
-        ) {
-            ConnectionServiceBlock(viewModel, snackbarHostState, onNavigateToConnectionStatus)
-        }
-
-        SettingsSectionCard(
-            title = stringResource(R.string.settings_home_notifications_title),
-            summary = stringResource(R.string.settings_home_notifications_summary),
-            expanded = sectionExpanded[SettingsViewModel.SectionId.NOTIFICATIONS],
-            onExpandedChange = { toggleSection(SettingsViewModel.SectionId.NOTIFICATIONS) },
-        ) {
-            NotificationsBlock(viewModel, snackbarHostState)
-        }
-
-        SettingsSectionCard(
-            title = stringResource(R.string.settings_home_integrations_title),
-            summary = stringResource(R.string.settings_home_integrations_summary),
-            expanded = sectionExpanded[SettingsViewModel.SectionId.INTEGRATIONS],
-            onExpandedChange = { toggleSection(SettingsViewModel.SectionId.INTEGRATIONS) },
-        ) {
-            KeepAliveBlock(viewModel, snackbarHostState)
-            FreezeBlock(viewModel, snackbarHostState)
-            IntegrationsBlock(
-                viewModel = viewModel,
-                snackbarHostState = snackbarHostState,
+        if (miuix) {
+            SettingsMenuMiuix(
+                onNavigateToThemeSettings = onNavigateToThemeSettings,
+                onNavigateToConnectionStatus = onNavigateToConnectionStatus,
                 onNavigateToConfigurations = onNavigateToConfigurations,
+                onNavigateToCloudBackup = onNavigateToCloudBackup,
+                onNavigateToSettingsDetail = onNavigateToSettingsDetail,
+            )
+            return@SectionColumn
+        }
+        val expanded by viewModel.sectionExpanded.collectAsStateWithLifecycle()
+        @Composable
+        fun Group(
+            id: SectionId,
+            @StringRes title: Int,
+            @StringRes summary: Int,
+            content: @Composable ColumnScope.() -> Unit,
+        ) {
+            SettingsSectionCard(
+                title = stringResource(title),
+                summary = stringResource(summary),
+                expanded = expanded[id],
+                onExpandedChange = { viewModel.toggleSection(id) },
+                content = content,
             )
         }
 
-        SettingsSectionCard(
-            title = stringResource(R.string.settings_home_services_title),
-            summary = stringResource(R.string.settings_home_services_summary),
-            expanded = sectionExpanded[SettingsViewModel.SectionId.DIAGNOSTICS],
-            onExpandedChange = { toggleSection(SettingsViewModel.SectionId.DIAGNOSTICS) },
-        ) {
+        Group(SectionId.APPEARANCE, R.string.settings_home_appearance_title, R.string.settings_home_appearance_summary) {
+            ThemeSettingsItem(onNavigateToThemeSettings)
+            NotificationIconsItem(onNavigateToStatusBarIconSettings)
+        }
+
+        Group(SectionId.SERVICE, R.string.settings_home_service_title, R.string.settings_home_service_summary) {
+            SetXMPPServer()
+            ConnectionItems(onNavigateToConnectionStatus)
+        }
+
+        Group(SectionId.NOTIFICATIONS, R.string.settings_home_notifications_title, R.string.settings_home_notifications_summary) {
+            NotificationsBlock(viewModel, snackbarHostState)
+        }
+
+        Group(SectionId.INTEGRATIONS, R.string.settings_home_integrations_title, R.string.settings_home_integrations_summary) {
+            KeepAliveBlock(viewModel, snackbarHostState)
+            FreezeBlock(viewModel, snackbarHostState)
+            DualAppItem(viewModel, snackbarHostState)
+            ConfigurationItem(onNavigateToConfigurations)
+        }
+
+        Group(SectionId.DIAGNOSTICS, R.string.settings_home_services_title, R.string.settings_home_services_summary) {
             DiagnosticsBlock(viewModel, snackbarHostState)
         }
 
-        SettingsSectionCard(
-            title = stringResource(R.string.settings_home_backup_title),
-            summary = stringResource(R.string.settings_home_backup_summary),
-            expanded = sectionExpanded[SettingsViewModel.SectionId.BACKUP],
-            onExpandedChange = { toggleSection(SettingsViewModel.SectionId.BACKUP) },
-        ) {
+        Group(SectionId.BACKUP, R.string.settings_home_backup_title, R.string.settings_home_backup_summary) {
             CloudBackupBlock(onNavigateToCloudBackup)
         }
-
     }
 }
 

@@ -2,12 +2,18 @@
 
 package io.github.magisk317.mipush.feature.main.subpage
 
+import io.github.magisk317.uikit.surface.rememberSearchOverlayState
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import io.github.magisk317.uikit.surface.AppDialogTitle
+import io.github.magisk317.mipush.feature.main.MainWindow
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.layout.imePadding
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import android.content.Intent
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -25,7 +31,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -41,7 +46,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowUpward
 import io.github.magisk317.uikit.surface.AppFloatingActionButton
 import io.github.magisk317.uikit.surface.AppAlertDialog
@@ -65,7 +69,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.font.FontFamily
@@ -73,7 +76,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.magisk317.mipush.manager.R
 import io.github.magisk317.uikit.surface.WorkspaceEmptyState
-import io.github.magisk317.uikit.surface.WorkspaceListItem
 import io.github.magisk317.uikit.scroll.ScrollChromeState
 import io.github.magisk317.uikit.scroll.ReportLazyListScrollToChrome
 import io.github.magisk317.uikit.theme.spacing
@@ -94,7 +96,7 @@ import io.github.magisk317.uikit.theme.appColor
 import io.github.magisk317.uikit.theme.AppShapeRole
 import io.github.magisk317.uikit.theme.appShape
 
-class ConfigurationsPage : ComponentActivity() {
+class ConfigurationsPage : AppCompatActivity() {
     companion object {
         const val EXTRA_INITIAL_QUERY = "extra_initial_query"
         const val EXTRA_INITIAL_PATH = "extra_initial_path"
@@ -107,11 +109,13 @@ class ConfigurationsPage : ComponentActivity() {
         val initialPath = intent.getStringExtra(EXTRA_INITIAL_PATH)
         setContent {
             Theme {
-                ConfigurationsPageContent(
-                    initialQuery = initialQuery,
-                    initialPath = initialPath,
-                    onFinish = { finish() },
-                )
+                MainWindow {
+                    ConfigurationsPageContent(
+                        initialQuery = initialQuery,
+                        initialPath = initialPath,
+                        onFinish = { finish() },
+                    )
+                }
             }
         }
     }
@@ -162,6 +166,7 @@ fun Configurations(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val miuix = currentUiKitStyle() == UiKitStyle.Miuix
     var editingRemoteSourceType by rememberSaveable { mutableStateOf<String?>(null) }
     var remoteRepositoryDraft by rememberSaveable { mutableStateOf("") }
     var remoteBranchDraft by rememberSaveable { mutableStateOf("") }
@@ -169,13 +174,6 @@ fun Configurations(
 
     var showImportDialog by rememberSaveable { mutableStateOf(false) }
     var pendingImportIsIcon by rememberSaveable { mutableStateOf(false) }
-    var configPreviewExpanded by rememberSaveable { mutableStateOf(true) }
-    var iconPreviewExpanded by rememberSaveable { mutableStateOf(true) }
-    // Icon categories default collapsed: only headers compose on page entry, which keeps
-    // the section card light and defers bitmap requests until a category is opened.
-    var iconAppExpanded by rememberSaveable { mutableStateOf(false) }
-    var iconGameExpanded by rememberSaveable { mutableStateOf(false) }
-    var iconSystemExpanded by rememberSaveable { mutableStateOf(false) }
     val openDirectoryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
     ) { uri ->
@@ -195,15 +193,16 @@ fun Configurations(
         }
     }
 
+    val listState = rememberLazyListState()
+    val search = if (miuix) rememberSearchOverlayState(initialQuery) { listState.requestScrollToItem(0) } else null
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     LaunchedEffect(Unit) {
-        if (initialQuery.isEmpty()) {
+        if (initialQuery.isEmpty() && search?.expanded != true) {
             focusManager.clearFocus()
         }
     }
-    LaunchedEffect(isActive, initialQuery) {
-        if (!isActive) return@LaunchedEffect
-        viewModel.setQuery(initialQuery)
+    LaunchedEffect(isActive, initialQuery, search?.query) {
+        if (isActive) viewModel.setQuery(search?.query ?: initialQuery)
     }
     var handledRefreshSignal by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(isActive, refreshSignal) {
@@ -239,9 +238,6 @@ fun Configurations(
             }
         }
     }
-    val listState = rememberLazyListState()
-    val scrollScope = rememberCoroutineScope()
-    ReportLazyListScrollToChrome(listState, scrollChromeState)
 
     if (editingRemoteSourceType != null) {
         RemoteSourceDialog(
@@ -273,7 +269,7 @@ fun Configurations(
     if (showImportDialog) {
         AppAlertDialog(
             onDismissRequest = { showImportDialog = false },
-            title = { AppText(stringResource(R.string.config_import_dialog_title)) },
+            title = { AppDialogTitle(stringResource(R.string.config_import_dialog_title)) },
             text = { AppText(stringResource(R.string.config_import_dialog_message)) },
             confirmButton = {
                 AppPrimaryButton(
@@ -298,6 +294,31 @@ fun Configurations(
         )
     }
 
+    if (search != null) {
+        ConfigurationsMiuix(
+            search = search,
+            state = uiState,
+            viewModel = viewModel,
+            files = filteredItems.filterNot { it.path.startsWith("icon/") },
+            listState = listState,
+            onBack = onBack,
+            onOpenEditor = onOpenEditor,
+            onEditSource = { editingRemoteSourceType = "config" },
+            onChooseDirectory = { openDirectoryLauncher.launch(null) },
+            onImport = { showImportDialog = true },
+        )
+        return
+    }
+
+    var configPreviewExpanded by rememberSaveable { mutableStateOf(true) }
+    var iconPreviewExpanded by rememberSaveable { mutableStateOf(true) }
+    // Icon categories default collapsed: only headers compose on page entry, which keeps
+    // the section card light and defers bitmap requests until a category is opened.
+    var iconAppExpanded by rememberSaveable { mutableStateOf(false) }
+    var iconGameExpanded by rememberSaveable { mutableStateOf(false) }
+    var iconSystemExpanded by rememberSaveable { mutableStateOf(false) }
+    val scrollScope = rememberCoroutineScope()
+    ReportLazyListScrollToChrome(listState, scrollChromeState)
     val body: @Composable (PaddingValues, Modifier) -> Unit = { listPadding, scrollModifier ->
         Box(modifier = Modifier.fillMaxSize()) {
         LaunchedEffect(iconPreviewExpanded) {
@@ -323,7 +344,7 @@ fun Configurations(
                 onChooseDirectory = { openDirectoryLauncher.launch(null) },
                 onImportLocal = { showImportDialog = true },
                 onPullRemote = viewModel::pullRemote,
-                onReload = viewModel::reloadConfigurations,
+                onReload = { viewModel.reloadConfigurations() },
                 onQueryChange = viewModel::setQuery,
             )
 
@@ -425,8 +446,20 @@ fun Configurations(
                             }
                             uiState.iconLibraryItems.isEmpty() -> {
                                 WorkspaceEmptyState(
-                                    title = stringResource(R.string.icon_library_unavailable_title),
-                                    summary = stringResource(R.string.icon_library_unavailable_summary),
+                                    title = stringResource(
+                                        if (uiState.iconLibraryNextOffset == null) {
+                                            R.string.icon_library_loaded_all
+                                        } else {
+                                            R.string.icon_library_unavailable_title
+                                        },
+                                    ),
+                                    summary = stringResource(
+                                        if (uiState.iconLibraryNextOffset == null) {
+                                            R.string.icon_library_empty_summary
+                                        } else {
+                                            R.string.icon_library_unavailable_summary
+                                        },
+                                    ),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = 180.dp),
@@ -494,7 +527,7 @@ fun Configurations(
                                         uiState.iconLibraryNextOffset != null ->
                                             AppSecondaryButton(
                                                 text = stringResource(R.string.icon_library_load_more),
-                                                onClick = viewModel::ensureIconLibraryLoaded,
+                                                onClick = { viewModel.ensureIconLibraryLoaded() },
                                                 modifier = Modifier.fillMaxWidth(),
                                             )
                                         else -> AppText(
@@ -546,25 +579,14 @@ fun Configurations(
     }
     }
 
-    when (currentUiKitStyle()) {
-        UiKitStyle.Miuix -> ConfigurationsMiuix(
-            onBack = onBack,
-            contentPadding = contentPadding,
-            scrollChromeState = scrollChromeState,
-            listState = listState,
-            scrollScope = scrollScope,
-            body = body,
-        )
-
-        UiKitStyle.Expressive -> ConfigurationsMaterial(
-            onBack = onBack,
-            contentPadding = contentPadding,
-            scrollChromeState = scrollChromeState,
-            listState = listState,
-            scrollScope = scrollScope,
-            body = body,
-        )
-    }
+    ConfigurationsMaterial(
+        onBack = onBack,
+        contentPadding = contentPadding,
+        scrollChromeState = scrollChromeState,
+        listState = listState,
+        scrollScope = scrollScope,
+        body = body,
+    )
 }
 
 @Composable
@@ -576,6 +598,7 @@ fun ConfigurationEditor(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val miuix = currentUiKitStyle() == UiKitStyle.Miuix
     val headerScrollState = rememberScrollState()
     val editorListState = rememberLazyListState()
 
@@ -614,44 +637,48 @@ fun ConfigurationEditor(
                     state = editorListState,
                     verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
                 ) {
-                    item {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(headerScrollState),
-                            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
-                        ) {
-                            WorkspaceFilterPill(
-                                selected = uiState.selectedSource == ConfigContentSource.LOCAL,
-                                onClick = { viewModel.selectSource(ConfigContentSource.LOCAL) },
-                                enabled = uiState.hasLocal,
-                                label = stringResource(R.string.config_source_local),
-                            )
-                            WorkspaceFilterPill(
-                                selected = uiState.selectedSource == ConfigContentSource.REMOTE,
-                                onClick = { viewModel.selectSource(ConfigContentSource.REMOTE) },
-                                enabled = uiState.hasRemote,
-                                label = stringResource(R.string.config_source_remote),
-                            )
-                            WorkspaceFilterPill(
-                                selected = false,
-                                onClick = {},
-                                enabled = false,
-                                label = statusLabel(currentEditorStatus(uiState)),
+                    if (miuix) {
+                        item { EditorSourcesMiuix(uiState, viewModel::selectSource) }
+                    } else {
+                        item {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(headerScrollState),
+                                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
+                            ) {
+                                WorkspaceFilterPill(
+                                    selected = uiState.selectedSource == ConfigContentSource.LOCAL,
+                                    onClick = { viewModel.selectSource(ConfigContentSource.LOCAL) },
+                                    enabled = uiState.hasLocal,
+                                    label = stringResource(R.string.config_source_local),
+                                )
+                                WorkspaceFilterPill(
+                                    selected = uiState.selectedSource == ConfigContentSource.REMOTE,
+                                    onClick = { viewModel.selectSource(ConfigContentSource.REMOTE) },
+                                    enabled = uiState.hasRemote,
+                                    label = stringResource(R.string.config_source_remote),
+                                )
+                                WorkspaceFilterPill(
+                                    selected = false,
+                                    onClick = {},
+                                    enabled = false,
+                                    label = statusLabel(currentEditorStatus(uiState)),
+                                )
+                            }
+                        }
+                        item {
+                            AppText(
+                                text = stringResource(
+                                    R.string.config_editor_meta,
+                                    uiState.localMeta?.lastModified.asReadableTime(),
+                                    uiState.remoteMeta?.updatedAt.asReadableRemoteTime()
+                                        ?: stringResource(R.string.config_time_unknown),
+                                ),
+                                role = AppTextRole.BodySmall,
+                                color = appColor(AppColorRole.OnSurfaceVariant),
                             )
                         }
-                    }
-                    item {
-                        AppText(
-                            text = stringResource(
-                                R.string.config_editor_meta,
-                                uiState.localMeta?.lastModified.asReadableTime(),
-                                uiState.remoteMeta?.updatedAt.asReadableRemoteTime()
-                                    ?: stringResource(R.string.config_time_unknown),
-                            ),
-                            role = AppTextRole.BodySmall,
-                            color = appColor(AppColorRole.OnSurfaceVariant),
-                        )
                     }
                     uiState.remoteError?.takeIf { it.isNotBlank() }?.let { error ->
                         item {
@@ -696,7 +723,11 @@ fun ConfigurationEditor(
                                 tonalElevation = 0.dp,
                                 shape = appShape(AppShapeRole.Large),
                             ) {
-                                if (selectedContent == null) {
+                                if (miuix && selectedContent == null && uiState.isLoading) {
+                                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                                        CircularProgressIndicator()
+                                    }
+                                } else if (selectedContent == null) {
                                     WorkspaceEmptyState(
                                         title = stringResource(R.string.config_editor_empty_title),
                                         summary = stringResource(R.string.config_editor_empty_summary),
@@ -719,34 +750,47 @@ fun ConfigurationEditor(
                         Spacer(modifier = Modifier.heightIn(min = 4.dp))
                     }
                 }
-                FlowRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding(),
-                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
-                    verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
-                ) {
-                    if (uiState.isEditing) {
-                        AppSecondaryButton(
-                            text = stringResource(android.R.string.cancel),
-                            onClick = viewModel::cancelEdit,
-                        )
-                        AppPrimaryButton(
-                            text = stringResource(android.R.string.ok),
-                            onClick = viewModel::save,
-                            enabled = uiState.hasDirectory && !uiState.isSaving,
-                        )
-                    } else {
-                        AppPrimaryButton(
-                            text = stringResource(R.string.config_edit),
-                            onClick = viewModel::beginEdit,
-                            enabled = uiState.hasDirectory && (uiState.hasLocal || uiState.hasRemote),
-                        )
-                        AppSecondaryButton(
-                            text = stringResource(R.string.config_reset_remote),
-                            onClick = viewModel::resetToRemote,
-                            enabled = uiState.hasDirectory && uiState.hasRemote && !uiState.isSaving,
-                        )
+                if (miuix && !uiState.hasDirectory) {
+                    SmallTitle(
+                        text = stringResource(R.string.config_read_only_miuix),
+                        modifier = Modifier.fillMaxWidth().navigationBarsPadding(),
+                    )
+                } else {
+                    FlowRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(if (miuix) Modifier.imePadding().padding(vertical = 8.dp) else Modifier)
+                            .navigationBarsPadding(),
+                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
+                        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
+                    ) {
+                        val buttonModifier = if (miuix) Modifier.weight(1f) else Modifier
+                        if (uiState.isEditing) {
+                            AppSecondaryButton(
+                                modifier = buttonModifier,
+                                text = stringResource(android.R.string.cancel),
+                                onClick = viewModel::cancelEdit,
+                            )
+                            AppPrimaryButton(
+                                modifier = buttonModifier,
+                                text = stringResource(android.R.string.ok),
+                                onClick = viewModel::save,
+                                enabled = uiState.hasDirectory && !uiState.isSaving,
+                            )
+                        } else {
+                            AppPrimaryButton(
+                                modifier = buttonModifier,
+                                text = stringResource(R.string.config_edit),
+                                onClick = viewModel::beginEdit,
+                                enabled = uiState.hasDirectory && (uiState.hasLocal || uiState.hasRemote),
+                            )
+                            AppSecondaryButton(
+                                modifier = buttonModifier,
+                                text = stringResource(R.string.config_reset_remote),
+                                onClick = viewModel::resetToRemote,
+                                enabled = uiState.hasDirectory && uiState.hasRemote && !uiState.isSaving,
+                            )
+                        }
                     }
                 }
             }

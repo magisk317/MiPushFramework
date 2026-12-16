@@ -1,11 +1,7 @@
 package io.github.magisk317.mipush.feature.main.subpage
 
-import io.github.magisk317.uikit.scroll.uiKitScrollEndHaptic
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,12 +9,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
-import io.github.magisk317.uikit.surface.AppAlertDialog
-import io.github.magisk317.uikit.surface.AppIcon
-import io.github.magisk317.uikit.surface.AppIconButton
-import io.github.magisk317.uikit.text.AppText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,8 +31,25 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.github.magisk317.xposed.logging.XLog
+import io.github.magisk317.mipush.common.utils.Utils
+import io.github.magisk317.mipush.main.viewmodel.EventListViewModel
 import io.github.magisk317.mipush.manager.R
+import io.github.magisk317.mipush.manager.application.EventDebugJson
+import io.github.magisk317.mipush.manager.application.MockReplayOutcome
+import io.github.magisk317.uikit.scroll.uiKitScrollEndHaptic
+import io.github.magisk317.uikit.surface.AppAlertDialog
+import io.github.magisk317.uikit.surface.AppIcon
+import io.github.magisk317.uikit.surface.AppIconButton
+import io.github.magisk317.uikit.surface.DialogAction
+import io.github.magisk317.uikit.surface.DialogActionRow
+import io.github.magisk317.uikit.surface.DialogActionStyle
+import io.github.magisk317.uikit.text.AppText
+import io.github.magisk317.uikit.text.AppTextRole
+import io.github.magisk317.uikit.theme.AppColorRole
+import io.github.magisk317.uikit.theme.UiKitStyle
+import io.github.magisk317.uikit.theme.appColor
+import io.github.magisk317.uikit.theme.currentUiKitStyle
+import io.github.magisk317.xposed.logging.XLog
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -44,18 +57,13 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import io.github.magisk317.mipush.manager.application.EventDebugJson
-import io.github.magisk317.mipush.manager.application.MockReplayOutcome
-import io.github.magisk317.mipush.common.utils.Utils
-import io.github.magisk317.uikit.surface.DialogAction
-import io.github.magisk317.uikit.surface.DialogActionRow
-import io.github.magisk317.uikit.surface.DialogActionStyle
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.symbol.Symbol
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.Instant
 import java.time.ZoneId
-import io.github.magisk317.mipush.main.viewmodel.EventListViewModel
-import io.github.magisk317.uikit.text.AppTextRole
-import io.github.magisk317.uikit.theme.AppColorRole
-import io.github.magisk317.uikit.theme.appColor
 
 @Composable
 internal fun EventDetailsDialog(
@@ -146,18 +154,36 @@ internal fun EventDetailsDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AppText(
-                    stringResource(R.string.event_detail_developer_info),
-                    role = AppTextRole.Title,
-                    color = appColor(AppColorRole.OnSurface),
-                    modifier = Modifier.weight(1f),
-                )
-                AppIconButton(onClick = { viewModel.startManagePermissions(clickedEvent.packageName) }) {
-                    AppIcon(
-                        imageVector = Icons.Outlined.Info,
-                        contentDescription = stringResource(R.string.action_app_info),
-                        tint = appColor(AppColorRole.OnSurfaceVariant),
+                val title = stringResource(R.string.event_detail_developer_info)
+                val onAppInfo = { viewModel.startManagePermissions(clickedEvent.packageName) }
+                if (currentUiKitStyle() == UiKitStyle.Miuix) {
+                    top.yukonga.miuix.kmp.basic.Text(
+                        text = title,
+                        style = MiuixTheme.textStyles.title4,
+                        modifier = Modifier.weight(1f),
                     )
+                    GlassIconButton(onClick = onAppInfo) {
+                        Symbol(
+                            symbol = MiuixIcons.Symbol.Info,
+                            contentDescription = stringResource(R.string.action_app_info),
+                            modifier = Modifier.size(26.dp),
+                            tint = MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
+                } else {
+                    AppText(
+                        title,
+                        role = AppTextRole.Title,
+                        color = appColor(AppColorRole.OnSurface),
+                        modifier = Modifier.weight(1f),
+                    )
+                    AppIconButton(onClick = onAppInfo) {
+                        AppIcon(
+                            imageVector = Icons.Outlined.Info,
+                            contentDescription = stringResource(R.string.action_app_info),
+                            tint = appColor(AppColorRole.OnSurfaceVariant),
+                        )
+                    }
                 }
             }
         },
@@ -194,9 +220,12 @@ internal fun EventDetailsDialog(
                 }
             }
         },
-        modifier = Modifier
-            .padding(start = DialogScreenMargin, end = DialogScreenMargin, bottom = DialogBottomMargin)
-            .heightIn(Dp.Unspecified, targetHeight)
+        modifier = if (currentUiKitStyle() == UiKitStyle.Miuix) {
+            Modifier
+        } else {
+            Modifier.padding(start = DialogScreenMargin, end = DialogScreenMargin, bottom = DialogBottomMargin)
+                .heightIn(Dp.Unspecified, targetHeight)
+        },
     )
 }
 

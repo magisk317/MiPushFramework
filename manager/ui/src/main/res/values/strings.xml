@@ -55,14 +55,19 @@
     <string name="settings_show_all_events_summary">Include events hidden by the default list rules.</string>
     <string name="pref_color_status_bar_icon_title">Notification icons</string>
     <string name="pref_color_status_bar_icon_summary">Configure MiPush and global notification icon color policy for the status bar and notification center</string>
+    <string name="pref_color_status_bar_icon_summary_miuix">Set icon colors for the status bar and notification shade.</string>
     <string name="pref_color_status_bar_icon_mipush_title">Monochrome status bar icons</string>
     <string name="pref_color_status_bar_icon_mipush_summary">On by default: MiPush status-bar icons become white monochrome silhouettes. Turn off to keep the app\'s own colors</string>
+    <string name="pref_color_status_bar_icon_mipush_summary_miuix">Use white silhouettes for MiPush. Turn off to keep original colors.</string>
     <string name="pref_monochrome_shade_icon_title">Monochrome notification center icons</string>
     <string name="pref_monochrome_shade_icon_summary">Render notification-center app icons as single-color silhouettes tinted to the card theme. Applies to MiPush notifications and icon-pack-covered apps.</string>
+    <string name="pref_monochrome_shade_icon_summary_miuix">Match MiPush and supported app icons to the notification card color.</string>
     <string name="pref_icon_pack_third_party_title">Third-party apps</string>
     <string name="pref_icon_pack_third_party_summary">Use icon-pack glyphs for third-party app notifications. Under monochrome, an app whose own status-bar glyph is already a standard silhouette keeps it; otherwise only apps configured in the icon pack are affected and the rest keep the system\'s native rendering</string>
+    <string name="pref_icon_pack_third_party_summary_miuix">Use matching icons from the icon pack. Keep standard silhouettes.</string>
     <string name="pref_icon_pack_system_app_title">System apps</string>
     <string name="pref_icon_pack_system_app_summary">Use icon-pack glyphs for system app notifications. Only apps configured in the icon pack are affected; all others keep the system\'s native rendering</string>
+    <string name="pref_icon_pack_system_app_summary_miuix">Replace system icons only when the icon pack has a match.</string>
     <string name="settings_switch_enabled_feedback">%1$s enabled</string>
     <string name="settings_switch_disabled_feedback">%1$s disabled</string>
     <string name="settings_runtime_preference_update_failed">Could not update %1$s. Check that the push service is connected.</string>
@@ -78,6 +83,9 @@
     <string name="fail">Fail</string>
     <string name="apply">Apply</string>
     <string name="retry">Retry</string>
+    <string name="app_list_no_matches">No matching apps</string>
+    <string name="events_no_matches">No matching events</string>
+    <string name="list_no_matches_summary">Try a different search or change the filters.</string>
     <string name="app_list_unavailable_title">Application list unavailable</string>
     <string name="app_list_unavailable_runtime_missing">The XMSF runtime is not installed or cannot be reached.</string>
     <string name="app_list_unavailable_permission_denied">The manager is not authorized to read the XMSF runtime application list.</string>
@@ -112,6 +120,7 @@
     <string name="icon_library_retry">Retry</string>
     <string name="icon_library_load_more">Load more</string>
     <string name="icon_library_loaded_all">All icons loaded</string>
+    <string name="icon_library_empty_summary">The icon library is empty.</string>
     <string name="icon_item_updated">Updated: %1$s</string>
     <string name="icon_item_overlay">overlay</string>
     <string name="config_import_dialog_title">Local import</string>
@@ -173,9 +182,11 @@ Please grant the <b>Run in the background or wake up</b> permissions.
 
     <string name="wizard_title_stats_permission">Usage stats</string>
     <string name="wizard_title_stats_permission_text">Enable Usage Stats foreground detection. Either this or Accessibility mode is enough to detect whether an app is in the foreground.</string>
+    <string name="wizard_title_stats_permission_text_miuix">Detect the foreground app using usage data.</string>
 
     <string name="wizard_title_accessibility_permission">Accessibility foreground detection</string>
     <string name="wizard_title_accessibility_text">Enable Accessibility foreground detection. Either this or Usage Stats is enough; it is more compatible but may be less efficient.</string>
+    <string name="wizard_title_accessibility_text_miuix">An alternative to usage access. Only one is needed.</string>
 
     <string name="wizard_title_root_permission">Root access</string>
     <string name="wizard_title_root_permission_text">Root is scoped to each Android user and app. Grant XMSF in the current space for runtime operations; MiPush Manager is shown separately.</string>
@@ -189,8 +200,10 @@ Please grant the <b>Run in the background or wake up</b> permissions.
     <string name="wizard_root_space_other">Current space: User %1$d</string>
     <string name="wizard_root_manager_title">MiPush Manager</string>
     <string name="wizard_root_manager_summary">Optional for the current implementation; kept separate for manager-local operations.</string>
+    <string name="wizard_root_manager_summary_miuix">Optional for local management tasks.</string>
     <string name="wizard_root_runtime_title">XMSF push service</string>
     <string name="wizard_root_runtime_summary">Required for runtime commands in this Android user.</string>
+    <string name="wizard_root_runtime_summary_miuix">Run push service commands for this user.</string>
     <string name="wizard_root_status_granted">Granted</string>
     <string name="wizard_root_status_not_granted">Not granted</string>
     <string name="wizard_root_status_unavailable">Unavailable</string>
@@ -198,13 +211,17 @@ Please grant the <b>Run in the background or wake up</b> permissions.
 
     <string name="wizard_title_alert_window_permission">Display over other apps</string>
     <string name="wizard_title_alert_window_text">You need to grant \"Display over other apps\" permission or you will not be able to auto open app by configuration.</string>
+    <string name="wizard_title_alert_window_text_miuix">Open apps automatically when a rule requests it.</string>
 
     <string name="wizard_title_ignore_battery_optimizations_permission">XMSF battery optimization exemption</string>
     <string name="wizard_title_ignore_battery_optimizations_text">Add com.xiaomi.xmsf (XMSF) to the battery optimization whitelist so the push connection can remain active with the screen off.</string>
+    <string name="wizard_title_ignore_battery_optimizations_text_miuix">Keep the push connection active when the screen is off.</string>
     <string name="wizard_title_notification_permission">Notification Permission</string>
     <string name="wizard_title_notification_text">You need to grant \"Notification\" permission to receive push notifications on Android 13+.</string>
+    <string name="wizard_title_notification_text_miuix">Show push notifications on Android 13 and later.</string>
     <string name="wizard_title_live_update_permission">Live Update publishing</string>
     <string name="wizard_title_live_update_text">Allow XMSF to publish Android Live Update notifications for target apps. Requires Android 16+ and Root access.</string>
+    <string name="wizard_title_live_update_text_miuix">Publish Live Updates on Android 16 and later. Requires root.</string>
     <string name="wizard_title_doze_whitelist">Ignore battery optimization</string>
     <string name="wizard_descr_doze_whitelist">Add MiPushFramework to battery optimization whitelist.</string>
     <string name="wizard_title_finish_button">Start the journey</string>
@@ -322,8 +339,10 @@ Please grant the <b>Run in the background or wake up</b> permissions.
     <string name="connection_status_section_module">Module hooks</string>
     <string name="connection_status_module_notification_hook">Notification takeover</string>
     <string name="connection_status_module_notification_hook_summary">NotificationManagerEx is hooked, so the system posts notifications as the target app.</string>
+    <string name="connection_status_module_notification_hook_summary_miuix">Post notifications on behalf of the target app.</string>
     <string name="connection_status_module_identity_hook">Identity bridge</string>
     <string name="connection_status_module_identity_hook_summary">NotificationIdentityBridge is hooked, so channel identity resolves against the target app.</string>
+    <string name="connection_status_module_identity_hook_summary_miuix">Use the target app’s identity for notification channels.</string>
     <string name="connection_status_module_hooked">Active</string>
     <string name="connection_status_module_not_hooked">Inactive</string>
     <string name="connection_status_section_server">Server</string>
@@ -562,9 +581,11 @@ This could be the application doing a reverse registration, or the registration 
     <string name="settings_dual_app_primary_user_only_summary">Dual-app installation is managed from the primary space (User 0). This clone only shows its own runtime status.</string>
     <string name="pref_theme_details_title">Theme details</string>
     <string name="pref_theme_details_summary">Palette, blur, accent, and layout options</string>
+    <string name="pref_theme_details_summary_miuix">Interface style, language and colors</string>
     <string name="pref_choose_theme_title">Theme</string>
     <string name="pref_choose_theme_summary">Follow System, Light, Dark or Pure Black</string>
     <string name="pref_ui_kit_style_title">UI style</string>
+    <string name="pref_ui_kit_style_summary">Choose the interface style.</string>
     <string name="pref_layout_scale_title">Page layout scale</string>
     <string name="layout_scale_compact">Compact</string>
     <string name="layout_scale_standard">Standard</string>
@@ -572,16 +593,20 @@ This could be the application doing a reverse registration, or the registration 
     <string name="ui_kit_style_expressive">Expressive</string>
     <string name="ui_kit_style_miuix">Miuix</string>
     <string name="theme_follow_system">Automatic (Follow System)</string>
+    <string name="theme_follow_system_miuix">Follow system</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="theme_black">Pure Black</string>
     <string name="pref_dynamic_color_title">Dynamic colors</string>
     <string name="pref_monet_title">Monet palette</string>
     <string name="pref_monet_summary">Generate a complete Material color palette from the selected seed and style.</string>
+    <string name="pref_monet_summary_miuix">Match the app colors to your accent.</string>
     <string name="pref_palette_style_title">Palette style</string>
     <string name="pref_color_spec_title">Color specification</string>
     <string name="pref_surface_blur_title">Surface blur</string>
+    <string name="pref_surface_blur_title_miuix">Background blur</string>
     <string name="pref_surface_blur_summary">Blur shared UI surfaces when the device supports RuntimeShader; otherwise use a stable translucent surface.</string>
+    <string name="pref_surface_blur_summary_miuix">Blur content behind controls on supported devices.</string>
     <string name="palette_style_tonal_spot">Tonal Spot</string>
     <string name="palette_style_neutral">Neutral</string>
     <string name="palette_style_vibrant">Vibrant</string>
@@ -594,16 +619,21 @@ This could be the application doing a reverse registration, or the registration 
     <string name="color_spec_2021">Material 3 / 2021</string>
     <string name="color_spec_2025">Material 3 / 2025</string>
     <string name="pref_dynamic_color_summary">Use the system color palette when no fixed accent is selected.</string>
+    <string name="pref_dynamic_color_summary_miuix">Use wallpaper colors with the system accent.</string>
     <string name="pref_accent_color_title">Accent color</string>
     <string name="pref_floating_bottom_bar_title">Floating navigation bar</string>
     <string name="pref_floating_bottom_bar_summary">Lift the compact navigation bar above the content.</string>
-    <string name="pref_floating_bottom_bar_summary_miuix">Lift the compact navigation bar above the content. Liquid glass is exclusive to the Miuix style; the Expressive floating bar keeps a translucent surface.</string>
+    <string name="pref_floating_bottom_bar_summary_miuix">Float the navigation bar above the page.</string>
     <string name="pref_bottom_bar_blur_title">Liquid glass</string>
     <string name="pref_bottom_bar_blur_summary">Refractive blur, gravity-tracked highlights and a drag-follow indicator on the floating bar (Android 13+).</string>
+    <string name="pref_bottom_bar_blur_summary_miuix">Add refraction and moving highlights on Android 13 or later.</string>
     <string name="pref_bottom_bar_backdrop_title">Navigation backdrop capture</string>
+    <string name="pref_bottom_bar_backdrop_title_miuix">Navigation bar blur</string>
     <string name="pref_bottom_bar_backdrop_summary">Capture the page behind the floating bar for a static liquid-glass effect when supported.</string>
+    <string name="pref_bottom_bar_backdrop_summary_miuix">Blur the page behind the floating bar.</string>
     <string name="pref_navigation_badges_title">Navigation badges</string>
     <string name="pref_navigation_badges_summary">Show badges when a navigation item provides a meaningful status.</string>
+    <string name="pref_navigation_badges_summary_miuix">Show status badges on navigation icons.</string>
     <string name="accent_system">System dynamic</string>
     <string name="accent_blue">Blue</string>
     <string name="accent_purple">Purple</string>
@@ -826,6 +856,7 @@ This could be the application doing a reverse registration, or the registration 
     <string name="wizard_section_optional">Optional</string>
     <string name="wizard_action_grant_all">Grant all silently</string>
     <string name="wizard_action_enter_app">Enter app</string>
+    <string name="wizard_system_permissions">System permissions</string>
     <string name="wizard_report_title">Permission status</string>
     <string name="wizard_report_granted">%1$d of %2$d requirements ready</string>
     <string name="wizard_report_missing">%1$d still missing; push delivery can stay broken until they are granted.</string>
@@ -882,5 +913,23 @@ This could be the application doing a reverse registration, or the registration 
     <string name="cloud_backup_restore_confirm_title">Restore cloud backup?</string>
     <string name="cloud_backup_restore_confirm_message">Existing local settings will be replaced by the selected backup.</string>
     <string name="cloud_backup_restore_confirm_action">Restore</string>
+    <string name="connection_status_session">XMPP connection</string>
+    <string name="connection_status_section_miuix">Service status</string>
+    <string name="wizard_status_covered">Covered</string>
+    <string name="connection_status_state_idle">Idle</string>
+    <string name="connection_status_state_disconnecting">Disconnecting</string>
+    <string name="icon_category_games">Games</string>
+    <string name="icon_search_placeholder">Search apps or packages</string>
+    <string name="config_remote_unavailable_miuix">Couldn’t load remote configurations</string>
+    <string name="config_manage_miuix">Sources and sync</string>
+    <string name="config_files_miuix">Files</string>
+    <string name="config_icons_miuix">Icon library</string>
+    <string name="config_rate_limit_miuix">The source has reached its request limit. Try again later.</string>
+    <string name="settings_notifications_miuix">Notifications</string>
+    <string name="settings_log_updates_miuix">Logs and updates</string>
+    <string name="settings_notifications_summary_miuix">Icons, Super Island and focus notifications</string>
+    <string name="settings_integration_summary_miuix">XMPP server, keep-alive, freezing and dual apps</string>
+    <string name="wizard_action_done_miuix">Done</string>
+    <string name="config_read_only_miuix">To edit, choose a local directory under Sources and sync.</string>
 </resources>
 

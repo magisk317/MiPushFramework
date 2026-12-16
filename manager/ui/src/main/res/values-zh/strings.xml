@@ -73,14 +73,19 @@
     <string name="settings_show_all_events_summary">包含默认规则隐藏的事件记录。</string>
     <string name="pref_color_status_bar_icon_title">通知图标</string>
     <string name="pref_color_status_bar_icon_summary">配置 MiPush 与全局通知图标颜色策略（状态栏、通知中心）</string>
+    <string name="pref_color_status_bar_icon_summary_miuix">设置状态栏和通知栏的图标颜色。</string>
     <string name="pref_color_status_bar_icon_mipush_title">状态栏单色图标</string>
     <string name="pref_color_status_bar_icon_mipush_summary">默认开启：MiPush 通知的状态栏图标统一为白色单色剪影；关闭则保留应用原本的颜色</string>
+    <string name="pref_color_status_bar_icon_mipush_summary_miuix">将小米推送的状态栏图标显示为白色剪影，关闭后保留原色。</string>
     <string name="pref_monochrome_shade_icon_title">通知中心单色图标</string>
     <string name="pref_monochrome_shade_icon_summary">通知中心的应用图标渲染为单色剪影，并按卡片明暗主题着色。仅对 MiPush 通知和图标包覆盖的应用生效。</string>
+    <string name="pref_monochrome_shade_icon_summary_miuix">让小米推送和图标包支持的应用图标跟随通知卡片配色。</string>
     <string name="pref_icon_pack_third_party_title">三方应用</string>
     <string name="pref_icon_pack_third_party_summary">三方应用通知改用图标包图标。单色模式下，状态栏图标本身就是标准单色剪影的应用会保留自己的图标；其余仅对图标包内配置的应用生效，其它应用保持系统原生渲染</string>
+    <string name="pref_icon_pack_third_party_summary_miuix">仅替换图标包已适配的应用，保留符合规范的单色图标。</string>
     <string name="pref_icon_pack_system_app_title">系统应用</string>
     <string name="pref_icon_pack_system_app_summary">系统应用通知改用图标包图标。仅对图标包内配置的应用生效，其余应用保持系统原生渲染</string>
+    <string name="pref_icon_pack_system_app_summary_miuix">仅替换图标包已适配的系统应用图标。</string>
     <string name="settings_switch_enabled_feedback">%1$s：已开启</string>
     <string name="settings_switch_disabled_feedback">%1$s：已关闭</string>
     <string name="settings_runtime_preference_update_failed">无法更新%1$s，请确认推送服务已连接</string>
@@ -95,6 +100,9 @@
 
     <!-- Preference -->
     <string name="retry">重试</string>
+    <string name="app_list_no_matches">未找到匹配的应用</string>
+    <string name="events_no_matches">未找到匹配的记录</string>
+    <string name="list_no_matches_summary">试试其他关键词或调整筛选条件。</string>
     <string name="app_list_unavailable_title">应用列表不可用</string>
     <string name="app_list_unavailable_runtime_missing">未安装 XMSF 运行时，或当前无法访问。</string>
     <string name="app_list_unavailable_permission_denied">管理器没有读取 XMSF 运行时应用列表的授权。</string>
@@ -129,6 +137,7 @@
     <string name="icon_library_retry">重试</string>
     <string name="icon_library_load_more">加载更多</string>
     <string name="icon_library_loaded_all">已加载全部图标</string>
+    <string name="icon_library_empty_summary">图标库为空。</string>
     <string name="icon_item_updated">更新：%1$s</string>
     <string name="icon_item_overlay">叠加</string>
     <string name="config_import_dialog_title">本地导入</string>
@@ -190,9 +199,11 @@
 
     <string name="wizard_title_stats_permission">使用情况统计</string>
     <string name="wizard_title_stats_permission_text">启用“使用情况”前台检测。与“辅助模式”二选一即可，用于判断应用是否在前台。</string>
+    <string name="wizard_title_stats_permission_text_miuix">通过使用情况识别前台应用。</string>
 
     <string name="wizard_title_accessibility_permission">辅助模式前台检测</string>
     <string name="wizard_title_accessibility_text">启用辅助模式前台检测。与“使用情况统计”二选一即可，兼容性更好但性能稍差。</string>
+    <string name="wizard_title_accessibility_text_miuix">与使用情况访问二选一，用于识别前台应用。</string>
 
     <string name="wizard_title_root_permission">Root 权限</string>
     <string name="wizard_title_root_permission_text">Root 按 Android 用户和应用分别授权。当前空间的运行时操作需要授权 XMSF，MiPush 管理器状态单独显示。</string>
@@ -206,8 +217,10 @@
     <string name="wizard_root_space_other">当前空间：User %1$d</string>
     <string name="wizard_root_manager_title">MiPush 管理器</string>
     <string name="wizard_root_manager_summary">当前实现中为可选项，管理器本地 Root 操作独立使用。</string>
+    <string name="wizard_root_manager_summary_miuix">用于管理器本地操作，可选。</string>
     <string name="wizard_root_runtime_title">XMSF 推送服务</string>
     <string name="wizard_root_runtime_summary">当前 Android 用户中的运行时命令需要此授权。</string>
+    <string name="wizard_root_runtime_summary_miuix">为当前用户执行推送服务命令。</string>
     <string name="wizard_root_status_granted">已授权</string>
     <string name="wizard_root_status_not_granted">未授权</string>
     <string name="wizard_root_status_unavailable">不可用</string>
@@ -215,9 +228,11 @@
 
     <string name="wizard_title_alert_window_permission">显示在其他应用上层</string>
     <string name="wizard_title_alert_window_text">您需要授予“显示在其他应用上层”权限，否则您无法通过配置自动调起应用。</string>
+    <string name="wizard_title_alert_window_text_miuix">允许按配置规则自动打开应用。</string>
 
     <string name="wizard_title_live_update_permission">实时动态通知发布</string>
     <string name="wizard_title_live_update_text">允许 XMSF 以目标应用身份发布 Android 实时动态通知。仅 Android 16 及以上版本需要，并需要 Root 权限。</string>
+    <string name="wizard_title_live_update_text_miuix">在 Android 16 及以上版本发布实时通知，需要 root。</string>
     <string name="wizard_descr_finish">大功告成！本软件已准备就绪。</string>
     <string name="status_ok">成功</string>
     <string name="wizard_title_finish_button">开启推送之旅</string>
@@ -286,8 +301,10 @@
     <string name="connection_status_section_module">模块挂钩</string>
     <string name="connection_status_module_notification_hook">通知接管</string>
     <string name="connection_status_module_notification_hook_summary">NotificationManagerEx 已挂钩，系统以目标应用身份发送通知。</string>
+    <string name="connection_status_module_notification_hook_summary_miuix">以目标应用的身份发送通知。</string>
     <string name="connection_status_module_identity_hook">身份桥</string>
     <string name="connection_status_module_identity_hook_summary">NotificationIdentityBridge 已挂钩，渠道身份按目标应用解析。</string>
+    <string name="connection_status_module_identity_hook_summary_miuix">使用目标应用的身份管理通知渠道。</string>
     <string name="connection_status_module_hooked">已生效</string>
     <string name="connection_status_module_not_hooked">未生效</string>
     <string name="connection_status_section_server">服务器</string>
@@ -545,9 +562,11 @@
     <string name="settings_dual_app_primary_user_only_summary">双开安装由主空间（User 0）管理；当前分身只显示自身运行状态。</string>
     <string name="pref_theme_details_title">主题详情</string>
     <string name="pref_theme_details_summary">调色板、模糊、强调色与布局选项</string>
+    <string name="pref_theme_details_summary_miuix">界面风格、语言与配色</string>
     <string name="pref_choose_theme_title">主题</string>
     <string name="pref_choose_theme_summary">跟随系统、浅色、深色或纯黑</string>
     <string name="pref_ui_kit_style_title">界面风格</string>
+    <string name="pref_ui_kit_style_summary">选择应用的界面风格。</string>
     <string name="pref_layout_scale_title">页面布局缩放</string>
     <string name="layout_scale_compact">紧凑</string>
     <string name="layout_scale_standard">标准</string>
@@ -555,16 +574,20 @@
     <string name="ui_kit_style_expressive">Expressive</string>
     <string name="ui_kit_style_miuix">Miuix</string>
     <string name="theme_follow_system">自动（跟随系统）</string>
+    <string name="theme_follow_system_miuix">跟随系统</string>
     <string name="theme_light">浅色</string>
     <string name="theme_dark">深色</string>
     <string name="theme_black">纯黑</string>
     <string name="pref_dynamic_color_title">动态取色</string>
     <string name="pref_monet_title">Monet 调色板</string>
     <string name="pref_monet_summary">根据种子颜色和样式生成完整的 Material 调色板。</string>
+    <string name="pref_monet_summary_miuix">根据强调色生成整套应用配色。</string>
     <string name="pref_palette_style_title">调色板样式</string>
     <string name="pref_color_spec_title">颜色规范</string>
     <string name="pref_surface_blur_title">表面模糊</string>
+    <string name="pref_surface_blur_title_miuix">背景模糊</string>
     <string name="pref_surface_blur_summary">设备支持 RuntimeShader 时模糊共享 UI 表面，否则使用稳定的半透明表面。</string>
+    <string name="pref_surface_blur_summary_miuix">在支持的设备上模糊控件背后的内容。</string>
     <string name="palette_style_tonal_spot">Tonal Spot</string>
     <string name="palette_style_neutral">Neutral</string>
     <string name="palette_style_vibrant">Vibrant</string>
@@ -577,16 +600,21 @@
     <string name="color_spec_2021">Material 3 / 2021</string>
     <string name="color_spec_2025">Material 3 / 2025</string>
     <string name="pref_dynamic_color_summary">未选择固定强调色时，使用系统调色板。</string>
+    <string name="pref_dynamic_color_summary_miuix">选择系统强调色时，从壁纸中取色。</string>
     <string name="pref_accent_color_title">强调色</string>
     <string name="pref_floating_bottom_bar_title">悬浮导航栏</string>
     <string name="pref_floating_bottom_bar_summary">让紧凑导航栏悬浮在内容上方。</string>
-    <string name="pref_floating_bottom_bar_summary_miuix">让紧凑导航栏悬浮在内容上方。液态玻璃为 Miuix 风格专属，Expressive 悬浮栏使用半透明表面。</string>
+    <string name="pref_floating_bottom_bar_summary_miuix">让导航栏悬浮在页面上方。</string>
     <string name="pref_bottom_bar_blur_title">液态玻璃</string>
     <string name="pref_bottom_bar_blur_summary">悬浮导航栏的折射模糊、随重力高光与拖拽指示器（需 Android 13+）。</string>
+    <string name="pref_bottom_bar_blur_summary_miuix">在 Android 13 及以上版本显示折射和动态高光。</string>
     <string name="pref_bottom_bar_backdrop_title">导航栏背景捕获</string>
+    <string name="pref_bottom_bar_backdrop_title_miuix">导航栏背景模糊</string>
     <string name="pref_bottom_bar_backdrop_summary">在设备支持时捕获悬浮栏下方页面，呈现静态液态玻璃效果。</string>
+    <string name="pref_bottom_bar_backdrop_summary_miuix">模糊悬浮导航栏背后的页面内容。</string>
     <string name="pref_navigation_badges_title">导航角标</string>
     <string name="pref_navigation_badges_summary">仅当导航项提供明确状态时显示角标。</string>
+    <string name="pref_navigation_badges_summary_miuix">在导航图标上显示状态角标。</string>
     <string name="accent_system">系统动态色</string>
     <string name="accent_blue">蓝色</string>
     <string name="accent_purple">紫色</string>
@@ -689,8 +717,10 @@
     <string name="notification_channels_group_summary">检查这一组通知渠道，并继续钻取具体 channel 的行为差异。</string>
     <string name="wizard_title_ignore_battery_optimizations_permission">XMSF 电池优化豁免</string>
     <string name="wizard_title_ignore_battery_optimizations_text">请将 com.xiaomi.xmsf（XMSF）加入电池优化白名单，否则灭屏后可能无法维持推送连接。</string>
+    <string name="wizard_title_ignore_battery_optimizations_text_miuix">允许推送服务在息屏后保持连接。</string>
     <string name="wizard_title_notification_permission">通知权限</string>
     <string name="wizard_title_notification_text">您需要授予“通知”权限，以便在 Android 13+ 上接收推送通知。</string>
+    <string name="wizard_title_notification_text_miuix">在 Android 13 及以上版本显示推送通知。</string>
     <string name="permission_notifications_denied">请授予通知权限以测试此功能。</string>
     <string-array name="theme_mode_entries">
         <item>@string/theme_follow_system</item>
@@ -812,6 +842,7 @@
     <string name="wizard_section_optional">可选</string>
     <string name="wizard_action_grant_all">全部静默授权</string>
     <string name="wizard_action_enter_app">进入应用</string>
+    <string name="wizard_system_permissions">系统权限</string>
     <string name="wizard_report_title">权限状态</string>
     <string name="wizard_report_granted">已就绪 %1$d / %2$d 项</string>
     <string name="wizard_report_missing">仍有 %1$d 项缺失，未处理时推送可能不可用。</string>
@@ -871,5 +902,23 @@
     <string name="app_detail_native_live_update">&#x539F;&#x751F; Live Update&#xFF08;&#x5B9E;&#x9A8C;&#xFF09;</string>
     <string name="app_detail_native_live_update_summary">&#x5C06;&#x6B64;&#x5E94;&#x7528;&#x7684; MIUI &#x7126;&#x70B9;&#x901A;&#x77E5;&#x8F6C;&#x6362;&#x4E3A; Android Live Update&#x5E76;&#x8BF7;&#x6C42;&#x63D0;&#x5347;&#x663E;&#x793A;&#x3002;&#x9700; Android 16 QPR1 &#x6216;&#x66F4;&#x9AD8;&#x7248;&#x672C;&#xFF1B;&#x4E0D;&#x517C;&#x5BB9;&#x7684;&#x901A;&#x77E5;&#x4FDD;&#x6301;&#x539F;&#x6837;&#x3002;</string>
     <string name="app_detail_native_live_update_failed">&#x65E0;&#x6CD5;&#x66F4;&#x65B0;&#x539F;&#x751F; Live Update&#xFF0C;&#x8FD0;&#x884C;&#x65F6;&#x53EF;&#x80FD;&#x9700;&#x8981;&#x5347;&#x7EA7;&#x3002;</string>
+    <string name="connection_status_session">XMPP 连接</string>
+    <string name="connection_status_section_miuix">服务状态</string>
+    <string name="wizard_status_covered">已满足</string>
+    <string name="connection_status_state_idle">空闲</string>
+    <string name="connection_status_state_disconnecting">正在断开</string>
+    <string name="icon_category_games">游戏</string>
+    <string name="icon_search_placeholder">搜索应用或包名</string>
+    <string name="config_remote_unavailable_miuix">无法获取远程配置</string>
+    <string name="config_manage_miuix">来源与同步</string>
+    <string name="config_files_miuix">配置文件</string>
+    <string name="config_icons_miuix">图标库</string>
+    <string name="config_rate_limit_miuix">配置源请求次数已达上限，请稍后再试。</string>
+    <string name="settings_notifications_miuix">通知设置</string>
+    <string name="settings_log_updates_miuix">日志与更新</string>
+    <string name="settings_notifications_summary_miuix">通知图标、超级岛与焦点通知</string>
+    <string name="settings_integration_summary_miuix">XMPP 服务器、保活、冻结与双开</string>
+    <string name="wizard_action_done_miuix">完成</string>
+    <string name="config_read_only_miuix">如需编辑，请先在“来源与同步”中选择本地目录。</string>
 </resources>
 

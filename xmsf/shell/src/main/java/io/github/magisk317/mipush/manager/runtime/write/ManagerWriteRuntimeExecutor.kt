@@ -69,9 +69,6 @@ class ManagerWriteRuntimeExecutor(
     private val idempotencyStore: ManagerWriteIdempotencyStore = ManagerWriteIdempotencyStore(),
 ) {
 
-    private companion object {
-        const val ICON_LIBRARY_PAGE_SIZE = 200
-    }
     constructor(context: Context) : this(
         context = context,
         preferenceRepository = AppDependencies.get(context),
@@ -266,7 +263,7 @@ class ManagerWriteRuntimeExecutor(
         runCatching {
             val offset = request.intArgument.coerceAtLeast(0)
             val configurations = Global.iconConfigurations()
-            val entries = configurations.libraryPage(context, offset, ICON_LIBRARY_PAGE_SIZE)
+            val entries = configurations.libraryPage(context, offset, ManagerProtocol.ICON_LIBRARY_PAGE_SIZE)
             val encoded = configurations.encodeLibraryPage(entries)
             logI("IconConfigurations: libraryPage reply offset=$offset page=${entries.size} payloadLen=${encoded.length} head=${encoded.take(120)}")
             "${ManagerProtocol.WRITE_DETAIL_ICON_LIBRARY_PAGE_OK}|$encoded"

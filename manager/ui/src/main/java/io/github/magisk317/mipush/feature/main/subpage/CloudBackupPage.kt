@@ -35,7 +35,7 @@ fun CloudBackupPage(
     val snackbarHostState = remember { AppSnackbarHostState() }
     var pendingRestoreId by remember { mutableStateOf<String?>(null) }
 
-    val body: @Composable (PaddingValues, Modifier) -> Unit = { listPadding, _ ->
+    val body: @Composable (PaddingValues, Modifier) -> Unit = { listPadding, scrollModifier ->
         CompositionLocalProvider(LocalSnackbarHostState provides snackbarHostState) {
             CloudBackupPanel(
                 state = state,
@@ -44,6 +44,7 @@ fun CloudBackupPage(
                 ),
                 modifier = Modifier
                     .fillMaxSize()
+                    .then(if (currentUiKitStyle() == UiKitStyle.Miuix) scrollModifier else Modifier)
                     .padding(top = listPadding.calculateTopPadding()),
             )
         }

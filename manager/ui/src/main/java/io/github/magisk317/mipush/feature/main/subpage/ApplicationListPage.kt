@@ -1,28 +1,23 @@
 package io.github.magisk317.mipush.feature.main.subpage
 
-import io.github.magisk317.uikit.surface.AppBadge
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import io.github.magisk317.uikit.surface.AppHorizontalDivider
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Settings
-import io.github.magisk317.uikit.surface.AppIcon
-import io.github.magisk317.uikit.surface.AppIconButton
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import io.github.magisk317.uikit.surface.AppTopBar
-import io.github.magisk317.uikit.surface.AppTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
@@ -41,45 +36,46 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import io.github.magisk317.mipush.manager.R
-import io.github.magisk317.mipush.main.viewmodel.ApplicationListViewModel
-import io.github.magisk317.mipush.manager.application.ApplicationReadStatus
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import io.github.magisk317.mipush.manager.application.ManagerApplication
-import androidx.compose.ui.res.stringResource
-import io.github.magisk317.uikit.scroll.ScrollChromeState
-import io.github.magisk317.mipush.feature.main.RegistrationStateStyle
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import io.github.magisk317.uikit.surface.AppIconImage
+import io.github.magisk317.mipush.feature.main.RegistrationStateStyle
 import io.github.magisk317.mipush.feature.ui.component.RefreshableLazyColumn
+import io.github.magisk317.mipush.main.viewmodel.ApplicationListViewModel
+import io.github.magisk317.mipush.manager.R
+import io.github.magisk317.mipush.manager.application.ApplicationReadStatus
+import io.github.magisk317.mipush.manager.application.ManagerApplication
+import io.github.magisk317.uikit.preference.StateSwitchItem
+import io.github.magisk317.uikit.scroll.ScrollChromeState
+import io.github.magisk317.uikit.surface.AppBadge
+import io.github.magisk317.uikit.surface.AppBottomSheet
+import io.github.magisk317.uikit.surface.AppHorizontalDivider
+import io.github.magisk317.uikit.surface.AppIcon
+import io.github.magisk317.uikit.surface.AppIconButton
+import io.github.magisk317.uikit.surface.AppIconImage
+import io.github.magisk317.uikit.surface.AppSurface
+import io.github.magisk317.uikit.surface.AppTextButton
+import io.github.magisk317.uikit.surface.AppTopBar
 import io.github.magisk317.uikit.surface.InfoPill
-import io.github.magisk317.uikit.theme.spacing
-import io.github.magisk317.uikit.theme.AppShapeRole
-import io.github.magisk317.uikit.theme.appShape
+import io.github.magisk317.uikit.surface.SearchOverlayState
 import io.github.magisk317.uikit.surface.WorkspaceListItem
 import io.github.magisk317.uikit.surface.rememberSearchOverlayState
-import io.github.magisk317.uikit.surface.SearchOverlayState
-import io.github.magisk317.uikit.theme.UiKitStyle
-import io.github.magisk317.uikit.theme.currentUiKitStyle
-import io.github.magisk317.uikit.surface.AppBottomSheet
-import io.github.magisk317.uikit.preference.StateSwitchItem
-import org.koin.compose.viewmodel.koinViewModel
 import io.github.magisk317.uikit.text.AppText
 import io.github.magisk317.uikit.text.AppTextRole
-import io.github.magisk317.uikit.surface.AppSurface
 import io.github.magisk317.uikit.theme.AppColorRole
+import io.github.magisk317.uikit.theme.AppShapeRole
+import io.github.magisk317.uikit.theme.UiKitStyle
 import io.github.magisk317.uikit.theme.appColor
+import io.github.magisk317.uikit.theme.appShape
+import io.github.magisk317.uikit.theme.currentUiKitStyle
+import io.github.magisk317.uikit.theme.spacing
+import org.koin.compose.viewmodel.koinViewModel
 
 @Immutable
 data class AppInfoForDisplay(
@@ -104,15 +100,12 @@ fun ApplicationList(
     val itemsInfo by listViewModel.itemsInfo.collectAsState()
     val stats by listViewModel.stats.collectAsState()
     val unavailableStatus by listViewModel.unavailableStatus.collectAsState()
-    val showSystemApps by listViewModel.showSystemApps.collectAsState()
+    val showSystemApps = listViewModel.showSystemApps.collectAsState().value ?: false
     val context = LocalContext.current
     var showListSettingsSheet by rememberSaveable { mutableStateOf(false) }
 
-    var currentQuery by rememberSaveable(query) { mutableStateOf(query) }
-    val searchState = rememberSearchOverlayState(
-        initialQuery = query,
-        onSearchChange = { currentQuery = it },
-    )
+    val searchState = rememberSearchOverlayState(query)
+    val currentQuery = searchState.query
 
     // Auto-load only when cache miss (first enter / search / filter / external refreshSignal).
     // Tab re-enter with same query+filter and non-empty VM cache skips IO; pull-to-refresh always loads.
@@ -152,42 +145,23 @@ fun ApplicationList(
             isNeedRefresh = false
             return@LaunchedEffect
         }
-        listViewModel.loadApplications(currentQuery, filterMode) {
-            handledRefreshSignal = refreshSignal
-            isNeedRefresh = false
-        }
-    }
-
-    val refreshScope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
-    DisposableEffect(Unit) {
-        onDispose {
-            refreshScope.cancel()
+        listViewModel.loadApplications(currentQuery, filterMode).invokeOnCompletion { error ->
+            if (error == null) {
+                handledRefreshSignal = refreshSignal
+                isNeedRefresh = false
+            }
         }
     }
 
     val onRefresh: (onRefreshed: () -> Unit) -> Unit = { onRefreshed ->
-        listViewModel.loadApplications(currentQuery, filterMode) {
-            handledRefreshSignal = refreshSignal
+        listViewModel.loadApplications(currentQuery, filterMode).invokeOnCompletion { error ->
+            if (error == null) handledRefreshSignal = refreshSignal
             isNeedRefresh = false
             onRefreshed()
         }
     }
 
-    fun closeSearch() {
-        searchState.close()
-        // The query reset must also replace the ViewModel snapshot. Relying
-        // only on the LaunchedEffect below can leave the filtered snapshot
-        // visible when a query-scoped cache is already considered loaded.
-        listViewModel.loadApplications(
-            query = "",
-            filterMode = filterMode,
-            includeSystemApps = showSystemApps,
-        )
-    }
-
-    BackHandler(enabled = searchState.expanded) {
-        closeSearch()
-    }
+    BackHandler(enabled = searchState.expanded, onBack = searchState::close)
 
     LaunchedEffect(isActive) {
         if (!isActive) {
@@ -198,6 +172,7 @@ fun ApplicationList(
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val scrollScope = rememberCoroutineScope()
 
+    val style = currentUiKitStyle()
     val body: @Composable (PaddingValues, AppRowStyle) -> Unit = { listPadding, rowStyle ->
                 key(currentQuery, filterMode, refreshSignal, showSystemApps) {
                     RefreshableLazyColumn(
@@ -222,6 +197,16 @@ fun ApplicationList(
                                 )
                             }
                         }
+                        if (style == UiKitStyle.Miuix && unavailableStatus == null && items.res.isEmpty() &&
+                            (currentQuery.isNotBlank() || items.totalPkg > 0)
+                        ) {
+                            item(key = "application-list-empty") {
+                                MiuixListMessage(
+                                    title = stringResource(R.string.app_list_no_matches),
+                                    summary = stringResource(R.string.list_no_matches_summary),
+                                )
+                            }
+                        }
                         items(items.res, { it.packageName }) {
                             rowStyle.wrap {
                                 ApplicationItem(it, onAppClick, itemsInfo, showDivider = rowStyle.divider)
@@ -240,16 +225,16 @@ fun ApplicationList(
     )
     val actions = ApplicationListActions(
         onSettingsClick = { showListSettingsSheet = true },
-        onCloseSearch = { closeSearch() },
+        onCloseSearch = searchState::close,
     )
 
-    when (currentUiKitStyle()) {
+    when (style) {
         UiKitStyle.Miuix -> ApplicationListMiuix(
+            onShowSystemAppsChange = listViewModel::setShowSystemApps,
             state = state,
             actions = actions,
             listState = listState,
             scrollScope = scrollScope,
-            scrollChromeState = scrollChromeState,
             contentBottomPadding = contentPadding.calculateBottomPadding(),
             body = body,
         )
@@ -286,6 +271,15 @@ private fun ApplicationListUnavailable(
     status: ApplicationReadStatus,
     onRetry: () -> Unit,
 ) {
+    if (currentUiKitStyle() == UiKitStyle.Miuix) {
+        MiuixListMessage(
+            title = stringResource(R.string.app_list_unavailable_title),
+            summary = applicationListUnavailableMessage(status),
+        ) {
+            AppTextButton(text = stringResource(R.string.retry), onClick = onRetry)
+        }
+        return
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -378,7 +372,7 @@ internal fun ApplicationHeaderPills(
 }
 
 @Composable
-private fun applicationFilterLabel(filterMode: Int): String? {
+internal fun applicationFilterLabel(filterMode: Int): String? {
     return when (filterMode) {
         1 -> stringResource(R.string.app_list_stats_registered)
         2 -> stringResource(R.string.app_list_stats_not_registered)
@@ -399,7 +393,6 @@ private fun ApplicationItem(
         if (info.registrationState.second == Color.Unspecified) appColor(AppColorRole.OnSurface)
         else info.registrationState.second
     val isRecentlyActive = item.lastReceiveTimeMs > 0L
-    val containerColor = appColor(AppColorRole.SurfaceContainerLow)
     val activityLabel = if (isRecentlyActive) {
         io.github.magisk317.mipush.feature.main.subpage.friendlyDateString(
             java.util.Date(item.lastReceiveTimeMs),
@@ -410,6 +403,11 @@ private fun ApplicationItem(
         stringResource(R.string.app_list_item_delivery_idle)
     }
 
+    if (currentUiKitStyle() == UiKitStyle.Miuix) {
+        MiuixApplicationItem(item, info, statusColor, activityLabel) { onAppClick(item.packageName) }
+        return
+    }
+    val containerColor = appColor(AppColorRole.SurfaceContainerLow)
     Column(Modifier.fillMaxWidth()) {
     WorkspaceListItem(
         modifier = Modifier

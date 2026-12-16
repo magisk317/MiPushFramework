@@ -1,14 +1,11 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 package io.github.magisk317.mipush.feature.main
 
+import androidx.appcompat.app.AppCompatActivity
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.ExperimentalMaterial3Api
 import io.github.magisk317.uikit.surface.AppAlertDialog
 import io.github.magisk317.uikit.surface.AppTextButton
 import androidx.compose.ui.res.stringResource
@@ -22,9 +19,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalView
+import androidx.navigation.compose.rememberNavController
 import androidx.compose.ui.window.DialogProperties
 import io.github.magisk317.mipush.manager.application.ManagerPermissionGateway
 import io.github.magisk317.mipush.manager.R
@@ -59,7 +56,7 @@ import io.github.magisk317.uikit.theme.appColor
 
 private var placeholder by mutableStateOf("Search...")
 
-open class MainActivity : ComponentActivity() {
+open class MainActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_START_TAB = "extra_start_tab"
         const val START_TAB_SETTINGS = "settings"
@@ -175,6 +172,22 @@ open class MainActivity : ComponentActivity() {
                 }
             }
 
+            // A style change replaces the themed content, but it is still the same launch.
+            val navController = rememberNavController()
+            var launchRouteHandled by rememberSaveable { mutableStateOf(false) }
+            val updateController = koinInject<AppUpdateController>()
+            val updateCoordinator = koinInject<VersionUpdateCoordinator>()
+            // 冷启动静默检测更新：后台不打扰用户，强制更新照常弹窗。
+            // 走 kit 的统一规则：CI 轨道必检，release 听开关，商店包根本不走这里。
+            val pairedUpdates = !BuildConfig.HAS_BILLING && ManagerUpdateSources.isCiOrDebugBuild
+            LaunchedEffect(Unit) {
+                if (pairedUpdates) {
+                    updateCoordinator.checkOnStartup()
+                } else {
+                    updateController.checkOnStartup()
+                }
+            }
+
             Theme(
                 themeMode = ThemeMode.fromValue(currentThemeMode),
                 uiKitStyle = currentUiKitStyle,
@@ -186,7 +199,7 @@ open class MainActivity : ComponentActivity() {
                 surfaceBlur = currentSurfaceBlur,
                 layoutScale = currentLayoutScale,
             ) {
-                Box(modifier = Modifier.fillMaxSize()) {
+                MainWindow {
                     val managerWarning = incompatibleModules.isNotEmpty()
 
                     // 每次冷启动都会重新提醒（rememberSaveable 跟随 Activity 实例），
@@ -203,24 +216,21 @@ open class MainActivity : ComponentActivity() {
 
                         else -> {
                             MainScreen(
+                                navController = navController,
                                 startDestination = startDestination,
-                                initialRouteOverride = explicitRoute,
                             )
+                            if (!launchRouteHandled && explicitRoute != null && explicitRoute != startDestination) {
+                                LaunchedEffect(navController) {
+                                    if (navController.currentDestination?.route != explicitRoute) {
+                                        navController.navigate(explicitRoute) { launchSingleTop = true }
+                                    }
+                                    launchRouteHandled = true
+                                }
+                            }
                         }
                     }
 
-                    val updateController = koinInject<AppUpdateController>()
-                    val updateCoordinator = koinInject<VersionUpdateCoordinator>()
-                    // 冷启动静默检测更新：后台不打扰用户，强制更新照常弹窗。
-                    // 走 kit 的统一规则：CI 轨道必检，release 听开关，商店包根本不走这里。
-                    LaunchedEffect(Unit) {
-                        if (!BuildConfig.HAS_BILLING && ManagerUpdateSources.isCiOrDebugBuild) {
-                            updateCoordinator.checkOnStartup()
-                        } else {
-                            updateController.checkOnStartup()
-                        }
-                    }
-                    if (!BuildConfig.HAS_BILLING && ManagerUpdateSources.isCiOrDebugBuild) {
+                    if (pairedUpdates) {
                         PairedOtaDialog(
                             coordinator = updateCoordinator,
                             controller = updateController,

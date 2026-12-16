@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.Alignment
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -48,8 +49,8 @@ import io.github.magisk317.mipush.data.PreferenceRepository
 import io.github.magisk317.mipush.feature.ui.theme.Theme
 import io.github.magisk317.mipush.feature.wizard.permission.AccessibilityPermissionInfo
 import io.github.magisk317.mipush.feature.wizard.permission.AlertWindowPermissionInfo
-import io.github.magisk317.mipush.feature.wizard.permission.NotificationPermissionInfo
 import io.github.magisk317.mipush.feature.wizard.permission.LiveUpdatePermissionInfo
+import io.github.magisk317.mipush.feature.wizard.permission.NotificationPermissionInfo
 import io.github.magisk317.mipush.feature.wizard.permission.PermissionInfo
 import io.github.magisk317.mipush.feature.wizard.permission.RequestIgnoreBatteryOptimizationsPermissionInfo
 import io.github.magisk317.mipush.feature.wizard.permission.UsageStatsPermissionInfo
@@ -71,6 +72,7 @@ import io.github.magisk317.uikit.surface.AppIcon
 import io.github.magisk317.uikit.surface.AppIconButton
 import io.github.magisk317.uikit.surface.AppPrimaryButton
 import io.github.magisk317.uikit.surface.AppSecondaryButton
+import io.github.magisk317.uikit.surface.DetailSectionCard
 import io.github.magisk317.uikit.surface.SectionHeading
 import io.github.magisk317.uikit.text.AppText
 import io.github.magisk317.uikit.text.AppTextRole
@@ -78,15 +80,18 @@ import io.github.magisk317.uikit.theme.AppColorRole
 import io.github.magisk317.uikit.theme.UiKitStyle
 import io.github.magisk317.uikit.theme.appColor
 import io.github.magisk317.uikit.theme.currentUiKitStyle
-import org.koin.android.ext.android.inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.koin.android.ext.android.inject
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val TAG = "WizardPermission"
 
-open class RequestPermissionPage : ComponentActivity() {
+open class RequestPermissionPage : AppCompatActivity() {
     companion object {
         const val EXTRA_RECHECK_ONLY = "extra_recheck_only"
     }
@@ -175,6 +180,11 @@ fun PermissionMainActivity(
         }
     }
 
+    val grantAll: () -> Unit = { permissionViewModel.grantAll(permissionInfos) }
+    val grantEnabled = canGrantSilently && !grantingAll
+    val done: () -> Unit = {
+        if (recheckOnly) (context as? ComponentActivity)?.finish() else onFinishWizard()
+    }
     val bottomBar: @Composable () -> Unit = {
         Row(
             modifier = Modifier
@@ -184,8 +194,8 @@ fun PermissionMainActivity(
         ) {
             AppSecondaryButton(
                 text = stringResource(R.string.wizard_action_grant_all),
-                onClick = { permissionViewModel.grantAll(permissionInfos) },
-                enabled = canGrantSilently && !grantingAll,
+                onClick = grantAll,
+                enabled = grantEnabled,
                 modifier = Modifier.weight(1f),
             )
             // Entering is never gated: this report is the only screen that explains an
@@ -194,13 +204,7 @@ fun PermissionMainActivity(
                 text = stringResource(
                     if (recheckOnly) R.string.status_ok else R.string.wizard_action_enter_app,
                 ),
-                onClick = {
-                    if (recheckOnly) {
-                        (context as? ComponentActivity)?.finish()
-                    } else {
-                        onFinishWizard()
-                    }
-                },
+                onClick = done,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -252,9 +256,10 @@ fun PermissionMainActivity(
 
     when (currentUiKitStyle()) {
         UiKitStyle.Miuix -> RequestPermissionMiuix(
-            title = stringResource(R.string.settings_permission_check),
-            navigationIcon = navigationIcon,
-            bottomBar = bottomBar,
+            onBack = done.takeIf { recheckOnly },
+            onGrantAll = grantAll,
+            grantEnabled = grantEnabled,
+            onDone = done,
             body = body,
         )
 
@@ -305,129 +310,170 @@ private fun PermissionSinglePage(
     onRequestRootAccess: (ManagerRootTarget) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val foregroundGroupCovered = permissionStates.any { (index, granted) ->
-        granted && (
-            permissionInfos.getOrNull(index) is UsageStatsPermissionInfo ||
-                permissionInfos.getOrNull(index) is AccessibilityPermissionInfo
-            )
-    }
     val rootRows = listOf(rootAccessSnapshot.runtime, rootAccessSnapshot.manager)
-    val requiredPermissionIndices = permissionInfos.indices.filter { permissionInfos[it].isRequired }
-    val grantedCount = rootRows.count { it.isGranted } +
-        requiredPermissionIndices.count { isPermissionRequirementSatisfied(it, permissionInfos, permissionStates) }
-    val totalCount = rootRows.size + requiredPermissionIndices.size
+    val miuix = currentUiKitStyle() == UiKitStyle.Miuix
+    val satisfied = permissionInfos.indices.map { isPermissionRequirementSatisfied(it, permissionInfos, permissionStates) }
+    val required = permissionInfos.indices.filter { permissionInfos[it].isRequired }
+    val grantedCount = rootRows.count { it.isGranted } + required.count { satisfied[it] }
+    val totalCount = rootRows.size + required.size
     val outstandingCount = totalCount - grantedCount
+
+    @Composable
+    fun PermissionRow(
+        label: String,
+        desc: String,
+        actionText: String,
+        state: OnboardingItemState,
+        info: PermissionInfo? = null,
+        onClick: () -> Unit,
+    ) {
+        if (miuix) {
+            MiuixPermissionRow(label, desc, actionText, state, info, onClick)
+        } else {
+            OnboardingActionRowCard(label = label, desc = desc, actionText = actionText, state = state, onClick = onClick)
+        }
+    }
+
+    @Composable
+    fun RootRow(target: ManagerRootTarget) {
+        val status = rootAccessSnapshot.status(target)
+        val processing = isRootProcessing(processingKeys, target)
+        val runtime = target == ManagerRootTarget.RUNTIME
+        PermissionRow(
+            label = stringResource(if (runtime) R.string.wizard_root_runtime_title else R.string.wizard_root_manager_title),
+            desc = stringResource(
+                when {
+                    miuix && runtime -> R.string.wizard_root_runtime_summary_miuix
+                    miuix -> R.string.wizard_root_manager_summary_miuix
+                    runtime -> R.string.wizard_root_runtime_summary
+                    else -> R.string.wizard_root_manager_summary
+                },
+            ),
+            actionText = rootStatusText(status.state, processing),
+            state = onboardingItemState(processing, status.isGranted),
+        ) { if (!status.isGranted) onRequestRootAccess(target) }
+    }
+
+    @Composable
+    fun SystemPermission(index: Int, info: PermissionInfo) {
+        val granted = satisfied[index]
+        val processing = grantingAll && !granted || info.permissionTitle in processingKeys
+        val desc = if (miuix) {
+            info.miuixSummary()
+        } else if (granted && (info is UsageStatsPermissionInfo || info is AccessibilityPermissionInfo)) {
+            info.permissionDescription + " " + stringResource(R.string.wizard_descr_foreground_covered)
+        } else {
+            info.permissionDescription
+        }
+        PermissionRow(
+            label = info.permissionTitle,
+            desc = desc,
+            actionText = when {
+                processing -> stringResource(R.string.wizard_status_processing)
+                miuix && granted && permissionStates[index] != true -> stringResource(R.string.wizard_status_covered)
+                granted -> stringResource(R.string.status_granted)
+                else -> stringResource(R.string.status_pending)
+            },
+            state = onboardingItemState(processing, granted),
+            info = info,
+        ) { if (!granted) onRequestPermission(info) }
+    }
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(if (miuix) 12.dp else 16.dp),
+        verticalArrangement = Arrangement.spacedBy(if (miuix) 6.dp else 12.dp),
     ) {
-        item {
-            OnboardingInfoCard(
-                title = stringResource(R.string.app_name),
-                summary = wizardIntroSummary(),
-            )
-        }
-        item {
-            // 计数与标题同行右侧，颜色跟随"已授权"同款主色；字号保持 Body 不变。
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    AppText(
-                        text = stringResource(R.string.wizard_report_title),
-                        role = AppTextRole.Title,
-                    )
-                    AppText(
-                        text = stringResource(R.string.wizard_report_granted, grantedCount, totalCount),
-                        role = AppTextRole.Body,
-                        color = appColor(AppColorRole.Primary),
-                    )
-                }
-                if (outstandingCount > 0) {
-                    AppText(
-                        text = stringResource(R.string.wizard_report_missing, outstandingCount),
-                        role = AppTextRole.BodySmall,
-                    )
+        if (miuix) {
+            item {
+                Text(
+                    text = stringResource(R.string.wizard_report_granted, grantedCount, totalCount),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+            item {
+                DetailSectionCard(title = stringResource(R.string.wizard_title_root_permission)) {
+                    rootRows.forEach { RootRow(it.target) }
                 }
             }
-        }
-        item {
-            SectionHeading(title = stringResource(R.string.wizard_section_required))
-        }
-        item {
-            val status = rootAccessSnapshot.runtime
-            val processing = isRootProcessing(processingKeys, ManagerRootTarget.RUNTIME)
-            OnboardingActionRowCard(
-                label = stringResource(R.string.wizard_root_runtime_title),
-                desc = stringResource(R.string.wizard_root_runtime_summary),
-                actionText = rootStatusText(state = status.state, processing = processing),
-                state = onboardingItemState(processing = processing, granted = status.isGranted),
-                onClick = {
-                    if (!status.isGranted) onRequestRootAccess(ManagerRootTarget.RUNTIME)
-                },
-            )
-        }
-        item {
-            val status = rootAccessSnapshot.manager
-            val processing = isRootProcessing(processingKeys, ManagerRootTarget.MANAGER)
-            OnboardingActionRowCard(
-                label = stringResource(R.string.wizard_root_manager_title),
-                desc = stringResource(R.string.wizard_root_manager_summary),
-                actionText = rootStatusText(state = status.state, processing = processing),
-                state = onboardingItemState(processing = processing, granted = status.isGranted),
-                onClick = {
-                    if (!status.isGranted) onRequestRootAccess(ManagerRootTarget.MANAGER)
-                },
-            )
+        } else {
+            item {
+                OnboardingInfoCard(
+                    title = stringResource(R.string.app_name),
+                    summary = wizardIntroSummary(),
+                )
+            }
+            item {
+                // 计数与标题同行右侧，颜色跟随"已授权"同款主色；字号保持 Body 不变。
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        AppText(
+                            text = stringResource(R.string.wizard_report_title),
+                            role = AppTextRole.Title,
+                        )
+                        AppText(
+                            text = stringResource(R.string.wizard_report_granted, grantedCount, totalCount),
+                            role = AppTextRole.Body,
+                            color = appColor(AppColorRole.Primary),
+                        )
+                    }
+                    if (outstandingCount > 0) {
+                        AppText(
+                            text = stringResource(R.string.wizard_report_missing, outstandingCount),
+                            role = AppTextRole.BodySmall,
+                        )
+                    }
+                }
+            }
+            item {
+                SectionHeading(title = stringResource(R.string.wizard_section_required))
+            }
+            rootRows.forEach { row -> item { RootRow(row.target) } }
         }
         if (grantLog.isNotEmpty()) {
             item {
-                OnboardingLogCard(
-                    lines = grantLog.map { entry ->
-                        val resId = when {
-                            entry.isRoot && entry.outcome == GrantOutcome.GRANTED ->
-                                R.string.wizard_root_permission_target_granted_toast
-
-                            entry.isRoot && entry.outcome == GrantOutcome.UNAVAILABLE ->
-                                R.string.wizard_root_permission_target_unavailable_toast
-
-                            entry.isRoot -> R.string.wizard_root_permission_target_denied_toast
-                            entry.outcome == GrantOutcome.GRANTED -> R.string.wizard_log_granted
-                            else -> R.string.wizard_log_denied
-                        }
-                        stringResource(resId, entry.title)
-                    },
+                val lines = grantLog.map { entry ->
+                    val resId = when {
+                        entry.isRoot && entry.outcome == GrantOutcome.GRANTED -> R.string.wizard_root_permission_target_granted_toast
+                        entry.isRoot && entry.outcome == GrantOutcome.UNAVAILABLE -> R.string.wizard_root_permission_target_unavailable_toast
+                        entry.isRoot -> R.string.wizard_root_permission_target_denied_toast
+                        entry.outcome == GrantOutcome.GRANTED -> R.string.wizard_log_granted
+                        else -> R.string.wizard_log_denied
+                    }
+                    stringResource(resId, entry.title)
+                }
+                if (miuix) {
+                    Card(Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
+                        Text(lines.joinToString("\n"), style = MiuixTheme.textStyles.body2)
+                    }
+                } else {
+                    OnboardingLogCard(lines = lines)
+                }
+            }
+        }
+        if (miuix) {
+            item {
+                DetailSectionCard(title = stringResource(R.string.wizard_system_permissions)) {
+                    permissionInfos.forEachIndexed { index, info -> SystemPermission(index, info) }
+                }
+            }
+            item {
+                Text(
+                    text = wizardIntroSummary(),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
-        }
-        item {
-            SectionHeading(title = stringResource(R.string.wizard_section_optional))
-        }
-        itemsIndexed(permissionInfos) { index, info ->
-            val granted = isPermissionRequirementSatisfied(index, permissionInfos, permissionStates)
-            val processing = grantingAll && !granted || info.permissionTitle in processingKeys
-            val desc = if (
-                foregroundGroupCovered &&
-                (info is UsageStatsPermissionInfo || info is AccessibilityPermissionInfo)
-            ) {
-                info.permissionDescription + " " + stringResource(R.string.wizard_descr_foreground_covered)
-            } else {
-                info.permissionDescription
-            }
-            OnboardingActionRowCard(
-                label = info.permissionTitle,
-                desc = desc,
-                actionText = when {
-                    processing -> stringResource(R.string.wizard_status_processing)
-                    granted -> stringResource(R.string.status_granted)
-                    else -> stringResource(R.string.status_pending)
-                },
-                state = onboardingItemState(processing = processing, granted = granted),
-                onClick = { if (!granted) onRequestPermission(info) },
-            )
+        } else {
+            item { SectionHeading(title = stringResource(R.string.wizard_section_optional)) }
+            itemsIndexed(permissionInfos) { index, info -> SystemPermission(index, info) }
         }
     }
 }

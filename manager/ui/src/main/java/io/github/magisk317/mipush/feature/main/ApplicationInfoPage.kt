@@ -4,41 +4,30 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import io.github.magisk317.mipush.common.utils.logW
 import android.os.Bundle
 import android.provider.Settings
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import io.github.magisk317.uikit.surface.AppAlertDialog
-import io.github.magisk317.uikit.surface.AppCard
 import androidx.compose.material3.MaterialTheme
-import io.github.magisk317.uikit.common.AppSnackbarDuration
-import io.github.magisk317.uikit.common.AppSnackbarHostState
-import io.github.magisk317.uikit.common.AppSnackbarHost
-import io.github.magisk317.uikit.surface.DetailSectionCard
-import io.github.magisk317.uikit.surface.PageScaffoldExpressive
-import io.github.magisk317.uikit.surface.PageScaffoldMiuix
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -46,33 +35,44 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.github.magisk317.mipush.manager.application.ManagerApplication
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import io.github.magisk317.mipush.common.logging.CompanionLogSupport
+import io.github.magisk317.mipush.common.utils.logW
+import io.github.magisk317.mipush.feature.ui.theme.Theme
 import io.github.magisk317.mipush.main.viewmodel.ApplicationInfoViewModel
-import io.github.magisk317.mipush.manager.application.ApplicationReadResult
-import io.github.magisk317.mipush.manager.application.RemoteApplicationDetailSource
 import io.github.magisk317.mipush.manager.R
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import io.github.magisk317.mipush.manager.application.ApplicationReadResult
+import io.github.magisk317.mipush.manager.application.ManagerApplication
+import io.github.magisk317.mipush.manager.application.RemoteApplicationDetailSource
+import io.github.magisk317.uikit.common.AppSnackbarDuration
+import io.github.magisk317.uikit.common.AppSnackbarHost
+import io.github.magisk317.uikit.common.AppSnackbarHostState
+import io.github.magisk317.uikit.surface.AppAlertDialog
+import io.github.magisk317.uikit.surface.AppCard
+import io.github.magisk317.uikit.surface.DetailSectionCard
 import io.github.magisk317.uikit.surface.DialogAction
 import io.github.magisk317.uikit.surface.DialogActionRow
 import io.github.magisk317.uikit.surface.DialogActionStyle
+import io.github.magisk317.uikit.surface.PageScaffoldExpressive
+import io.github.magisk317.uikit.surface.PageScaffoldMiuix
 import io.github.magisk317.uikit.surface.SectionColumn
-import io.github.magisk317.mipush.feature.ui.theme.Theme
-import io.github.magisk317.uikit.theme.spacing
-import java.util.Locale
-import org.koin.android.ext.android.inject
-import org.koin.androidx.viewmodel.ext.android.viewModel
-import io.github.magisk317.uikit.theme.applyEdgeToEdge
 import io.github.magisk317.uikit.text.AppText
 import io.github.magisk317.uikit.text.AppTextRole
 import io.github.magisk317.uikit.theme.AppColorRole
 import io.github.magisk317.uikit.theme.UiKitStyle
 import io.github.magisk317.uikit.theme.appColor
+import io.github.magisk317.uikit.theme.applyEdgeToEdge
 import io.github.magisk317.uikit.theme.currentUiKitStyle
-import io.github.magisk317.mipush.common.logging.CompanionLogSupport
+import io.github.magisk317.uikit.theme.spacing
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.koin.android.ext.android.inject
+import org.koin.androidx.viewmodel.ext.android.viewModel
+import java.util.Locale
 
-open class ApplicationInfoPage : ComponentActivity() {
+open class ApplicationInfoPage : AppCompatActivity() {
     companion object : CompanionLogSupport {
         override val logTag = "ApplicationInfoPage"
         const val EXTRA_PACKAGE_NAME: String = "EXTRA_PACKAGE_NAME"
@@ -614,6 +614,11 @@ open class ApplicationInfoPage : ComponentActivity() {
                                         ),
                                         DialogAction(
                                             label = stringResource(R.string.notification_channels_copy_id),
+                                            style = if (currentUiKitStyle() == UiKitStyle.Miuix) {
+                                                DialogActionStyle.Secondary
+                                            } else {
+                                                DialogActionStyle.Primary
+                                            },
                                             onClick = {
                                                 appConfigurationUtils.copyToClipboard(channel)
                                                 shouldShowDialog = false

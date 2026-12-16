@@ -1,8 +1,8 @@
 package io.github.magisk317.mipush.feature.main
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,17 +12,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import io.github.magisk317.mipush.feature.main.subpage.EventList
-import io.github.magisk317.uikit.surface.AppSurface
 import io.github.magisk317.mipush.feature.ui.theme.Theme
+import io.github.magisk317.uikit.surface.AppSurface
+import io.github.magisk317.uikit.theme.AppColorRole
 import io.github.magisk317.uikit.theme.SystemBarsScrim
 import io.github.magisk317.uikit.theme.UiKitStyle
-import io.github.magisk317.uikit.theme.applyEdgeToEdge
-import io.github.magisk317.uikit.theme.AppColorRole
 import io.github.magisk317.uikit.theme.appColor
+import io.github.magisk317.uikit.theme.applyEdgeToEdge
 import io.github.magisk317.uikit.theme.currentUiKitStyle
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 
-open class RecentEventListPage : ComponentActivity() {
+open class RecentEventListPage : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

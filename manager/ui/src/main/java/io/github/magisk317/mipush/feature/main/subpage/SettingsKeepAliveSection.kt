@@ -25,6 +25,12 @@ import io.github.magisk317.mipush.main.viewmodel.SettingsViewModel
 import io.github.magisk317.mipush.manager.R
 import io.github.magisk317.uikit.preference.StateSwitchItem as SettingsSwitchItem
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.AccessControl
+import top.yukonga.miuix.kmp.icon.symbol.BatteryPowerSavingMode
+import top.yukonga.miuix.kmp.icon.symbol.Lock
+import top.yukonga.miuix.kmp.icon.symbol.MyServices
+import top.yukonga.miuix.kmp.icon.symbol.Processor
 
 @Composable
 internal fun KeepAliveBlock(viewModel: SettingsViewModel, snackbarHostState: AppSnackbarHostState) {
@@ -55,6 +61,7 @@ internal fun KeepAliveBlock(viewModel: SettingsViewModel, snackbarHostState: App
 
     val startForegroundTitle = stringResource(R.string.settings_start_foreground_service)
     SettingsSwitchItem(
+        miuixIcon = MiuixIcons.Symbol.MyServices,
         title = startForegroundTitle,
         summary = stringResource(R.string.settings_start_foreground_service_summary),
         checked = isStartForeground,
@@ -67,6 +74,7 @@ internal fun KeepAliveBlock(viewModel: SettingsViewModel, snackbarHostState: App
     if (isStartForeground) {
         val keepAliveOomAdjTitle = stringResource(R.string.pref_keepalive_oom_adj_title)
         SettingsSwitchItem(
+            miuixIcon = MiuixIcons.Symbol.Processor,
             title = keepAliveOomAdjTitle,
             summary = stringResource(R.string.pref_keepalive_oom_adj_summary),
             checked = keepAliveOomAdj,
@@ -78,6 +86,7 @@ internal fun KeepAliveBlock(viewModel: SettingsViewModel, snackbarHostState: App
 
         val keepAliveAntiKillTitle = stringResource(R.string.pref_keepalive_anti_kill_title)
         SettingsSwitchItem(
+            miuixIcon = MiuixIcons.Symbol.Lock,
             title = keepAliveAntiKillTitle,
             summary = stringResource(R.string.pref_keepalive_anti_kill_summary),
             checked = keepAliveAntiKill,
@@ -89,6 +98,7 @@ internal fun KeepAliveBlock(viewModel: SettingsViewModel, snackbarHostState: App
 
         val keepAliveStandbyBypassTitle = stringResource(R.string.pref_keepalive_standby_bypass_title)
         SettingsSwitchItem(
+            miuixIcon = MiuixIcons.Symbol.BatteryPowerSavingMode,
             title = keepAliveStandbyBypassTitle,
             summary = stringResource(R.string.pref_keepalive_standby_bypass_summary),
             checked = keepAliveStandbyBypass,
@@ -99,6 +109,7 @@ internal fun KeepAliveBlock(viewModel: SettingsViewModel, snackbarHostState: App
         }
 
         SettingsSwitchItem(
+            miuixIcon = MiuixIcons.Symbol.AccessControl,
             title = stringResource(R.string.pref_keepalive_dedicated_service_title),
             summary = stringResource(
                 if (keepAliveAccessibilityServiceEnabled) {

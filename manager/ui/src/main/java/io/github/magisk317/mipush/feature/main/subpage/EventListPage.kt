@@ -3,20 +3,17 @@
 package io.github.magisk317.mipush.feature.main.subpage
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.EventNote
-import io.github.magisk317.uikit.surface.AppIcon
-import io.github.magisk317.uikit.surface.AppLinearProgressIndicator
-import io.github.magisk317.uikit.surface.AppSurface
-import io.github.magisk317.uikit.common.AppSnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -34,40 +31,43 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import io.github.magisk317.mipush.manager.R
-import kotlinx.coroutines.launch
 import io.github.magisk317.mipush.common.cache.ApplicationNameCache
 import io.github.magisk317.mipush.common.utils.Utils
-import io.github.magisk317.uikit.surface.InfoPill
-import io.github.magisk317.uikit.surface.rememberSearchOverlayState
-import io.github.magisk317.uikit.surface.SearchOverlayState
-import io.github.magisk317.uikit.theme.UiKitStyle
-import io.github.magisk317.uikit.theme.currentUiKitStyle
-import io.github.magisk317.uikit.scroll.ScrollChromeState
-import io.github.magisk317.uikit.surface.AppBottomSheet
-import io.github.magisk317.uikit.preference.StateSwitchItem
-import io.github.magisk317.uikit.preference.AppArrowItem as SettingsItem
-import io.github.magisk317.uikit.preference.TextInputDialog
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.ZonedDateTime
-import java.util.Locale
-import java.util.Calendar
-import java.util.Date
 import io.github.magisk317.mipush.main.viewmodel.EventListViewModel
 import io.github.magisk317.mipush.main.viewmodel.SettingsViewModel
-import org.koin.compose.viewmodel.koinViewModel
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.text.style.TextAlign
+import io.github.magisk317.mipush.manager.R
+import io.github.magisk317.uikit.common.AppSnackbarHostState
+import io.github.magisk317.uikit.preference.StateSwitchItem
+import io.github.magisk317.uikit.preference.TextInputDialog
+import io.github.magisk317.uikit.scroll.ScrollChromeState
+import io.github.magisk317.uikit.surface.AppBottomSheet
+import io.github.magisk317.uikit.surface.AppIcon
+import io.github.magisk317.uikit.surface.AppLinearProgressIndicator
+import io.github.magisk317.uikit.surface.AppSurface
+import io.github.magisk317.uikit.surface.InfoPill
+import io.github.magisk317.uikit.surface.SearchOverlayState
 import io.github.magisk317.uikit.surface.WorkspaceEmptyState
+import io.github.magisk317.uikit.surface.rememberSearchOverlayState
 import io.github.magisk317.uikit.text.AppText
 import io.github.magisk317.uikit.text.AppTextRole
 import io.github.magisk317.uikit.theme.AppColorRole
+import io.github.magisk317.uikit.theme.UiKitStyle
 import io.github.magisk317.uikit.theme.appColor
+import io.github.magisk317.uikit.theme.currentUiKitStyle
+import kotlinx.coroutines.launch
+import org.koin.compose.viewmodel.koinViewModel
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import io.github.magisk317.uikit.preference.AppArrowItem as SettingsItem
 
 internal val receiveDateTimeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
@@ -119,17 +119,11 @@ fun EventList(
     val context = LocalContext.current
             val listState = androidx.compose.foundation.lazy.rememberLazyListState()
         var clickedEvent by remember { mutableStateOf<EventInfoForDisplay?>(null) }
-        var currentQuery by rememberSaveable(query) { mutableStateOf(query) }
         var preferenceRefreshSignal by rememberSaveable { mutableIntStateOf(0) }
         var searchRefreshSignal by rememberSaveable { mutableIntStateOf(0) }
         val effectiveRefreshSignal = refreshSignal + preferenceRefreshSignal + searchRefreshSignal
-        val searchState = rememberSearchOverlayState(
-            initialQuery = query,
-            onSearchChange = {
-                currentQuery = it
-                searchRefreshSignal++
-            },
-        )
+        val searchState = rememberSearchOverlayState(query) { searchRefreshSignal++ }
+        val currentQuery = searchState.query
         var selectedTypeFilters by remember { mutableStateOf(emptySet<EventTypeFilter>()) }
         var selectedStatusFilters by remember { mutableStateOf(emptySet<EventStatusFilter>()) }
         var groupMode by rememberSaveable(groupByApp, packageName) { mutableStateOf(groupByApp) }
@@ -221,6 +215,25 @@ fun EventList(
                 }
                 }
             }
+            val showAllEventsTitle = stringResource(R.string.settings_show_all_events)
+            val showAllEventsUpdateFailed = stringResource(
+                R.string.settings_runtime_preference_update_failed,
+                showAllEventsTitle,
+            )
+            val changeShowAllEvents: (Boolean) -> Unit = { enabled ->
+                settingsViewModel.setShowAllEvents(enabled) { success ->
+                    if (!success) {
+                        scope.launch {
+                            snackbarHostState.showSnackbar(showAllEventsUpdateFailed)
+                        }
+                    } else {
+                        // This preference changes which rows the runtime returns. Force the
+                        // visible query to reload instead of only warming the cache, otherwise
+                        // a non-empty list keeps showing the previous filter until re-entry.
+                        preferenceRefreshSignal++
+                    }
+                }
+            }
             val state = EventListUiState(
                 searchState = searchState,
                 heroTitle = if (packageName.isNotEmpty()) {
@@ -237,11 +250,17 @@ fun EventList(
             when (currentUiKitStyle()) {
                 UiKitStyle.Miuix -> EventListMiuix(
                     state = state,
+                    showAllEvents = showAllEvents,
+                    groupByApp = groupMode,
+                    eventRetentionDays = eventRetentionDays,
+                    onShowAllEventsChange = changeShowAllEvents,
+                    onGroupByAppChange = { groupMode = it },
+                    onRetention = { showRetentionDialog = true },
+                    onCleanup = { showCleanupDialog = true },
                     actions = actions,
                     snackbarHostState = snackbarHostState,
                     listState = listState,
                     scrollScope = scope,
-                    scrollChromeState = scrollChromeState,
                     contentBottomPadding = contentPadding.calculateBottomPadding(),
                     body = body,
                 )
@@ -258,35 +277,18 @@ fun EventList(
                 )
             }
 
-            // 列表设置：与 xinyi / xsmscode 记录页拉齐，收进一个设置图标 → 底部 sheet。
+            // MD3 retains the list settings sheet. Miuix anchors its menu to the app bar.
             AppBottomSheet(
                 show = showListSettingsSheet,
                 onDismissRequest = { showListSettingsSheet = false },
                 title = stringResource(R.string.action_list_settings),
             ) {
-                val showAllEventsTitle = stringResource(R.string.settings_show_all_events)
-                val showAllEventsUpdateFailed = stringResource(
-                    R.string.settings_runtime_preference_update_failed,
-                    showAllEventsTitle,
-                )
                 StateSwitchItem(
                     title = showAllEventsTitle,
                     summary = stringResource(R.string.settings_show_all_events_summary),
                     checked = showAllEvents,
-                ) { enabled ->
-                    settingsViewModel.setShowAllEvents(enabled) { success ->
-                        if (!success) {
-                            scope.launch {
-                                snackbarHostState.showSnackbar(showAllEventsUpdateFailed)
-                            }
-                        } else {
-                            // This preference changes which rows the runtime returns. Force the
-                            // visible query to reload instead of only warming the cache, otherwise
-                            // a non-empty list keeps showing the previous filter until re-entry.
-                            preferenceRefreshSignal++
-                        }
-                    }
-                }
+                    onCheckedChange = changeShowAllEvents,
+                )
                 StateSwitchItem(
                     title = stringResource(R.string.recent_activity_action_group_by_app),
                     summary = stringResource(R.string.recent_activity_group_by_app_summary),
@@ -422,7 +424,15 @@ private fun EventHeaderPills(
 }
 
 @Composable
-fun EmptyEventState(modifier: Modifier = Modifier) {
+fun EmptyEventState(modifier: Modifier = Modifier, searching: Boolean = false) {
+    if (currentUiKitStyle() == UiKitStyle.Miuix) {
+        MiuixListMessage(
+            title = stringResource(if (searching) R.string.events_no_matches else R.string.event_empty_title),
+            summary = stringResource(if (searching) R.string.list_no_matches_summary else R.string.event_empty_summary),
+            modifier = modifier,
+        )
+        return
+    }
     WorkspaceEmptyState(
         title = stringResource(R.string.event_empty_title),
         summary = stringResource(R.string.event_empty_summary),
@@ -440,6 +450,14 @@ fun EmptyEventState(modifier: Modifier = Modifier) {
 
 @Composable
 internal fun InitialEventLoadState(modifier: Modifier = Modifier) {
+    if (currentUiKitStyle() == UiKitStyle.Miuix) {
+        MiuixListMessage(
+            title = stringResource(R.string.event_initial_load_title),
+            summary = stringResource(R.string.event_initial_load_summary),
+            modifier = modifier,
+        ) { AppLinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
+        return
+    }
     Column(
         modifier = modifier
             .heightIn(min = 300.dp)
@@ -465,6 +483,14 @@ internal fun InitialEventLoadState(modifier: Modifier = Modifier) {
 
 @Composable
 internal fun EventLoadFailedState(modifier: Modifier = Modifier) {
+    if (currentUiKitStyle() == UiKitStyle.Miuix) {
+        MiuixListMessage(
+            title = stringResource(R.string.event_load_failed_title),
+            summary = stringResource(R.string.event_load_failed_summary),
+            modifier = modifier,
+        )
+        return
+    }
     WorkspaceEmptyState(
         title = stringResource(R.string.event_load_failed_title),
         summary = stringResource(R.string.event_load_failed_summary),

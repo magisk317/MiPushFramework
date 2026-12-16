@@ -37,9 +37,11 @@ data class IconLibraryEntry(
 
 data class IconLibraryPage(
     val entries: List<IconLibraryEntry>,
-    val nextOffset: Int,
+    val nextOffset: Int?,
     /** Human-readable trace of what the runtime answered; surfaced in the UI when the page is empty. */
     val diagnostic: String? = null,
+    /** True when the page could not be read or decoded. An empty successful page is valid. */
+    val failed: Boolean = false,
 )
 
 interface IconLibrarySource {
@@ -74,6 +76,7 @@ class RemoteIconLibrarySource(
                 emptyList(),
                 offset,
                 "call threw ${error.javaClass.simpleName}: ${error.message?.take(LOG_MESSAGE_LIMIT)}",
+                failed = true,
             )
         }
         val tookMs = SystemClock.elapsedRealtime() - startedAt
@@ -83,6 +86,7 @@ class RemoteIconLibrarySource(
                 emptyList(),
                 offset,
                 "no result from runtime (target missing) tookMs=$tookMs",
+                failed = true,
             )
         }
         if (!RemoteWriteSupport.isSuccess(result)) {
@@ -91,6 +95,7 @@ class RemoteIconLibrarySource(
                 emptyList(),
                 offset,
                 "op rejected status=${result.status} tookMs=$tookMs details=${result.details.take(LOG_DETAILS_LONG_LIMIT)}",
+                failed = true,
             )
         }
         val payload = result.details.substringAfter('|', "")
@@ -100,6 +105,7 @@ class RemoteIconLibrarySource(
                 emptyList(),
                 offset,
                 "empty payload tookMs=$tookMs raw details=${result.details.take(LOG_DETAILS_LONG_LIMIT)}",
+                failed = true,
             )
         }
         val decoded = runCatching {
@@ -112,12 +118,14 @@ class RemoteIconLibrarySource(
                 offset,
                 "decode failed tookMs=$tookMs payloadLen=${payload.length} " +
                     "error=${error.message?.take(LOG_MESSAGE_LIMIT)} head=${payload.take(LOG_MESSAGE_LIMIT)}",
+                failed = true,
             )
         }
         XLog.i(tag = TAG, message = "icon library page ok offset=$offset entries=${entries.size} payloadLen=${payload.length} tookMs=$tookMs")
         val diagnostic =
             "ok entries=${entries.size} payloadLen=${payload.length} tookMs=$tookMs head=${payload.take(LOG_HEAD_LIMIT)}"
-        return IconLibraryPage(entries, nextOffset = offset + entries.size, diagnostic = diagnostic)
+        val nextOffset = if (entries.size < ManagerProtocol.ICON_LIBRARY_PAGE_SIZE) null else offset + entries.size
+        return IconLibraryPage(entries, nextOffset, diagnostic)
     }
 
     override suspend fun loadIconBitmap(packageName: String): ImageBitmap? {
