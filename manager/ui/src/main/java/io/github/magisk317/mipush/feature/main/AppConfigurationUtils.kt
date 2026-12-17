@@ -42,15 +42,6 @@ class AppConfigurationUtils(
         return pkgsEqual.contains(pkg)
     }
 
-    fun gotoRecentEventsPage() {
-        startSettingsScreen(
-            intent = Intent(context, RecentEventListPage::class.java)
-                .setData(application.packageName.toUri()),
-            fallbackPackage = application.packageName,
-            label = "recent_events",
-        )
-    }
-
     fun gotoNotificationSettingPage(isHooked: Boolean) {
         startSettingsScreen(
             intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)

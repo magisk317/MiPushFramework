@@ -1,8 +1,5 @@
 package io.github.magisk317.mipush.feature.main
 
-import android.content.Intent
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,24 +25,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import io.github.magisk317.mipush.feature.main.subpage.ApplicationList
-import io.github.magisk317.mipush.feature.main.subpage.ConfigurationsPage
 import io.github.magisk317.mipush.feature.main.subpage.EventList
 import io.github.magisk317.mipush.feature.main.subpage.Overview
 import io.github.magisk317.mipush.feature.main.subpage.Settings
 import io.github.magisk317.mipush.feature.navigation.AppDestinations
-import io.github.magisk317.mipush.feature.navigation.AppNavHostContent
+import io.github.magisk317.mipush.feature.navigation.DetailPage
+import io.github.magisk317.mipush.feature.navigation.detailDestinations
 import io.github.magisk317.mipush.feature.navigation.NavigationInputKind
 import io.github.magisk317.mipush.feature.navigation.PageActivationCoordinator
+import io.github.magisk317.mipush.feature.navigation.TopLevelPage
 import io.github.magisk317.mipush.feature.navigation.TopLevelRoutePagerSynchronizer
+import io.github.magisk317.mipush.feature.navigation.navigateDetail
 import io.github.magisk317.mipush.feature.navigation.navigateTopLevel
 import io.github.magisk317.mipush.manager.R
 import io.github.magisk317.mipush.manager.telemetry.PagePerformanceHandle
@@ -55,7 +52,7 @@ import io.github.magisk317.uikit.pager.rememberMainPagerState
 import io.github.magisk317.uikit.surface.AppIcon
 import io.github.magisk317.uikit.surface.DialogAction
 import io.github.magisk317.uikit.surface.DialogActionRow
-import io.github.magisk317.uikit.surface.MainTabScaffold
+import io.github.magisk317.uikit.surface.navigation.AppNavHost
 import io.github.magisk317.uikit.surface.MainTabSpec
 import io.github.magisk317.uikit.surface.PagerTabScaffold
 import io.github.magisk317.uikit.surface.rememberIsCompactWidth
@@ -67,7 +64,6 @@ import io.github.magisk317.uikit.theme.UiKitStyle
 import io.github.magisk317.uikit.theme.appColor
 import io.github.magisk317.uikit.theme.currentUiKitStyle
 import io.github.magisk317.xposed.logging.XLog
-import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 
 private val navLog = XLog.tagged("NavDiag")
 
@@ -78,43 +74,11 @@ internal fun shouldKeepMainChromeVisible(route: String?): Boolean {
         route?.startsWith(AppDestinations.Settings.ROUTE) == true
 }
 
-internal fun resolveTabIndex(destination: NavDestination?): Int {
-    val route = destination?.route ?: return 0
-    return when {
-        route.startsWith(AppDestinations.Overview.ROUTE) -> 0
-        route.startsWith(AppDestinations.AppsList.ROUTE) ||
-            route.startsWith(AppDestinations.AppDetails.ROUTE) -> 1
-        route.startsWith(AppDestinations.EventsList.ROUTE) ||
-            route.startsWith(AppDestinations.EventDetails.ROUTE) -> 2
-        route.startsWith(AppDestinations.Settings.ROUTE) ||
-            route.startsWith(AppDestinations.ConnectionStatus.ROUTE) ||
-            route.startsWith(AppDestinations.StatusBarIconSettings.ROUTE) -> 3
-        else -> 0
-    }
-}
-
-internal fun shouldShowCompactBottomBar(destination: NavDestination?): Boolean {
-    val route = destination?.route ?: return true
-    return route.startsWith(AppDestinations.Overview.ROUTE) ||
-        route.startsWith(AppDestinations.AppsList.ROUTE) ||
-        route.startsWith(AppDestinations.EventsList.ROUTE) ||
-        route.startsWith(AppDestinations.Settings.ROUTE)
-}
-
-@Composable
-internal fun MainWindow(content: @Composable () -> Unit) {
-    // Activity-level dialogs and page popups share this root host.
-    if (currentUiKitStyle() == UiKitStyle.Miuix) {
-        MiuixScaffold(modifier = Modifier.fillMaxSize(), containerColor = Color.Transparent) { content() }
-    } else {
-        Box(Modifier.fillMaxSize()) { content() }
-    }
-}
-
 @Composable
 fun MainScreen(
     navController: NavHostController,
     startDestination: String,
+    floatingBottomBar: Boolean,
 ) {
     val context = LocalContext.current
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -122,7 +86,6 @@ fun MainScreen(
 
     val settingsViewModel: io.github.magisk317.mipush.main.viewmodel.SettingsViewModel =
         org.koin.androidx.compose.koinViewModel()
-    val floatingBottomBar by settingsViewModel.navigationFloatingBottomBar.collectAsStateWithLifecycle()
     val bottomBarBlur by settingsViewModel.navigationBottomBarBlur.collectAsStateWithLifecycle()
     val bottomBarBackdrop by settingsViewModel.navigationBottomBarBackdrop.collectAsStateWithLifecycle()
     var eventRefreshTrigger by rememberSaveable { mutableIntStateOf(0) }
@@ -130,30 +93,8 @@ fun MainScreen(
     var aboutDialogContent by remember { mutableStateOf<String?>(null) }
 
     val miuix = currentUiKitStyle() == UiKitStyle.Miuix
-    val tabs = listOf(
-        MainTabSpec(
-            label = stringResource(R.string.main_overview),
-            icon = if (miuix) Icons.Rounded.Cottage else Icons.Default.Home,
-        ),
-        MainTabSpec(
-            label = stringResource(R.string.main_apps),
-            icon = if (miuix) Icons.Rounded.Apps else Icons.Default.Apps,
-        ),
-        MainTabSpec(
-            label = stringResource(R.string.main_event),
-            icon = if (miuix) Icons.AutoMirrored.Rounded.Article else Icons.AutoMirrored.Filled.List,
-        ),
-        MainTabSpec(
-            label = stringResource(R.string.main_settings),
-            icon = if (miuix) Icons.Rounded.Settings else Icons.Default.Settings,
-        ),
-    )
-    val tabRoutes = listOf(
-        AppDestinations.Overview.ROUTE,
-        AppDestinations.AppsList.ROUTE,
-        AppDestinations.EventsList.ROUTE,
-        AppDestinations.Settings.ROUTE,
-    )
+    val tabs = mainTabs(miuix)
+    val tabRoutes = remember { TopLevelPage.entries.map { it.route } }
 
     fun triggerRefreshForRoute(route: String) {
         when (route) {
@@ -245,6 +186,8 @@ fun MainScreen(
     // isActive load effects).
     var lastDispatchedRoute by remember { mutableStateOf(currentRoute) }
     LaunchedEffect(currentRoute, pagerState.isNavigating) {
+        // A detail covers its source tab. Diagnostics can open from either Overview or Settings.
+        if (!isTopLevelRoute) return@LaunchedEffect
         navLog.d {
             "EffectD: route=$currentRoute lastDispatched=$lastDispatchedRoute " +
                 "isNav=${pagerState.isNavigating} " +
@@ -304,47 +247,51 @@ fun MainScreen(
     // A top-level tab route is only the navigation bridge for deep routes. Do not reset the
     // scroll chrome for every Pager settle: doing so restarts the header animation and forces a
     // content inset/layout pass during the same frame as the page transition.
-    val chromeResetKey = if (isTopLevelRoute) "main-tabs" else currentRoute
     val chromeController = rememberMainChromeController(
         isCompact = isCompact,
-        compactChromeRouteAvailable = shouldShowCompactBottomBar(currentDestination) && isTopLevelRoute,
+        compactChromeRouteAvailable = true,
         keepVisible = shouldKeepMainChromeVisible(currentRoute),
         allowScrollHide = allowScrollChrome,
-        resetKey = chromeResetKey,
+        resetKey = "main-tabs",
         animationMillis = MAIN_CHROME_ANIMATION_MILLIS,
     )
     val pageScrollChromeState = chromeController.pageScrollChromeState
-    Box(modifier = Modifier.fillMaxSize().background(appColor(AppColorRole.Background))) {
+    val openConnectionStatus: () -> Unit = {
+        navController.navigateDetail(AppDestinations.ConnectionStatus.ROUTE)
+    }
+    val selectTab: (Int) -> Unit = { index ->
+        navLog.d { "onTabSelected: index=$index isTop=$isTopLevelRoute selectedPage=${pagerState.selectedPage} currentPage=${pagerState.currentPage}" }
+        // Register the tap before anything moves. Until the route controller catches up,
+        // a route -> pager lookup still reads the route the user is leaving, and without
+        // this registration that stale lookup bounces the pager straight back to it.
+        routePagerSynchronizer.notifyUserIntent(index)
+        // Always navigate. On a top-level route launchSingleTop makes this a no-op for the
+        // tab already showing, so route and pager advance within the same frame instead of
+        // waiting for EffectE to publish the tap after the animation settles. On a deep
+        // route (settings section, theme page, ...) the pager layer is hidden, so the same
+        // canonical navigateTopLevel policy pops that branch back onto the tapped tab.
+        tabRoutes.getOrNull(index)?.let(navController::navigateTopLevel)
+        if (isTopLevelRoute) {
+            pagerState.animateToPage(index)
+        }
+    }
+    val reselectTab: (Int) -> Unit = { index ->
+        if (isTopLevelRoute) {
+            tabRoutes.getOrNull(index)?.let(::triggerRefreshForRoute)
+        } else {
+            tabRoutes.getOrNull(index)?.let(navController::navigateTopLevel)
+        }
+    }
+    val pager: @Composable () -> Unit = {
         PagerTabScaffold(
             tabs = tabs,
             pagerState = pagerState,
             isCompact = isCompact,
             showSystemBarsScrim = false,
             chromeController = chromeController,
-            onTabSelected = { index ->
-                navLog.d { "onTabSelected: index=$index isTop=$isTopLevelRoute selectedPage=${pagerState.selectedPage} currentPage=${pagerState.currentPage}" }
-                // Register the tap before anything moves. Until the route controller catches up,
-                // a route -> pager lookup still reads the route the user is leaving, and without
-                // this registration that stale lookup bounces the pager straight back to it.
-                routePagerSynchronizer.notifyUserIntent(index)
-                // Always navigate. On a top-level route launchSingleTop makes this a no-op for the
-                // tab already showing, so route and pager advance within the same frame instead of
-                // waiting for EffectE to publish the tap after the animation settles. On a deep
-                // route (settings section, theme page, ...) the pager layer is hidden, so the same
-                // canonical navigateTopLevel policy pops that branch back onto the tapped tab.
-                tabRoutes.getOrNull(index)?.let(navController::navigateTopLevel)
-                if (isTopLevelRoute) {
-                    pagerState.animateToPage(index)
-                }
-            },
-            onTabReselected = { index ->
-                if (isTopLevelRoute) {
-                    tabRoutes.getOrNull(index)?.let(::triggerRefreshForRoute)
-                } else {
-                    tabRoutes.getOrNull(index)?.let(navController::navigateTopLevel)
-                }
-            },
-            pagerVisible = isTopLevelRoute,
+            onTabSelected = selectTab,
+            onTabReselected = reselectTab,
+            pagerVisible = miuix || isTopLevelRoute,
             onChromeTransition = { transition ->
                 routePagerSynchronizer.notifyTargetPage(transition.settledPage)
                 val settled = pageActivationCoordinator.onPagerSettled(
@@ -371,7 +318,6 @@ fun MainScreen(
             beyondViewportPageCount = 3,
             retainPageContentAfterFirstFrame = true,
             onDiagnostic = { message -> navLog.d { message } },
-            reserveCompactBottomBarSpace = true,
             floatingBottomBar = floatingBottomBar,
             bottomBarBlur = bottomBarBlur,
             bottomBarBackdrop = bottomBarBackdrop,
@@ -408,9 +354,7 @@ fun MainScreen(
                 0 -> Overview(
                     contentPadding = contentPadding,
                     isActive = pageIsSettled,
-                    onNavigateToConnectionStatus = {
-                        context.startActivity(Intent(context, io.github.magisk317.mipush.feature.main.subpage.ConnectionStatusPage::class.java))
-                    },
+                    onNavigateToConnectionStatus = openConnectionStatus,
                 )
                 1 -> ApplicationList(
                     query = "",
@@ -419,11 +363,7 @@ fun MainScreen(
                     filterMode = 0,
                     isActive = pageIsSettled,
                     onAppClick = { pkg ->
-                        context.startActivity(
-                            Intent(context, ApplicationInfoPage::class.java)
-                                .putExtra(ApplicationInfoPage.EXTRA_PACKAGE_NAME, pkg)
-                                .putExtra(ApplicationInfoPage.EXTRA_IGNORE_NOT_REGISTERED, true),
-                        )
+                        navController.navigateDetail(AppDestinations.AppDetails.route(pkg))
                     },
                     scrollChromeState = activePageScrollChromeState,
                 )
@@ -432,6 +372,9 @@ fun MainScreen(
                     contentPadding = contentPadding,
                     refreshSignal = eventRefreshTrigger,
                     groupByApp = false,
+                    onOpenRecentEvents = { pkg ->
+                        navController.navigateDetail(AppDestinations.RecentEvents.route(pkg))
+                    },
                     isActive = pageIsSettled,
                     scrollChromeState = activePageScrollChromeState,
                 )
@@ -439,132 +382,37 @@ fun MainScreen(
                     contentPadding = contentPadding,
                     viewModel = settingsViewModel,
                     onSectionChanged = {},
-                    onNavigateToConnectionStatus = {
-                        context.startActivity(Intent(context, io.github.magisk317.mipush.feature.main.subpage.ConnectionStatusPage::class.java))
+                    onNavigateToConnectionStatus = openConnectionStatus,
+                    onNavigateToStatusBarIconSettings = {
+                        navController.navigateDetail(AppDestinations.StatusBarIconSettings.ROUTE)
                     },
-                    onNavigateToStatusBarIconSettings = { navController.navigate(AppDestinations.StatusBarIconSettings.ROUTE) },
                     onNavigateToThemeSettings = {
-                        navController.navigate(AppDestinations.ThemeSettings.ROUTE)
+                        navController.navigateDetail(AppDestinations.ThemeSettings.ROUTE)
                     },
                     onNavigateToConfigurations = {
-                        context.startActivity(Intent(context, ConfigurationsPage::class.java))
+                        navController.navigateDetail(AppDestinations.Configurations.ROUTE)
                     },
-                    onNavigateToSettingsDetail = { navController.navigate(it) },
+                    onNavigateToSettingsDetail = navController::navigateDetail,
                     onNavigateToCloudBackup = {
-                        navController.navigate(AppDestinations.CloudBackup.ROUTE)
+                        navController.navigateDetail(AppDestinations.CloudBackup.ROUTE)
                     },
                     isActive = pageIsSettled,
                     scrollChromeState = activePageScrollChromeState,
                 )
             }
         }
-
-        // Detail overlay — rendered directly on top of the pager when a non-top-level
-        // route is active.  No AnimatedVisibility to avoid spawning a second ViewRootImpl.
-        if (!isTopLevelRoute) {
-            MainTabScaffold(
-                tabs = tabs,
-                selectedIndex = resolveTabIndex(currentDestination),
-                isCompact = isCompact,
-                chromeController = chromeController,
-                onTabSelected = { index ->
-                    tabRoutes.getOrNull(index)?.let(navController::navigateTopLevel)
-                },
-                onTabReselected = { index -> tabRoutes.getOrNull(index)?.let(::triggerRefreshForRoute) },
-                animationMillis = MAIN_CHROME_ANIMATION_MILLIS,
-                // Miuix pages own their full-bleed top surface (TopAppBar + page background);
-                // the default scrim would paint a mismatched chrome band over the status-bar
-                // strip on detail routes (theme page etc.).
-                showSystemBarsScrim = false,
-                floatingBottomBar = floatingBottomBar,
-                bottomBarBlur = bottomBarBlur,
-                bottomBarBackdrop = bottomBarBackdrop,
-                railHeader = {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    ) {
-                        AppIcon(
-                            imageVector = Icons.Default.Notifications,
-                            contentDescription = null,
-                            modifier = Modifier.padding(bottom = 8.dp),
-                        )
-                        AppText(
-                            text = stringResource(R.string.app_name),
-                            role = AppTextRole.Footnote,
-                            color = appColor(AppColorRole.OnSurfaceVariant),
-                        )
-                    }
-                },
-            ) { contentPadding ->
-                AppNavHostContent(
-                navController = navController,
-                startDestination = startDestination,
-                contentPadding = contentPadding,
-                overviewPage = { padding ->
-                    Overview(
-                        contentPadding = padding,
-                        isActive = currentRoute?.startsWith(AppDestinations.Overview.ROUTE) == true,
-                            onNavigateToConnectionStatus = {
-                            navController.navigate(AppDestinations.ConnectionStatus.ROUTE)
-                        },
-                    )
-                },
-                eventsPage = { q, padding, _, groupByApp ->
-                    EventList(
-                        query = q,
-                        contentPadding = padding,
-                        refreshSignal = eventRefreshTrigger,
-                        groupByApp = groupByApp,
-                        isActive = currentRoute?.startsWith(AppDestinations.EventsList.ROUTE) == true,
-                        scrollChromeState = pageScrollChromeState,
-                    )
-                },
-                appsPage = { q, padding, _, filterMode ->
-                    ApplicationList(
-                        q,
-                        contentPadding = padding,
-                        refreshSignal = appRefreshTrigger,
-                        filterMode = filterMode,
-                        isActive = currentRoute?.startsWith(AppDestinations.AppsList.ROUTE) == true,
-                        onAppClick = { pkg ->
-                            context.startActivity(
-                                Intent(context, ApplicationInfoPage::class.java)
-                                    .putExtra(ApplicationInfoPage.EXTRA_PACKAGE_NAME, pkg)
-                                    .putExtra(ApplicationInfoPage.EXTRA_IGNORE_NOT_REGISTERED, true),
-                            )
-                        },
-                        scrollChromeState = pageScrollChromeState,
-                    )
-                },
-                settingsPage = { padding, _ ->
-                    Settings(
-                        contentPadding = padding,
-                        viewModel = settingsViewModel,
-                        isActive = currentRoute?.startsWith(AppDestinations.Settings.ROUTE) == true,
-                        onSectionChanged = {},
-                        onNavigateToConnectionStatus = {
-                            context.startActivity(Intent(context, io.github.magisk317.mipush.feature.main.subpage.ConnectionStatusPage::class.java))
-                        },
-                        onNavigateToStatusBarIconSettings = {
-                            navController.navigate(AppDestinations.StatusBarIconSettings.ROUTE)
-                        },
-                        onNavigateToThemeSettings = {
-                            navController.navigate(AppDestinations.ThemeSettings.ROUTE)
-                        },
-                        onNavigateToConfigurations = {
-                            context.startActivity(Intent(context, ConfigurationsPage::class.java))
-                        },
-                        onNavigateToSettingsDetail = { navController.navigate(it) },
-                        onNavigateToCloudBackup = {
-                            navController.navigate(AppDestinations.CloudBackup.ROUTE)
-                        },
-                        scrollChromeState = pageScrollChromeState,
-                    )
-                },
-                )
-            }
-        } // detail overlay
+    }
+    Box(modifier = Modifier.fillMaxSize()) {
+        AppNavHost(
+            navController = navController,
+            startDestination = startDestination,
+            tabRoutes = tabRoutes,
+            destinations = detailDestinations,
+            routeRank = { TopLevelPage.fromRoute(it)?.index ?: 0 },
+            pager = pager,
+        ) { entry ->
+            DetailPage(entry, settingsViewModel, navController)
+        }
 
         if (aboutDialogContent != null) {
             io.github.magisk317.uikit.surface.AppAlertDialog(
@@ -600,3 +448,23 @@ fun MainScreen(
         }
     }
 }
+
+@Composable
+private fun mainTabs(miuix: Boolean) = listOf(
+    MainTabSpec(
+        label = stringResource(R.string.main_overview),
+        icon = if (miuix) Icons.Rounded.Cottage else Icons.Default.Home,
+    ),
+    MainTabSpec(
+        label = stringResource(R.string.main_apps),
+        icon = if (miuix) Icons.Rounded.Apps else Icons.Default.Apps,
+    ),
+    MainTabSpec(
+        label = stringResource(R.string.main_event),
+        icon = if (miuix) Icons.AutoMirrored.Rounded.Article else Icons.AutoMirrored.Filled.List,
+    ),
+    MainTabSpec(
+        label = stringResource(R.string.main_settings),
+        icon = if (miuix) Icons.Rounded.Settings else Icons.Default.Settings,
+    ),
+)

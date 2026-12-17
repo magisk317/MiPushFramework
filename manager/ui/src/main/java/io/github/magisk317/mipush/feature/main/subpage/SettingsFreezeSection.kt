@@ -1,7 +1,6 @@
 package io.github.magisk317.mipush.feature.main.subpage
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -20,7 +19,7 @@ import top.yukonga.miuix.kmp.icon.symbol.FreezePanes
 @Composable
 internal fun FreezeBlock(viewModel: SettingsViewModel, snackbarHostState: AppSnackbarHostState) {
     val context = LocalContext.current
-    val freezeEnabled by viewModel.freezeEnabled.collectAsStateWithLifecycle()
+    val freezeEnabled = viewModel.freezeEnabled.collectAsStateWithLifecycle().value ?: return
     val showSwitchFeedback = rememberSwitchFeedback(snackbarHostState)
 
     val freezeEnabledTitle = stringResource(R.string.pref_freeze_enabled_title)

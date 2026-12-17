@@ -28,6 +28,12 @@ object AppDestinations {
         const val ROUTE = "events"
     }
 
+    data object RecentEvents {
+        const val ROUTE_PATTERN = "${EventsList.ROUTE}/{${AppDetails.ARGUMENT_PACKAGE_NAME}}"
+
+        fun route(packageName: String) = "${EventsList.ROUTE}/${encodeRouteArg(packageName)}"
+    }
+
     /**
      * 事件详情页面
      *
@@ -95,6 +101,25 @@ object AppDestinations {
         const val ROUTE = "connection_status"
     }
 
+    data object LaunchReport {
+        const val ROUTE = "launch_report"
+    }
+
+    data object PermissionCheck {
+        const val ROUTE = "${Settings.ROUTE}/permissions"
+    }
+
+    data object Configurations {
+        const val ROUTE = "${Settings.ROUTE}/configurations"
+    }
+
+    data object ConfigurationEditor {
+        const val ARGUMENT_PATH = "path"
+        const val ROUTE_PATTERN = "${Configurations.ROUTE}/{$ARGUMENT_PATH}"
+
+        fun route(path: String) = "${Configurations.ROUTE}/${encodeRouteArg(path)}"
+    }
+
     /**
      * 主题设置详情页
      */
@@ -120,7 +145,7 @@ object AppDestinations {
     }
 
     private fun encodeRouteArg(value: String): String {
-        return URLEncoder.encode(value, StandardCharsets.UTF_8.toString())
+        return URLEncoder.encode(value, StandardCharsets.UTF_8.toString()).replace("+", "%20")
     }
 }
 
@@ -133,6 +158,10 @@ object AppDestinations {
 object NavigationArguments {
     val eventIdArgument = navArgument(AppDestinations.EventDetails.ARGUMENT_EVENT_ID) {
         type = NavType.LongType
+    }
+
+    val pathArgument = navArgument(AppDestinations.ConfigurationEditor.ARGUMENT_PATH) {
+        type = NavType.StringType
     }
 
     val packageNameArgument = navArgument(AppDestinations.AppDetails.ARGUMENT_PACKAGE_NAME) {

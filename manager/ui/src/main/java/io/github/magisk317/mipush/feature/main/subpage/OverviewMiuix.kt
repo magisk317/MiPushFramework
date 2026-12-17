@@ -1,6 +1,5 @@
 package io.github.magisk317.mipush.feature.main.subpage
 
-import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,24 +23,18 @@ import io.github.magisk317.mipush.manager.api.ManagerProtocol
 import io.github.magisk317.uikit.R as UiKitR
 import io.github.magisk317.uikit.common.AppSnackbarHost
 import io.github.magisk317.uikit.common.AppSnackbarHostState
-import io.github.magisk317.uikit.platform.resolveAndroidDeviceDisplayName
 import io.github.magisk317.uikit.surface.MiuixStatusCheckCard
-import io.github.magisk317.uikit.surface.OverviewInfoItem
 import io.github.magisk317.uikit.surface.OverviewValueState
 import io.github.magisk317.uikit.surface.PageScaffoldMiuix
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Device
 import top.yukonga.miuix.kmp.icon.symbol.Favorites
-import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.Link
 import top.yukonga.miuix.kmp.icon.symbol.Messages
 import top.yukonga.miuix.kmp.icon.symbol.MyDevice
-import top.yukonga.miuix.kmp.icon.symbol.Notes
 import top.yukonga.miuix.kmp.icon.symbol.Notifications
 import top.yukonga.miuix.kmp.icon.symbol.Processor
 import top.yukonga.miuix.kmp.icon.symbol.Send
-import top.yukonga.miuix.kmp.icon.symbol.SystemUpdate
 import top.yukonga.miuix.kmp.icon.symbol.Tags
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.symbol.Symbol
@@ -62,6 +55,7 @@ internal fun OverviewMiuix(
     val scrollState = rememberScrollState()
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val unknown = stringResource(UiKitR.string.unknown)
+    val runtimeVersion = state.runtimeVersionName ?: unknown
     val connected = state.connectionState == ManagerProtocol.CONNECTION_STATE_CONNECTED
 
     PageScaffoldMiuix(
@@ -95,34 +89,19 @@ internal fun OverviewMiuix(
                         R.string.overview_status_not_connected
                     },
                 ),
-                badge = stringResource(state.connectionState.statusBadgeLabel()),
+                badge = runtimeVersion,
+                summary = stringResource(state.connectionState.statusBadgeLabel()),
                 onClick = actions.onStatusCardClick,
             )
 
             Card(modifier = Modifier.fillMaxWidth()) {
-                MiuixInfoRow(
-                    icon = MiuixIcons.Symbol.Tags,
-                    label = UiKitR.string.uikit_manager_version,
-                    value = state.appVersionName ?: unknown,
-                    onClick = actions.onManagerVersionClick,
-                    valueState = managerValueState,
+                OverviewInfoRows(
+                    state, actions, managerValueState, runtimeValueState,
+                    managerIcon = MiuixIcons.Symbol.Tags.overviewIcon(),
+                    runtimeIcon = MiuixIcons.Symbol.Notifications.overviewIcon(),
+                    deviceIcon = MiuixIcons.Symbol.MyDevice.overviewIcon(),
+                    androidIcon = MiuixIcons.Symbol.Processor.overviewIcon(),
                 )
-                MiuixInfoRow(
-                    icon = MiuixIcons.Symbol.Notifications,
-                    label = UiKitR.string.uikit_runtime_version,
-                    value = state.runtimeVersionName ?: unknown,
-                    onClick = actions.onRuntimeVersionClick,
-                    valueState = runtimeValueState,
-                )
-                MiuixInfoRow(MiuixIcons.Symbol.Notes, UiKitR.string.uikit_commit_info, state.commitInfo)
-            }
-
-            Card(modifier = Modifier.fillMaxWidth()) {
-                MiuixInfoRow(MiuixIcons.Symbol.Device, UiKitR.string.uikit_manufacturer, Build.MANUFACTURER)
-                MiuixInfoRow(MiuixIcons.Symbol.MyDevice, UiKitR.string.uikit_model, resolveAndroidDeviceDisplayName())
-                MiuixInfoRow(MiuixIcons.Symbol.SystemUpdate, UiKitR.string.uikit_android_version, Build.VERSION.RELEASE)
-                MiuixInfoRow(MiuixIcons.Symbol.Processor, UiKitR.string.uikit_api_level, Build.VERSION.SDK_INT.toString())
-                MiuixInfoRow(MiuixIcons.Symbol.Info, UiKitR.string.uikit_android_codename, Build.VERSION.CODENAME)
             }
 
             Card(modifier = Modifier.fillMaxWidth()) {
@@ -155,11 +134,6 @@ internal fun OverviewMiuix(
     }
 }
 
-/**
- * Bottom-start badge, the MiPush counterpart of KernelSU's `LKM`/`GKI` mode label. Connected shows
- * `Connected`; every other state names itself so the card still distinguishes a handshake in
- * progress from a dropped link.
- */
 @StringRes
 internal fun String?.statusBadgeLabel(): Int = when (this) {
     ManagerProtocol.CONNECTION_STATE_IDLE -> R.string.connection_status_state_idle
@@ -171,23 +145,7 @@ internal fun String?.statusBadgeLabel(): Int = when (this) {
 }
 
 @Composable
-private fun MiuixInfoRow(
-    icon: VariableSymbol,
-    @StringRes label: Int,
-    value: String,
-    onClick: (() -> Unit)? = null,
-    valueState: OverviewValueState? = null,
-) {
-    OverviewInfoItem(
-        icon = remember(icon) { icon.toImageVector(SymbolWeights.Medium) },
-        label = stringResource(label),
-        value = valueState?.text ?: value,
-        hasBadge = valueState?.badge == true,
-        valueColorRole = valueState?.colorRole,
-        badgeColorRole = valueState?.badgeColorRole,
-        onClick = onClick,
-    )
-}
+private fun VariableSymbol.overviewIcon() = remember(this) { toImageVector(SymbolWeights.Medium) }
 
 @Composable
 private fun MiuixActionRow(

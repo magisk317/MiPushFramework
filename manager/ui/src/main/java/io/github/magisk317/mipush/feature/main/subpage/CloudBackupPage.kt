@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -33,11 +34,14 @@ fun CloudBackupPage(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { AppSnackbarHostState() }
+    var webDavDialogOpen by rememberSaveable { mutableStateOf(false) }
     var pendingRestoreId by remember { mutableStateOf<String?>(null) }
 
     val body: @Composable (PaddingValues, Modifier) -> Unit = { listPadding, scrollModifier ->
         CompositionLocalProvider(LocalSnackbarHostState provides snackbarHostState) {
             CloudBackupPanel(
+                webDavDialogOpen = webDavDialogOpen,
+                onWebDavDialogOpenChange = { webDavDialogOpen = it },
                 state = state,
                 actions = viewModel.actions.copy(
                     onRestoreBackup = { backupId -> pendingRestoreId = backupId },

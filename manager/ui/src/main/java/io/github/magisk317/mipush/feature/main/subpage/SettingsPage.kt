@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.magisk317.mipush.common.Constants
 import io.github.magisk317.mipush.common.utils.Utils
+import io.github.magisk317.mipush.feature.navigation.AppDestinations
 import io.github.magisk317.mipush.feature.ui.theme.Theme
 import io.github.magisk317.mipush.main.viewmodel.SettingsViewModel
 import io.github.magisk317.mipush.main.viewmodel.SettingsViewModel.SectionId
@@ -191,7 +192,9 @@ private fun SettingsBody(
 
         Group(SectionId.SERVICE, R.string.settings_home_service_title, R.string.settings_home_service_summary) {
             SetXMPPServer()
-            ConnectionItems(onNavigateToConnectionStatus)
+            ConnectionItems(onNavigateToConnectionStatus) {
+                onNavigateToSettingsDetail(AppDestinations.PermissionCheck.ROUTE)
+            }
         }
 
         Group(SectionId.NOTIFICATIONS, R.string.settings_home_notifications_title, R.string.settings_home_notifications_summary) {

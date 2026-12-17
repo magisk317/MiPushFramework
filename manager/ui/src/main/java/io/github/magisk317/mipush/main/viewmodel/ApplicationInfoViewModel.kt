@@ -3,6 +3,7 @@ package io.github.magisk317.mipush.main.viewmodel
 import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.magisk317.mipush.manager.application.ApplicationReadResult
 import io.github.magisk317.mipush.manager.application.ManagerApplication
 import io.github.magisk317.mipush.manager.application.ManagerApplicationDiagnostics
 import io.github.magisk317.mipush.manager.application.ManagerApplicationGateway
@@ -183,10 +184,15 @@ class ApplicationInfoViewModel constructor(
         }
     }
 
-    fun setApplicationInfo(
-        info: ManagerApplication,
-        ignoreNotRegistered: Boolean = false,
-    ) {
+    internal suspend fun loadApplication(packageName: String, ignoreNotRegistered: Boolean): Boolean {
+        if (_applicationInfo.value?.packageName == packageName) return true
+        val result = withContext(Dispatchers.IO) { applicationSource.load(packageName, ignoreNotRegistered) }
+        val app = (result as? ApplicationReadResult.Available)?.value ?: return false
+        setApplicationInfo(app)
+        return true
+    }
+
+    internal fun setApplicationInfo(info: ManagerApplication) {
         _applicationInfo.value = info
         loadDiagnostics(info.packageName, info.registeredType)
         loadNotificationChannels(info.packageName)
@@ -196,8 +202,8 @@ class ApplicationInfoViewModel constructor(
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 when (val remote = applicationSource.loadDiagnostics(packageName, registeredType)) {
-                    is io.github.magisk317.mipush.manager.application.ApplicationReadResult.Available -> remote.value
-                    is io.github.magisk317.mipush.manager.application.ApplicationReadResult.Unavailable -> null
+                    is ApplicationReadResult.Available -> remote.value
+                    is ApplicationReadResult.Unavailable -> null
                 }
             }
             _diagnostics.value = result

@@ -115,6 +115,8 @@ fun EventList(
     viewModel: EventListViewModel = koinViewModel(),
     settingsViewModel: SettingsViewModel = koinViewModel(),
     scrollChromeState: ScrollChromeState? = null,
+    onOpenRecentEvents: ((String) -> Unit)? = null,
+    onBack: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
             val listState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -169,6 +171,7 @@ fun EventList(
                 key(currentQuery, packageName, effectiveRefreshSignal, showGroupedByApp) {
                     if (showGroupedByApp) {
                     EventGroupList(
+                        onOpenRecentEvents = onOpenRecentEvents,
                         query = currentQuery,
                         refreshSignal = effectiveRefreshSignal,
                         isActive = isActive,
@@ -250,6 +253,7 @@ fun EventList(
             when (currentUiKitStyle()) {
                 UiKitStyle.Miuix -> EventListMiuix(
                     state = state,
+                    onBack = onBack,
                     showAllEvents = showAllEvents,
                     groupByApp = groupMode,
                     eventRetentionDays = eventRetentionDays,

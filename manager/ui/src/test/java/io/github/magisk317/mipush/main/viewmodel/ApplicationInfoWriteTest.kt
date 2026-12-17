@@ -3,6 +3,7 @@ package io.github.magisk317.mipush.main.viewmodel
 import android.app.Application
 import io.github.magisk317.mipush.feature.main.RegistrationStateStyle
 import io.github.magisk317.mipush.manager.R
+import io.github.magisk317.mipush.manager.api.ManagerApplicationDetailDto
 import io.github.magisk317.mipush.manager.application.ManagerApplication
 import io.github.magisk317.mipush.manager.application.ManagerApplicationGateway
 import io.github.magisk317.mipush.manager.application.ManagerRegistrationResult
@@ -10,6 +11,7 @@ import io.github.magisk317.mipush.manager.application.ManagerForceRegisterResult
 import io.github.magisk317.mipush.manager.application.ManagerUnregisterResult
 import io.github.magisk317.mipush.manager.application.RemoteApplicationDetailSource
 import io.github.magisk317.mipush.manager.client.ManagerRuntimeClient
+import io.github.magisk317.mipush.manager.client.ManagerRuntimeResult
 import io.github.magisk317.mipush.manager.notification.NotificationChannelReadResult
 import io.github.magisk317.mipush.manager.notification.NotificationChannelReadStatus
 import io.github.magisk317.mipush.manager.notification.RemoteNotificationChannelSource
@@ -36,6 +38,7 @@ import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ApplicationInfoWriteTest {
+    private val detailRequests = mutableListOf<Pair<String, Boolean>>()
     private val gateway = mockk<ManagerApplicationGateway>(relaxed = true)
     private val context = mockk<Application>(relaxed = true)
     private val original = ManagerApplication(packageName = "test.app", registeredType = ManagerApplication.RegisteredType.REGISTERED)
@@ -46,7 +49,14 @@ class ApplicationInfoWriteTest {
     fun setup() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         every { context.getString(any()) } returns "Action failed"
-        val source = mockk<RemoteApplicationDetailSource>(relaxed = true)
+        val source = RemoteApplicationDetailSource(
+            detailLoader = { pkg, ignoreNotRegistered ->
+                detailRequests += pkg to ignoreNotRegistered
+                ManagerRuntimeResult.Success(if (ignoreNotRegistered) ManagerApplicationDetailDto(packageName = pkg) else null)
+            },
+            diagnosticsLoader = { _, _ -> error("diagnostics unavailable") },
+            userIdProvider = { 0 },
+        )
         val channels = RemoteNotificationChannelSource(mockk<ManagerRuntimeClient>(relaxed = true))
         coEvery { gateway.getApplication(any(), any(), any()) } returns unregistered
         vm = ApplicationInfoViewModel(gateway, source, channels, mockk(relaxed = true), context)
@@ -55,6 +65,20 @@ class ApplicationInfoWriteTest {
 
     @AfterEach
     fun cleanup() = Dispatchers.resetMain()
+
+    @Test
+    fun `returning from recent events reuses loaded app details`() = runBlocking {
+        assertTrue(vm.loadApplication("other.app", true))
+        assertTrue(vm.loadApplication("other.app", true))
+        assertEquals("other.app", vm.applicationInfo.value?.packageName)
+        assertEquals(listOf("other.app" to true), detailRequests)
+    }
+
+    @Test
+    fun `missing app details close the destination`() = runBlocking {
+        assertFalse(vm.loadApplication("removed.app", false))
+        assertEquals(listOf("removed.app" to false), detailRequests)
+    }
 
     @Test
     fun `block toggle sends deny and allow through policy commands without writing a full application row`() = runBlocking {

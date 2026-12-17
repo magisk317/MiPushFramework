@@ -32,7 +32,6 @@ import io.github.magisk317.uikit.surface.PageScaffoldMiuix
 import io.github.magisk317.uikit.surface.SectionColumn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import org.koin.compose.viewmodel.koinViewModel
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ControlCenter
@@ -99,7 +98,9 @@ internal fun SettingsMenuMiuix(
         )
     }
     Card(Modifier.fillMaxWidth()) {
-        ConnectionItems(onNavigateToConnectionStatus)
+        ConnectionItems(onNavigateToConnectionStatus) {
+            onNavigateToSettingsDetail(AppDestinations.PermissionCheck.ROUTE)
+        }
         AppArrowItem(
             title = stringResource(SettingsDetail.Integrations.title),
             summary = stringResource(R.string.settings_integration_summary_miuix),
@@ -123,7 +124,7 @@ internal fun SettingsDetailMiuix(
     detail: SettingsDetail,
     onBack: () -> Unit,
     onNavigateToStatusBarIconSettings: () -> Unit,
-    viewModel: SettingsViewModel = koinViewModel(),
+    viewModel: SettingsViewModel,
 ) {
     val scroll = rememberScrollState()
     val snackbar = remember { AppSnackbarHostState() }
