@@ -5,6 +5,12 @@ import androidx.appcompat.app.AppCompatActivity
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.widget.ProgressBar
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.activity.compose.setContent
 import io.github.magisk317.uikit.surface.AppAlertDialog
 import io.github.magisk317.uikit.surface.AppTextButton
@@ -91,9 +97,14 @@ open class MainActivity : AppCompatActivity() {
             else -> AppDestinations.Overview.ROUTE
         }
         setContent {
-            val themeState = settingsViewModel.themeState.collectAsStateWithLifecycle().value ?: return@setContent
+            val themeState = settingsViewModel.themeState.collectAsStateWithLifecycle().value
             val floatingBottomBar = settingsViewModel.navigationFloatingBottomBar.collectAsStateWithLifecycle().value
-                ?: return@setContent
+            if (themeState == null || floatingBottomBar == null) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    AndroidView(factory = { ProgressBar(it) })
+                }
+                return@setContent
+            }
 
             var currentTheme by remember { mutableStateOf(themeState) }
             val themeRevealState = rememberThemeRevealState()
