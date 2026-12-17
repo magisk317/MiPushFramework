@@ -82,7 +82,8 @@ import io.github.magisk317.mipush.main.viewmodel.ConfigEditorViewModel
 import io.github.magisk317.mipush.main.viewmodel.ConfigManagerViewModel
 import io.github.magisk317.mipush.core.configuration.ConfigContentSource
 import io.github.magisk317.mipush.utils.ConfigDefaults
-import io.github.magisk317.mipush.feature.navigation.StandalonePage
+import io.github.magisk317.mipush.feature.ui.theme.Theme
+import io.github.magisk317.uikit.surface.navigation.StandalonePage
 import io.github.magisk317.uikit.theme.applyEdgeToEdge
 import io.github.magisk317.uikit.theme.UiKitStyle
 import io.github.magisk317.uikit.theme.currentUiKitStyle
@@ -107,49 +108,15 @@ class ConfigurationsPage : AppCompatActivity() {
         val initialQuery = intent.getStringExtra(EXTRA_INITIAL_QUERY).orEmpty()
         val initialPath = intent.getStringExtra(EXTRA_INITIAL_PATH)
         setContent {
-            StandalonePage(
-                initialChild = initialPath,
-                child = { path, back -> ConfigurationEditor(path, back) },
-            ) { openEditor ->
-                if (openEditor != null) {
+            Theme {
+                StandalonePage(
+                    initialChild = initialPath,
+                    child = { path, back -> ConfigurationEditor(path, back) },
+                ) { openEditor ->
                     Configurations(initialQuery = initialQuery, onOpenEditor = openEditor, onBack = ::finish)
-                } else {
-                    ConfigurationsPageContent(initialQuery, initialPath, ::finish)
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun ConfigurationsPageContent(
-    initialQuery: String,
-    initialPath: String?,
-    onFinish: () -> Unit,
-) {
-    var editingPath by rememberSaveable { mutableStateOf(initialPath) }
-
-    androidx.activity.compose.BackHandler {
-        if (editingPath != null) {
-            editingPath = null
-        } else {
-            onFinish()
-        }
-    }
-
-    val path = editingPath
-    if (path == null) {
-        Configurations(
-            initialQuery = initialQuery,
-            isActive = true,
-            onOpenEditor = { editingPath = it },
-            onBack = onFinish,
-        )
-    } else {
-        ConfigurationEditor(
-            path = path,
-            onBack = { editingPath = null },
-        )
     }
 }
 

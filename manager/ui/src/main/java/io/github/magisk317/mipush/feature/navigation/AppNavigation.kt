@@ -160,6 +160,10 @@ object NavigationArguments {
         type = NavType.LongType
     }
 
+    val pathArgument = navArgument(AppDestinations.ConfigurationEditor.ARGUMENT_PATH) {
+        type = NavType.StringType
+    }
+
     val packageNameArgument = navArgument(AppDestinations.AppDetails.ARGUMENT_PACKAGE_NAME) {
         type = NavType.StringType
     }

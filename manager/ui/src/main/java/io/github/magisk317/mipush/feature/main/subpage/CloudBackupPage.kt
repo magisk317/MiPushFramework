@@ -19,10 +19,8 @@ import io.github.magisk317.uikit.backup.CloudBackupPanel
 import io.github.magisk317.uikit.common.AppSnackbarHostState
 import io.github.magisk317.uikit.foundation.LocalSnackbarHostState
 import io.github.magisk317.uikit.surface.ConfirmActionDialog
-import io.github.magisk317.uikit.theme.LocalUiKitSurfaceBlur
 import io.github.magisk317.uikit.theme.UiKitStyle
 import io.github.magisk317.uikit.theme.currentUiKitStyle
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 
 /**
  * Cloud backup settings page: hosts the ui-kit [CloudBackupPanel] and adds the
@@ -41,7 +39,6 @@ fun CloudBackupPage(
 
     val body: @Composable (PaddingValues, Modifier) -> Unit = { listPadding, scrollModifier ->
         CompositionLocalProvider(LocalSnackbarHostState provides snackbarHostState) {
-            val backdrop = LocalUiKitSurfaceBlur.current.backdrop
             CloudBackupPanel(
                 webDavDialogOpen = webDavDialogOpen,
                 onWebDavDialogOpenChange = { webDavDialogOpen = it },
@@ -52,7 +49,6 @@ fun CloudBackupPage(
                 modifier = Modifier
                     .fillMaxSize()
                     .then(if (currentUiKitStyle() == UiKitStyle.Miuix) scrollModifier else Modifier)
-                    .then(backdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier)
                     .padding(top = listPadding.calculateTopPadding()),
             )
         }

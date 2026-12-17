@@ -39,7 +39,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.magisk317.mipush.common.logging.CompanionLogSupport
 import io.github.magisk317.mipush.common.utils.logW
-import io.github.magisk317.mipush.feature.navigation.StandalonePage
+import io.github.magisk317.mipush.feature.ui.theme.Theme
+import io.github.magisk317.uikit.surface.navigation.StandalonePage
 import io.github.magisk317.mipush.main.viewmodel.ApplicationInfoViewModel
 import io.github.magisk317.mipush.manager.R
 import io.github.magisk317.mipush.manager.application.ManagerApplication
@@ -84,8 +85,10 @@ open class ApplicationInfoPage : AppCompatActivity() {
         }
         val ignoreNotRegistered = intent.getBooleanExtra(EXTRA_IGNORE_NOT_REGISTERED, false)
         setContent {
-            StandalonePage(child = { pkg, back -> RecentEventPage(pkg, back) }) { openRecent ->
-                ApplicationInfoContent(packageName, ignoreNotRegistered, ::finish, openRecent)
+            Theme {
+                StandalonePage(child = { pkg, back -> RecentEventPage(pkg, back) }) { openRecent ->
+                    ApplicationInfoContent(packageName, ignoreNotRegistered, ::finish, openRecent)
+                }
             }
         }
     }
@@ -96,7 +99,7 @@ internal fun ApplicationInfoContent(
     packageName: String,
     ignoreNotRegistered: Boolean,
     onBack: () -> Unit,
-    onOpenRecentEvents: ((String) -> Unit)?,
+    onOpenRecentEvents: (String) -> Unit,
     infoViewModel: ApplicationInfoViewModel = koinViewModel(),
 ) {
     val currentInfo by infoViewModel.applicationInfo.collectAsStateWithLifecycle()
@@ -142,7 +145,7 @@ private class ApplicationInfoSections(
     private val info: ManagerApplication,
     private val infoViewModel: ApplicationInfoViewModel,
     private val appConfigurationUtils: AppConfigurationUtils,
-    private val onOpenRecentEvents: ((String) -> Unit)?,
+    private val onOpenRecentEvents: (String) -> Unit,
 ) {
     @Composable
     fun SettingsScreen(snackbarHostState: AppSnackbarHostState) {
@@ -217,7 +220,7 @@ private class ApplicationInfoSections(
                 title = stringResource(R.string.recent_activity_view),
                 summary = stringResource(R.string.app_detail_recent_activity_summary),
                 onClick = {
-                    onOpenRecentEvents?.invoke(info.packageName) ?: appConfigurationUtils.gotoRecentEventsPage()
+                    onOpenRecentEvents(info.packageName)
                 },
             )
             RegistrationGuidance(info)

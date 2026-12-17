@@ -45,7 +45,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.magisk317.mipush.data.PreferenceRepository
-import io.github.magisk317.mipush.feature.navigation.StandalonePage
+import io.github.magisk317.mipush.feature.ui.theme.Theme
+import io.github.magisk317.uikit.surface.navigation.StandalonePage
 import io.github.magisk317.mipush.feature.wizard.permission.AccessibilityPermissionInfo
 import io.github.magisk317.mipush.feature.wizard.permission.AlertWindowPermissionInfo
 import io.github.magisk317.mipush.feature.wizard.permission.LiveUpdatePermissionInfo
@@ -106,13 +107,15 @@ open class RequestPermissionPage : AppCompatActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val recheckOnly = intent?.getBooleanExtra(EXTRA_RECHECK_ONLY, false) ?: false
         setContent {
-            StandalonePage {
-                PermissionMainActivity(
-                    recheckOnly = recheckOnly,
-                    onFinishWizard = {
-                        if (recheckOnly) finish() else WizardSPUtils.finishWizard(this, preferenceRepository)
-                    },
-                )
+            Theme {
+                StandalonePage {
+                    PermissionMainActivity(
+                        recheckOnly = recheckOnly,
+                        onFinishWizard = {
+                            if (recheckOnly) finish() else WizardSPUtils.finishWizard(this, preferenceRepository)
+                        },
+                    )
+                }
             }
         }
     }

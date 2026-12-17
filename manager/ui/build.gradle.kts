@@ -74,7 +74,6 @@ dependencies {
     implementation(project(":manager:xmsfDelivery"))
     implementation(project(":settings"))
     api(project(":magisk-ui-kit"))
-    implementation(libs.miuix.nav)
     implementation(project(":magisk-ui-kit:governance"))
     implementation(project(":magisk-ui-kit:backup"))
     implementation(project(":core"))

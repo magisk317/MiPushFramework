@@ -2,8 +2,6 @@
 package io.github.magisk317.mipush.feature.main
 
 import androidx.appcompat.app.AppCompatActivity
-import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.widget.ProgressBar
 import androidx.compose.foundation.layout.Box
@@ -37,7 +35,6 @@ import io.github.magisk317.mipush.feature.main.subpage.PairedOtaDialog
 import io.github.magisk317.mipush.feature.ui.theme.*
 import io.github.magisk317.mipush.main.viewmodel.SettingsViewModel
 import io.github.magisk317.mipush.data.PreferenceRepository
-import io.github.magisk317.mipush.feature.wizard.RequestPermissionPage
 import io.github.magisk317.mipush.feature.wizard.support.WizardSPUtils
 import io.github.magisk317.mipush.feature.wizard.support.WizardRequirementProbe
 import io.github.magisk317.mipush.manager.BuildConfig
@@ -51,7 +48,7 @@ import org.koin.compose.koinInject
 import io.github.magisk317.uikit.update.AppUpdateController
 import io.github.magisk317.uikit.update.AppUpdateDialog
 import io.github.magisk317.uikit.theme.applyEdgeToEdge
-import io.github.magisk317.uikit.theme.UiKitStyle
+import io.github.magisk317.uikit.surface.AppWindow
 import io.github.magisk317.uikit.theme.ThemeRevealOverlay
 import io.github.magisk317.uikit.theme.rememberThemeRevealState
 import io.github.magisk317.uikit.text.AppText
@@ -140,7 +137,7 @@ open class MainActivity : AppCompatActivity() {
             }
 
             Theme(currentTheme) {
-                MainWindow {
+                AppWindow {
                     val managerWarning = incompatibleModules.isNotEmpty()
 
                     // 每次冷启动都会重新提醒（rememberSaveable 跟随 Activity 实例），
@@ -167,7 +164,7 @@ open class MainActivity : AppCompatActivity() {
                                         navController.navigateDetail(explicitRoute)
                                     }
                                     if (savedInstanceState == null) {
-                                        showLaunchReportIfNeeded(navController, currentTheme.uiKitStyle)
+                                        showLaunchReportIfNeeded(navController)
                                     }
                                     launchRouteHandled = true
                                 }
@@ -194,18 +191,10 @@ open class MainActivity : AppCompatActivity() {
         }
     }
 
-    private suspend fun showLaunchReportIfNeeded(navController: NavHostController, uiKitStyle: Int) {
+    private suspend fun showLaunchReportIfNeeded(navController: NavHostController) {
         val hasOutstanding = WizardRequirementProbe.hasOutstandingRequirement(this, permissionGateway)
         if (!WizardSPUtils.consumeLaunchReport(this, preferenceRepository, hasOutstanding)) return
-        if (uiKitStyle == UiKitStyle.Miuix.value) {
-            navController.navigateDetail(AppDestinations.LaunchReport.ROUTE)
-        } else {
-            startActivity(Intent(this, RequestPermissionPage::class.java).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                @Suppress("DEPRECATION")
-                overridePendingTransition(0, 0)
-            }
-        }
+        navController.navigateDetail(AppDestinations.LaunchReport.ROUTE)
     }
 
     override fun onResume() {

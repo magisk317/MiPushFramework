@@ -8,7 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import io.github.magisk317.mipush.feature.main.subpage.EventList
-import io.github.magisk317.mipush.feature.navigation.StandalonePage
+import io.github.magisk317.mipush.feature.ui.theme.Theme
+import io.github.magisk317.uikit.surface.navigation.StandalonePage
 import io.github.magisk317.uikit.surface.AppSurface
 import io.github.magisk317.uikit.theme.AppColorRole
 import io.github.magisk317.uikit.theme.SystemBarsScrim
@@ -27,8 +28,10 @@ open class RecentEventListPage : AppCompatActivity() {
             return
         }
         setContent {
-            StandalonePage {
-                RecentEventPage(packageName, onBack = ::finish)
+            Theme {
+                StandalonePage {
+                    RecentEventPage(packageName, onBack = ::finish)
+                }
             }
         }
     }

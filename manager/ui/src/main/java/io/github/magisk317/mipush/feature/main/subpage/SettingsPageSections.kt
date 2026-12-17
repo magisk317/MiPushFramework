@@ -28,7 +28,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.magisk317.mipush.common.ACTION_PREF_CHANGED
 import io.github.magisk317.mipush.common.BuildConfig
 import io.github.magisk317.mipush.feature.ui.theme.Theme
-import io.github.magisk317.mipush.feature.wizard.RequestPermissionPage
 import io.github.magisk317.mipush.main.viewmodel.SettingsViewModel
 import io.github.magisk317.mipush.manager.R
 import io.github.magisk317.mipush.manager.di.ManagerUpdateSources
@@ -144,9 +143,8 @@ internal fun rememberSwitchFeedback(snackbarHostState: AppSnackbarHostState): (S
 @Composable
 internal fun ConnectionItems(
     onNavigateToConnectionStatus: () -> Unit,
-    onCheckPermissions: (() -> Unit)? = null,
+    onCheckPermissions: () -> Unit,
 ) {
-    val context = LocalContext.current
     val miuix = currentUiKitStyle() == UiKitStyle.Miuix
 
     SettingsItem(
@@ -161,12 +159,8 @@ internal fun ConnectionItems(
         miuixIcon = MiuixIcons.Symbol.PrivacySecurity,
         title = stringResource(R.string.settings_permission_check),
         summary = if (miuix) "" else stringResource(R.string.settings_permission_check_summary),
-    ) {
-        onCheckPermissions?.invoke() ?: context.startActivity(
-            Intent(context, RequestPermissionPage::class.java)
-                .putExtra(RequestPermissionPage.EXTRA_RECHECK_ONLY, true),
-        )
-    }
+        onClick = onCheckPermissions,
+    )
 }
 
 @Composable
