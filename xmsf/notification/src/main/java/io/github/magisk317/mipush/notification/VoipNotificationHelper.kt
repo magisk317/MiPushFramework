@@ -3,6 +3,7 @@ package io.github.magisk317.mipush.notification
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.net.toUri
@@ -11,6 +12,7 @@ import com.xiaomi.xmpush.thrift.PushMetaInfo
 import io.github.magisk317.mipush.common.R as CommonR
 import io.github.magisk317.mipush.common.utils.Utils
 import io.github.magisk317.xposed.logging.MagiskOtel
+import io.github.magisk317.mipush.xmsf.notification.BuildConfig
 
 /**
  * Handles VoIP call notification styles.
@@ -28,6 +30,20 @@ object VoipNotificationHelper {
     private const val KEY_SEQUENCE = "sequence"
     private const val STYLE_TYPE_VOIP = "6"
     private const val BUSINESS_TYPE_VOIP = "voip"
+    private val DECLINE_KEYWORDS = listOf(
+        "挂断", "拒绝", "拒接", "结束通话", "hang up", "hangup", "decline", "end call",
+    )
+    private val ANSWER_KEYWORDS = listOf(
+        "接听", "接通", "接起", "answer", "accept", "pick up", "pickup",
+    )
+    const val ACTION_CALLSTYLE_FSI_NOOP = "io.github.magisk317.mipush.action.CALLSTYLE_FSI_NOOP"
+    private const val REQUEST_CODE_FSI_NOOP = 0x564F5349
+    const val EXTRA_CALL_STYLE_APPLIED = "xmsf.voip.call_style_applied"
+    const val ACTION_VOIP_CONTROL = "io.github.magisk317.mipush.action.VOIP_CONTROL"
+    const val EXTRA_TARGET_PACKAGE = "io.github.magisk317.mipush.extra.target_package"
+    const val EXTRA_NOTIFICATION_ID = "io.github.magisk317.mipush.extra.notification_id"
+    const val EXTRA_USER_ID = "io.github.magisk317.mipush.extra.user_id"
+    private const val REQUEST_CODE_CANCEL = 0x564F4950
     internal const val VOIP_TYPE_END = 0
     internal const val VOIP_TYPE_VOICE = 1
     internal const val VOIP_TYPE_VIDEO = 2
@@ -132,12 +148,135 @@ object VoipNotificationHelper {
             builder.setLargeIcon(largeIcon)
         }
 
+        if (BuildConfig.CALL_STYLE_EXPERIMENT && isIncomingCall(metaInfo)) {
+            applyCallStyleExperiment(
+                context = context,
+                builder = builder,
+                metaInfo = metaInfo,
+                targetPackage = targetPackage,
+                notificationId = notificationId,
+                largeIcon = largeIcon,
+            )
+        }
+
         val targetBundle = Bundle()
         buildVoipMetadata(extras, targetPackage).forEach(targetBundle::putString)
         builder.addExtras(targetBundle)
 
         XLog.tagged(TAG).d { "built VoIP notification type=$voipType pkg=$targetPackage id=$notificationId" }
         return builder
+    }
+
+    /**
+     * Opt-in Android CallStyle experiment. The default build keeps the established plain VoIP
+     * notification path. This requires both payload actions and uses a no-op FSI; the payload
+     * click intent must never be promoted to a full-screen launch.
+     */
+    private fun applyCallStyleExperiment(
+        context: Context,
+        builder: NotificationCompat.Builder,
+        metaInfo: PushMetaInfo,
+        targetPackage: String,
+        notificationId: Int,
+        largeIcon: android.graphics.Bitmap?,
+    ) {
+        val extras = metaInfo.extra ?: return
+        var decline: PendingIntent? = null
+        var answer: PendingIntent? = null
+        for (place in 1..3) {
+            val title = MIPushNotificationIntentSupport.getStyleActionTitle(place, extras)
+                ?.takeIf { it.isNotBlank() }
+                ?: continue
+            val pendingIntent = MIPushNotificationIntentSupport.getStylePendingIntent(
+                context = context,
+                pkgName = targetPackage,
+                place = place,
+                metaExtra = extras,
+                notificationId = notificationId,
+            ) ?: continue
+            when {
+                decline == null && matchesAny(title, DECLINE_KEYWORDS) -> decline = pendingIntent
+                answer == null && matchesAny(title, ANSWER_KEYWORDS) -> answer = pendingIntent
+            }
+        }
+        val declineIntent = decline
+        val answerIntent = answer
+        if (declineIntent == null || answerIntent == null) {
+            XLog.tagged(TAG).d {
+                "CallStyle experiment skipped pkg=$targetPackage id=$notificationId " +
+                    "decline=${declineIntent != null} answer=${answerIntent != null}"
+            }
+            return
+        }
+
+        val caller = androidx.core.app.Person.Builder()
+            .setName(metaInfo.title ?: "Incoming Call")
+            .setImportant(true)
+            .apply {
+                if (largeIcon != null) {
+                    setIcon(androidx.core.graphics.drawable.IconCompat.createWithBitmap(largeIcon))
+                }
+            }
+            .build()
+        builder.setStyle(
+            NotificationCompat.CallStyle.forIncomingCall(caller, declineIntent, answerIntent)
+        )
+        builder.setFullScreenIntent(buildNoopFullScreenIntent(context, notificationId), true)
+        builder.extras.putBoolean(EXTRA_CALL_STYLE_APPLIED, true)
+        XLog.tagged(TAG).d { "CallStyle experiment applied pkg=$targetPackage id=$notificationId" }
+    }
+
+    private fun buildNoopFullScreenIntent(context: Context, notificationId: Int): PendingIntent {
+        val intent = Intent(context, VoipControlReceiver::class.java).apply {
+            action = ACTION_CALLSTYLE_FSI_NOOP
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            notificationId xor REQUEST_CODE_FSI_NOOP,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun matchesAny(value: String, keywords: List<String>): Boolean =
+        keywords.any { value.contains(it, ignoreCase = true) }
+
+    @JvmStatic
+    fun isIncomingCall(metaInfo: PushMetaInfo?): Boolean {
+        val extras = metaInfo?.extra ?: return false
+        return hasVoipStyle(extras) && voipType(extras) in VOIP_TYPE_VOICE..VOIP_TYPE_VIDEO
+    }
+
+    /** Adds a local cancel action only when no payload decline action is available. */
+    @JvmStatic
+    fun addCancelActionIfMissing(
+        context: Context,
+        builder: NotificationCompat.Builder,
+        targetPackage: String,
+        notificationId: Int,
+    ) {
+        val callStyleApplied = builder.extras.getBoolean(EXTRA_CALL_STYLE_APPLIED, false)
+        val hasDeclineButton = callStyleApplied || builder.mActions.any { action ->
+            val title = action.title?.toString().orEmpty()
+            title.isNotBlank() && matchesAny(title, DECLINE_KEYWORDS)
+        }
+        if (hasDeclineButton) return
+        val intent = Intent(context, VoipControlReceiver::class.java).apply {
+            action = ACTION_VOIP_CONTROL
+            putExtra(EXTRA_TARGET_PACKAGE, targetPackage)
+            putExtra(EXTRA_NOTIFICATION_ID, notificationId)
+            putExtra(EXTRA_USER_ID, Utils.myUserId())
+        }
+        builder.addAction(
+            CommonR.drawable.ic_notifications_black_24dp,
+            "取消",
+            PendingIntent.getBroadcast(
+                context,
+                notificationId xor REQUEST_CODE_CANCEL,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            ),
+        )
     }
 
     private fun getLargeIcon(context: Context, metaInfo: PushMetaInfo): android.graphics.Bitmap? {

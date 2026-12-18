@@ -105,6 +105,14 @@ internal object MIPushNotificationPresentationSupport {
                 metaInfo.extra,
             )
         }
+        if (VoipNotificationHelper.isVoipNotification(metaInfo)) {
+            VoipNotificationHelper.addCancelActionIfMissing(
+                context = context,
+                builder = notificationBuilder,
+                targetPackage = packageName,
+                notificationId = notificationId,
+            )
+        }
 
         StockNotificationPresentationBridge.apply(metaInfo, notificationBuilder)
 

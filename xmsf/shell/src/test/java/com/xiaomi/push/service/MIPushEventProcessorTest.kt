@@ -323,7 +323,7 @@ class MIPushEventProcessorTest {
     }
 
     @Test
-    fun `callkit handler failure sends the stock-shaped error ack`() {
+    fun `callkit handler failure falls back to normal app processing`() {
         val observer = mockk<IPushRuntimeObserver>(relaxed = true)
         val pushAction = mockk<IPushServiceAction>(relaxed = true)
         val ackJobSlot = slot<XMPushServiceJob>()
@@ -338,14 +338,12 @@ class MIPushEventProcessorTest {
             PushClientsManager.ClientLoginInfo().apply { security = "" },
         )
 
-        // Stock m0.g:722 l(..., "callkit_msg_handle_error", strA).
-        verify(exactly = 1) { pushAction.executeJob(capture(ackJobSlot)) }
-        assertEquals("send wrong message ack for message.", ackJobSlot.captured.getDesc())
-        verify(exactly = 0) { observer.processMIPushMessage(any(), any()) }
+        verify(exactly = 0) { pushAction.executeJob(any()) }
+        verify(exactly = 1) { observer.processMIPushMessage(any(), any()) }
         verify(exactly = 1) {
             observer.onNotificationEvent(
                 "com.example.app",
-                "callkit_message_handle_error",
+                "callkit_message_fallback_to_app",
                 "MIPushEventProcessor.routeCallKitMessageIfRequired",
             )
         }
