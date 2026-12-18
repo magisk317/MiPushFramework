@@ -2,6 +2,7 @@ package com.xiaomi.xmsf
 
 import io.github.magisk317.mipush.manager.api.ManagerProtocol
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -458,6 +459,25 @@ class ManifestContractTest {
             "NotificationClickedActivity belongs to the client AAR, not the XMSF host manifest.",
         )
     }
+    @Test
+    fun xmsf_does_not_request_obsolete_account_or_clock_app_permissions() {
+        val document = parseManifest()
+
+        assertFalse(
+            hasUsesPermission(document, "android.permission.GET_ACCOUNTS"),
+            "XMSF no longer queries AccountManager and must not request GET_ACCOUNTS",
+        )
+        assertFalse(
+            hasUsesPermission(document, "android.permission.USE_EXACT_ALARM"),
+            "XMSF uses user-controlled exact alarms, not the clock/calendar-only permission",
+        )
+    }
+
+    private fun hasUsesPermission(document: org.w3c.dom.Document, name: String): Boolean =
+        (0 until document.getElementsByTagName("uses-permission").length).any { index ->
+            (document.getElementsByTagName("uses-permission").item(index) as? Element)
+                ?.getAttributeNS(ANDROID_NS, "name") == name
+        }
 
     private fun parseManifest() = DocumentBuilderFactory.newInstance()
         .apply { isNamespaceAware = true }

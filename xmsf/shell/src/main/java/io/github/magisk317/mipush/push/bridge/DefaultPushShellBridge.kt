@@ -10,7 +10,9 @@ import io.github.magisk317.mipush.compat.RegistrationStateStore
 import io.github.magisk317.mipush.platform.support.Global
 import io.github.magisk317.mipush.platform.support.XMPushUtils
 import io.github.magisk317.mipush.push.pipeline.StalePackagePushGuard
+import io.github.magisk317.mipush.push.pipeline.LogoutFenceStore
 import io.github.magisk317.mipush.service.RegisterRecorder
+import io.github.magisk317.mipush.service.runtime.RegistrationExpiredAutoRecovery
 import io.github.magisk317.mipush.runtime.PushRuntimeChannelTracker
 import io.github.magisk317.mipush.runtime.core.ConnectionStatus
 import io.github.magisk317.mipush.runtime.store.kmp.RuntimeRegisteredApplicationRow
@@ -24,6 +26,10 @@ import com.xiaomi.xmsf.stock.StockSurfaceSupport
 import org.apache.thrift.TBase
 
 object DefaultPushShellBridge : PushShellBridge {
+    override fun currentUserId(): Int = io.github.magisk317.mipush.service.RegistrationDataStoreHolder.current.currentUserId()
+
+    override fun registeredApplication(packageName: String, userId: Int): RuntimeRegisteredApplicationRow? =
+        io.github.magisk317.mipush.service.RegistrationDataStoreHolder.current.getRegisteredApplication(packageName, userId)
     override fun ensurePushServiceCreated(pushService: com.xiaomi.push.service.XMPushServiceCore) {
         XMPushServiceLifecycleBridge.ensureCreated(pushService)
     }
@@ -34,6 +40,13 @@ object DefaultPushShellBridge : PushShellBridge {
 
     override fun onPushConnectionStatusChanged(connectionStatus: ConnectionStatus) {
         XMPushServiceLifecycleBridge.onConnectionStatusChanged(connectionStatus)
+        if (connectionStatus == ConnectionStatus.connected) {
+            LogoutUnregistrationRetryCoordinator.flush(context = Utils.getApplication())
+        }
+    }
+
+    override fun scheduleLogoutUnregistrationRetry(context: Context) {
+        LogoutUnregistrationRetryCoordinator.schedule(context)
     }
 
     override fun observePushConnectionState(newStatus: Int, reason: Int, source: String) {
@@ -289,7 +302,7 @@ object DefaultPushShellBridge : PushShellBridge {
 
     override fun flushAppAbsentBeforeRegister(context: Context, packageName: String): Boolean {
         if (io.github.magisk317.mipush.service.RegistrationRevocationJournal.hasPending(
-                context, packageName, Utils.requireValidUserId(Utils.myUserId()),
+                context, packageName, io.github.magisk317.mipush.service.RegistrationDataStoreHolder.current.currentUserId(),
             )) return false
         val pending = context.getSharedPreferences(PENDING_APP_ABSENT_PREFS, 0)
         if (!pending.contains(packageName)) return true
@@ -306,6 +319,14 @@ object DefaultPushShellBridge : PushShellBridge {
         if (com.xiaomi.push.service.MIPushNotificationHelper.hasLocalNotifyType(context, packageName)) {
             com.xiaomi.push.service.MIPushNotificationHelper.clearLocalNotifyType(context, packageName)
         }
+    }
+
+    override fun reportServerRegistrationExpired(context: Context, packageName: String) {
+        RegistrationExpiredAutoRecovery.onRegIdExpired(context, packageName)
+    }
+
+    override fun reportServerRegistrationSucceeded(context: Context, packageName: String) {
+        RegistrationExpiredAutoRecovery.onRegistrationSuccess(context, packageName)
     }
 
     override fun applyConfigurations(packageName: String, container: XmPushActionContainer) {

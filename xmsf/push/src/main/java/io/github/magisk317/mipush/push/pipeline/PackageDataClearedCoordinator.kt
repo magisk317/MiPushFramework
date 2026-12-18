@@ -67,6 +67,9 @@ object PackageDataClearedCoordinator {
         cleanup("pending_registration") {
             MIPushAppAbsentManager.forgetPendingRegistration(appContext, packageName)
         }
+        cleanup("logout_fence") {
+            LogoutFenceStore.clear(appContext, packageName)
+        }
         cleanup("notify_type") {
             if (MIPushNotificationHelper.hasLocalNotifyType(appContext, packageName)) {
                 MIPushNotificationHelper.clearLocalNotifyType(appContext, packageName)

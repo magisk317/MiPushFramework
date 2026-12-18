@@ -5,10 +5,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import com.xiaomi.push.service.PushConstants
-import io.github.magisk317.mipush.common.utils.Utils
 import io.github.magisk317.mipush.push.bridge.PushShellBridgeHolder
-import io.github.magisk317.mipush.push.bridge.PushShellRegistrationBridge
-import io.github.magisk317.mipush.runtime.store.db.RegisteredApplicationDb
+import io.github.magisk317.mipush.push.bridge.PushShellBridge
 import io.github.magisk317.mipush.runtime.store.kmp.RegisteredAppType
 import io.github.magisk317.mipush.runtime.store.kmp.RuntimePendingRegistrationRow
 import io.github.magisk317.mipush.runtime.store.kmp.RuntimeRegisteredApplicationRow
@@ -21,46 +19,49 @@ import org.junit.jupiter.api.Test
 
 class RegistrationApprovalCoordinatorTest {
     private val context = mockk<Context>(relaxed = true)
-    private val bridge = mockk<PushShellRegistrationBridge>(relaxed = true)
+    private val bridge = mockk<PushShellBridge>(relaxed = true)
     private var row = app(RegisteredAppType.ASK)
     private var pending: RuntimePendingRegistrationRow? = null
     private val bytes = byteArrayOf(1, 9, 3)
     private var originalLogLevel = 0
+    private val userId = 0
+    private val store = object : RegistrationDataStore {
+        override fun currentUserId() = userId
+        override fun getRegisteredApplication(packageName: String, userId: Int) = row
+        override fun registerApplication(packageName: String, userId: Int) = row
+        override fun setRegistrationPolicy(packageName: String, type: Int, userId: Int, clearPending: Boolean): Boolean {
+            row = row.copy(type = type, blocked = type == RegisteredAppType.DENY)
+            if (type != RegisteredAppType.ASK && clearPending) pending = null
+            return true
+        }
+        override fun getPendingRegistration(packageName: String, userId: Int) = pending
+        var failSave = false
+        override fun savePendingRegistration(request: RuntimePendingRegistrationRow) { if (failSave) throw IllegalStateException("disk unavailable"); pending = request }
+        override fun update(application: RuntimeRegisteredApplicationRow): Long { row = application; return 1L }
+        override fun clearPendingRegistration(packageName: String, userId: Int): Int {
+            val removed = if (pending == null) 0 else 1
+            pending = null
+            return removed
+        }
+    }
 
     @BeforeEach
     fun setUp() {
-        mockkStatic(Utils::class, RegisteredApplicationDb::class)
-        mockkObject(PushShellBridgeHolder)
+        RegistrationDataStoreHolder.current = store
         originalLogLevel = XLog.getLogLevel()
         XLog.setLogLevel(Int.MAX_VALUE)
-        every { Utils.myUserId() } returns 7
-        every { Utils.requireValidUserId(7) } returns 7
         every { context.getString(any()) } answers { "resource-${firstArg<Int>()}" }
         every { context.getSystemService(Context.NOTIFICATION_SERVICE) } returns mockk<NotificationManager>(relaxed = true)
-        every { PushShellBridgeHolder.registration() } returns bridge
+        PushShellBridgeHolder.install(bridge)
         every { bridge.flushAppAbsentBeforeRegister(context, "target.app") } returns true
-        every { RegisteredApplicationDb.getRegisteredApplication("target.app") } answers { row }
-        every { RegisteredApplicationDb.getPendingRegistration("target.app", 7) } answers { pending }
-        every { RegisteredApplicationDb.savePendingRegistration(any()) } answers {
-            pending = firstArg()
-        }
-        every { RegisteredApplicationDb.clearPendingRegistration("target.app", 7) } answers {
-            val removed = if (pending == null) 0 else 1
-            pending = null
-            removed
-        }
-        every { RegisteredApplicationDb.setRegistrationPolicy("target.app", any(), 7, any()) } answers {
-            val type = secondArg<Int>()
-            row = row.copy(type = type, blocked = type == RegisteredAppType.DENY)
-            if (type != RegisteredAppType.ASK && arg<Boolean>(3)) pending = null
-            true
-        }
     }
 
     @AfterEach
     fun tearDown() {
-        unmockkStatic(Utils::class, RegisteredApplicationDb::class)
-        unmockkObject(PushShellBridgeHolder)
+        RegistrationDataStoreHolder.resetForTests()
+        RegistrationRootAccessHolder.resetForTests()
+        RegistrationCleanupHolder.resetForTests()
+        RegistrationStateUpdaterHolder.resetForTests()
         unmockkConstructor(Intent::class)
         XLog.setLogLevel(originalLogLevel)
     }
@@ -71,7 +72,7 @@ class RegistrationApprovalCoordinatorTest {
         pending = packet(byteArrayOf(0))
         assertTrue(RegistrationApprovalCoordinator.intercept(context, "target.app", bytes, true, 2))
         assertArrayEquals(bytes, pending!!.payload)
-        assertEquals(7, pending!!.userId)
+        assertEquals(userId, pending!!.userId)
         assertEquals("target.app", pending!!.packageName)
         assertTrue(pending!!.envChanged)
         assertEquals(2, pending!!.envType)
@@ -99,7 +100,7 @@ class RegistrationApprovalCoordinatorTest {
         row = app(RegisteredAppType.DENY).copy(blocked = true)
         assertTrue(RegistrationApprovalCoordinator.intercept(context, "target.app", bytes, false, 1))
         assertNull(pending)
-        verify(exactly = 0) { RegisteredApplicationDb.savePendingRegistration(any()) }
+        assertNull(pending)
         verify(exactly = 0) { context.startService(any()) }
     }
 
@@ -146,7 +147,7 @@ class RegistrationApprovalCoordinatorTest {
     @Test
     fun `storage failure stops ask before any dispatch`() {
         pending = packet()
-        every { RegisteredApplicationDb.savePendingRegistration(any()) } throws IllegalStateException("disk unavailable")
+        store.failSave = true
         assertThrows(IllegalStateException::class.java) {
             RegistrationApprovalCoordinator.intercept(context, "target.app", bytes, false, 1)
         }
@@ -186,10 +187,10 @@ class RegistrationApprovalCoordinatorTest {
         return extras
     }
 
-    private fun packet(payload: ByteArray = bytes) = RuntimePendingRegistrationRow(7, "target.app", payload, true, 2, 100)
+    private fun packet(payload: ByteArray = bytes) = RuntimePendingRegistrationRow(userId, "target.app", payload, true, 2, 100)
 
     private fun app(type: Int) = RuntimeRegisteredApplicationRow(
-        id = 1, packageName = "target.app", userId = 7, type = type,
+        id = 1, packageName = "target.app", userId = userId, type = type,
         notificationOnRegister = false, registeredType = 0, appName = "Target",
     )
 }

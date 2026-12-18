@@ -32,6 +32,7 @@ interface PushShellEventBridge {
 
 interface PushShellPackageStateBridge {
     fun dispatchAppDataCleared(packageName: String, payload: ByteArray): Boolean
+    fun scheduleLogoutUnregistrationRetry(context: Context)
     fun clearPackageDataShellState(context: Context, packageName: String, userId: Int): Int
     fun clearPackageAbsentShellState(context: Context, packageName: String, userId: Int): Int
 }
@@ -47,6 +48,8 @@ interface PushShellPayloadBridge {
 }
 
 interface PushShellRegistrationBridge {
+    fun currentUserId(): Int
+    fun registeredApplication(packageName: String, userId: Int): RuntimeRegisteredApplicationRow?
     fun updateRegistrationState(application: RuntimeRegisteredApplicationRow, nextType: Int)
     fun forgetPendingRegistration(context: Context, packageName: String)
     fun queuePendingAppAbsent(context: Context, packageName: String, appId: String)
@@ -58,6 +61,19 @@ interface PushShellRegistrationBridge {
     fun hasPendingAppAbsent(context: Context, packageName: String): Boolean
     fun flushAppAbsentBeforeRegister(context: Context, packageName: String): Boolean
     fun markPackageUnregistered(context: Context, packageName: String)
+
+    /**
+     * A server-side dead registration was just observed for [packageName]: the gateway answered
+     * an inbound push with a RegIdExpired error notification. The shell decides whether to drive
+     * an automatic re-registration.
+     */
+    fun reportServerRegistrationExpired(context: Context, packageName: String)
+
+    /**
+     * A confirmed successful registration result landed for [packageName]; the shell clears any
+     * pending expired-registration recovery budget.
+     */
+    fun reportServerRegistrationSucceeded(context: Context, packageName: String)
 }
 
 interface PushShellPolicyBridge {
@@ -87,6 +103,11 @@ object PushShellBridgeHolder {
 
     @JvmStatic
     fun peek(): PushShellBridge? = installed
+
+    @JvmStatic
+    fun resetForTests() {
+        installed = null
+    }
 
     @JvmStatic
     fun require(): PushShellBridge = checkNotNull(installed) {

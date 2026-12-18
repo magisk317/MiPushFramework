@@ -112,6 +112,9 @@ object StalePackagePushGuard {
             MIPushAppInfo.getInstance(context).addUnRegisteredPkg(packageName)
             RegisteredApplicationDb.markUnregistered(packageName, normalizedUserId)
         }
+        cleanup("logout_fence") {
+            LogoutFenceStore.clear(context, packageName)
+        }
         cleanup("shell_state") {
             PushShellBridgeHolder.packageState()
                 .clearPackageAbsentShellState(context, packageName, normalizedUserId)

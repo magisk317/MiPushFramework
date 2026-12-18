@@ -41,6 +41,9 @@
     <permission
             android:name="com.xiaomi.xmsf.permission.BIND_MANAGER_RUNTIME"
             android:protectionLevel="signature" />
+    <permission
+            android:name="com.xiaomi.xmsf.permission.MANAGER_RELAUNCH"
+            android:protectionLevel="signature" />
     <!-- Stock XMSF 7.4.67-C declares this permission for the USE_INTELLIGENT_HB broadcast so only
          system/signature callers can request a short heartbeat keep window. XMPushService registers
          its receiver with this permission, so the package must both declare and use it. -->
@@ -65,15 +68,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM"
-        tools:ignore="UseExactAlarm" />
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.GET_ACCOUNTS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -207,6 +207,12 @@
                 tools:ignore="ExportedContentProvider"
                 android:grantUriPermissions="false" />
         <provider
+                android:name="com.xiaomi.xmsf.utils.ModuleHookPresenceProvider"
+                android:authorities="com.xiaomi.xmsf.module.hook_presence"
+                android:exported="true"
+                tools:ignore="ExportedContentProvider"
+                android:grantUriPermissions="false" />
+        <provider
                 android:name="com.xiaomi.push.providers.TrafficProvider"
                 android:authorities="com.xiaomi.push.providers.TrafficProvider"
                 android:permission="com.xiaomi.xmsf.permission.USE_XMSF_TRAFFIC"
@@ -264,6 +270,26 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+
+        <!--
+          Post-runtime-OTA Manager relaunch relay. The Manager's own activity-PendingIntent
+          alarm dies against the Android 14 background-launch policy once its process is
+          gone; a broadcast has no such policy, and the root am-start path inside the
+          receiver is BAL-exempt. Signature-guarded (manager and runtime share the release
+          key) and single-target by construction.
+        -->
+        <receiver
+                android:name="io.github.magisk317.mipush.receiver.ManagerRelaunchReceiver"
+                android:exported="true"
+                android:permission="com.xiaomi.xmsf.permission.MANAGER_RELAUNCH">
+            <intent-filter>
+                <action android:name="com.xiaomi.xmsf.action.RELAUNCH_MANAGER" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+                android:name="io.github.magisk317.mipush.notification.VoipControlReceiver"
+                android:exported="false" />
 
         <receiver
                 android:name="io.github.magisk317.mipush.receiver.NetworkStatusReceiver"
