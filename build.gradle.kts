@@ -11,40 +11,8 @@ buildscript {
         mavenCentral()
         gradlePluginPortal()
     }
-    configurations.all {
-        resolutionStrategy {
-            // Java 27 bytecode target: AGP 9.4.1 bundles ASM 9.9 (V26 max) and
-            // rejects major 71. ASM 9.10.1 adds V27; force the family here because
-            // this is the classpath AGP actually runs on (project-level forces do
-            // not reach the plugin classpath).
-            force("org.ow2.asm:asm:9.11.1")
-            force("org.ow2.asm:asm-analysis:9.11.1")
-            force("org.ow2.asm:asm-commons:9.11.1")
-            force("org.ow2.asm:asm-tree:9.11.1")
-            force("org.ow2.asm:asm-util:9.11.1")
-        }
-    }
 }
 
-
-// Java 27 bytecode target, lint side: AGP 9.5.0-rc01's lint-api (32.5.0-rc01)
-// resolves ASM 9.9 (V26 max) on androidLintTool, so lintAnalyze skips every
-// major-71 class with "broken class file?" warnings while the job stays green.
-// The buildscript force above does not reach project configurations; force the
-// same family here until the lint toolchain ships ASM >= 9.10 itself.
-allprojects {
-    configurations.configureEach {
-        if (name == "androidLintTool") {
-            resolutionStrategy {
-                force("org.ow2.asm:asm:9.11.1")
-                force("org.ow2.asm:asm-analysis:9.11.1")
-                force("org.ow2.asm:asm-commons:9.11.1")
-                force("org.ow2.asm:asm-tree:9.11.1")
-                force("org.ow2.asm:asm-util:9.11.1")
-            }
-        }
-    }
-}
 plugins {
     alias(libs.plugins.kotlin.android) apply false
     alias(libs.plugins.kotlin.multiplatform) apply false
@@ -78,7 +46,6 @@ magiskDistribution {
     // F-Droid paused: re-enable the flavor above and add it here to restore it.
     // flavor("fdroid") { ... }
 }
-
 
 val enableKover = providers.gradleProperty("enableKover")
     .map { it.toBooleanStrictOrNull() ?: false }
@@ -128,10 +95,6 @@ val detektBlockingProjects = setOf(
     ":xmsf",
     ":common",
     ":core",
-    ":magisk-ui-kit",
-    ":magisk-xposed-kit",
-    ":magisk-xposed-kit:diagnostics",
-    ":magisk-xposed-kit:logging",
     ":manager:ui",
     ":manager:contract",
     ":manager:client",
@@ -178,16 +141,19 @@ subprojects {
             "detektPlugins"(catalog.detekt.rules.ktlint)
         }
         tasks.withType<DetektCreateBaselineTask>().configureEach {
-            // detekt CLI whitelists JVM targets and 2.0.0-alpha.6 caps at 26, so the
-            // analysis target must not exceed that ceiling even though we emit Java 27
-            // bytecode. Revisit when detekt ships V27 support.
-            jvmTarget.set(minOf(catalog.versions.javaBytecode.get().toInt(), 26).toString())
+            // detekt derives --jvm-target only from a KotlinJvmCompile task it can
+            // see. Android modules built on AGP's built-in Kotlin expose none, so
+            // the property stays empty and the CLI silently falls back to its own
+            // default target (1.8). Pin the analysis target to the bytecode this
+            // project emits instead of clamping it: the Kotlin that detekt bundles
+            // whitelists JVM targets up to 28.
+            jvmTarget.set(catalog.versions.javaBytecode.get())
             if (blocksNewViolations && hasDetektBaseline) {
                 baseline.set(detektBaselineFile)
             }
         }
         tasks.withType<Detekt>().configureEach {
-            jvmTarget.set(minOf(catalog.versions.javaBytecode.get().toInt(), 26).toString())
+            jvmTarget.set(catalog.versions.javaBytecode.get())
             if (blocksNewViolations && hasDetektBaseline) {
                 baseline.set(detektBaselineFile)
             }
@@ -310,5 +276,4 @@ tasks.register("exportVersion") {
         file("$projectDir/gitTag.txt").writeText(versionNameStr)
     }
 }
-
 

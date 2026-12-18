@@ -54,8 +54,13 @@ dependencies {
     implementation(libs.koin.android)
     implementation(libs.androidx.datastore.preferences)
     // Play paused 2026-11-05: re-enable alongside flavor("play") in the root build.gradle.kts.
-    // add("playImplementation", project(":magisk-ui-kit:billing"))
+    // add("playImplementation", libs.uikit.billing)
 
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
+
+    // R8-only classpath shim: kotlinx-datetime 0.9.x calls
+    // java.time.zone.ZoneRulesProvider.getVersions(), a JDK-internal class that
+    // android.jar does not expose. compileOnly keeps it out of the APK.
+    compileOnly(files(rootProject.file("gradle/r8-shim/java-time-zone-shim.jar")))
 }

@@ -10,6 +10,7 @@ kotlin {
     android {
         namespace = "io.github.magisk317.mipush.platform"
         compileSdk(project.magiskCompileSdk())
+        buildToolsVersion = libs.versions.buildTools.get()
         minSdk = libs.versions.minSdk.get().toInt()
     }
 
@@ -20,7 +21,7 @@ kotlin {
             implementation(project(":pinned"))
             implementation(project(":vendor"))
             implementation(project(":xmsf:runtime:store"))
-            implementation(project(":magisk-xposed-kit:logging"))
+            implementation(libs.xposed.logging)
             implementation(libs.anip.sdk)
             implementation(libs.androidx.documentfile)
             implementation(libs.kotlinx.coroutines.core)

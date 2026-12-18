@@ -55,3 +55,17 @@ build-artifacts/
 run_test.sh
 .jqwik-database
 signature.properties
+
+# CI staging / external zygisk source clone (untracked build output)
+/ci-dist/
+/MiPushZygisk/
+
+# -------------------------------------------------------------------------
+# Artifact-first escape hatches (-PbuildLogicSource / -PkitSource /
+# -PuiKitSource): manual clones of shared/magisk-build-logic,
+# shared/magisk-xposed-kit and shared/magisk-ui-kit for composite
+# development. Never committed.
+# -------------------------------------------------------------------------
+/build-logic/
+/magisk-xposed-kit/
+/magisk-ui-kit/

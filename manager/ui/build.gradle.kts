@@ -33,12 +33,19 @@ val navigationPerformancePropertyTests = tasks.register("navigationPerformancePr
     )
 }
 
+val managerKoinGraphVerification = tasks.register("verifyManagerKoinGraph") {
+    group = "verification"
+    description = "Resolves every Manager Koin definition during unit-test verification."
+    dependsOn("testGithubDebugUnitTest")
+}
+
 val navigationPerformanceVerification = tasks.register("verifyNavigationPerformance") {
     group = "verification"
     description = "Runs compile, unit/property, and Runtime_Boundary checks before device acceptance."
     dependsOn(
-        ":magisk-ui-kit:compileAndroidMain",
+        ":manager:ui:compileGithubDebugKotlin",
         navigationPerformancePropertyTests,
+        managerKoinGraphVerification,
         ":verifyModuleBoundaries",
     )
 }
@@ -66,9 +73,9 @@ dependencies {
     implementation(project(":manager:client"))
     implementation(project(":manager:xmsfDelivery"))
     implementation(project(":settings"))
-    api(project(":magisk-ui-kit"))
-    implementation(project(":magisk-ui-kit:governance"))
-    implementation(project(":magisk-ui-kit:backup"))
+    api(libs.ui.kit)
+    implementation(libs.uikit.governance.github)
+    implementation(libs.uikit.backup)
     implementation(project(":core"))
 
     testImplementation(libs.junit.jupiter)
@@ -76,15 +83,17 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockk)
+    testImplementation(libs.koin.test)
     testRuntimeOnly(libs.junit.platform.launcher)
 
     implementation(libs.libsu.core)
-    implementation(project(":magisk-xposed-kit:logging"))
-    implementation(project(":magisk-xposed-kit:permission"))
-    implementation(project(":magisk-xposed-kit:backup-webdav"))
+    implementation(libs.xposed.logging)
+    implementation(libs.xposed.permission)
+    implementation(libs.xposed.backup.webdav)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.datetime)
 
+    api(libs.androidx.appcompat)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material.icons.core)
     implementation(libs.androidx.compose.material.icons.extended)

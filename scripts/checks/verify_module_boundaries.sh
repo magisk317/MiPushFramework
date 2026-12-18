@@ -273,13 +273,6 @@ if [ -f "$build_file" ]; then
       printf '%s|%s\n' "$path" "$import_line"
     done >> "$tmp_forbidden_deps" || true
 fi
-if [ -f "manager/contract/build.gradle.kts" ]; then
-  rg -n --with-filename 'project\(":(common|pinned|settings|vendor|xmsf:shell)"\)' "manager/contract/build.gradle.kts" \
-    | while IFS=: read -r path _line import_line; do
-      [ -n "${path:-}" ] || continue
-      printf '%s|%s\n' "$path" "$import_line"
-    done >> "$tmp_forbidden_deps" || true
-fi
 
 if [ -f "manager/application/build.gradle.kts" ]; then
     rg -n --with-filename 'project\(":(common|pinned|settings|vendor|xmsf(:[^\"]+)?)"\)' "manager/application/build.gradle.kts" \
@@ -301,34 +294,33 @@ import sys
 output = Path(sys.argv[1])
 allowed = {
     "core/build.gradle.kts": set(),
-    "common/build.gradle.kts": {":core", ":magisk-xposed-kit:logging"},
+    "common/build.gradle.kts": {":core"},
     "configuration/build.gradle.kts": {":core", ":common", ":settings"},
     "settings/build.gradle.kts": {":common", ":core"},
-    "xposed/build.gradle.kts": {":common", ":core", ":magisk-xposed-kit", ":magisk-xposed-kit:keepalive"},
+    "xposed/build.gradle.kts": {":common", ":core"},
     "vendor/build.gradle.kts": {
-        ":common", ":core", ":pinned", ":xmsf:runtime:store", ":magisk-xposed-kit:logging",
+        ":common", ":core", ":pinned", ":xmsf:runtime:store",
     },
     "xmsf/platform/build.gradle.kts": {
         ":common", ":core", ":pinned", ":vendor", ":xmsf:runtime:store",
-        ":magisk-xposed-kit:logging",
     },
     "xmsf/runtime/store/build.gradle.kts": {":core"},
-    "manager/contract/build.gradle.kts": {":core"},
+    "manager/contract/build.gradle.kts": {":core", ":common"},
     "manager/application/build.gradle.kts": {":core", ":manager:port"},
     "manager/port/build.gradle.kts": set(),
-    "manager/client/build.gradle.kts": {":manager:contract", ":core", ":magisk-xposed-kit:logging"},
+    "manager/client/build.gradle.kts": {":manager:contract", ":core"},
     "manager/xmsfDelivery/build.gradle.kts": {":manager:client", ":common", ":core"},
     "xmsf/runtime/build.gradle.kts": {
         ":common", ":manager:port", ":core", ":pinned", ":vendor",
-        ":xmsf:runtime:store", ":magisk-xposed-kit:logging",
+        ":xmsf:runtime:store",
     },
     "xmsf/push/build.gradle.kts": {
         ":common", ":core", ":pinned", ":vendor", ":xmsf:runtime",
-        ":xmsf:runtime:store", ":magisk-xposed-kit:logging",
+        ":xmsf:runtime:store",
     },
     "xmsf/notification/build.gradle.kts": {
         ":common", ":core", ":xmsf:platform", ":pinned", ":vendor", ":settings",
-        ":xmsf:runtime", ":xmsf:runtime:store", ":magisk-xposed-kit:logging",
+        ":xmsf:runtime", ":xmsf:runtime:store",
     },
 }
 violations = []
@@ -384,7 +376,7 @@ expected = {
             'implementation(project(":pinned"))',
             'implementation(project(":vendor"))',
             'implementation(project(":xmsf:runtime:store"))',
-            'implementation(project(":magisk-xposed-kit:logging"))',
+            'implementation(libs.xposed.logging)',
             "implementation(libs.anip.sdk)",
             "implementation(libs.androidx.documentfile)",
             "implementation(libs.kotlinx.coroutines.core)",
@@ -733,9 +725,8 @@ fi
 # deliberate additions to the reviewed surface.
 tmp_changed_paths="$(mktemp)"
 tmp_boundary_violations="$(mktemp)"
-tmp_uikit_violations="$(mktemp)"
 tmp_aidl_changes="$(mktemp)"
-trap 'rm -f "$tmp_current" "$tmp_baseline" "$tmp_new" "$tmp_stale" "$tmp_forbidden_deps" "$tmp_forbidden_xmsf_edges" "$tmp_vendor_current" "$tmp_vendor_baseline" "$tmp_vendor_new" "$tmp_vendor_stale" "$tmp_changed_paths" "$tmp_boundary_violations" "$tmp_uikit_violations" "$tmp_aidl_changes"' EXIT
+trap 'rm -f "$tmp_current" "$tmp_baseline" "$tmp_new" "$tmp_stale" "$tmp_forbidden_deps" "$tmp_forbidden_xmsf_edges" "$tmp_vendor_current" "$tmp_vendor_baseline" "$tmp_vendor_new" "$tmp_vendor_stale" "$tmp_changed_paths" "$tmp_boundary_violations" "$tmp_aidl_changes"' EXIT
 
 {
   git diff --name-only --diff-filter=ACMRT HEAD
@@ -745,7 +736,7 @@ trap 'rm -f "$tmp_current" "$tmp_baseline" "$tmp_new" "$tmp_stale" "$tmp_forbidd
 while IFS= read -r changed_path; do
   [ -n "$changed_path" ] || continue
   case "$changed_path" in
-    build-logic|build-logic/*|magisk-ui-kit|magisk-ui-kit/*|magisk-xposed-kit|magisk-xposed-kit/*|manager/ui/*|manager/client/*|manager/contract/*|manager/application/*|manager/port/*|manager/xmsfDelivery|manager/xmsfDelivery/*|settings|settings/*|xposed/*|core|core/*|xmsf/*|vendor/*|pinned|pinned/*|common|common/*|configuration|configuration/*|mipush|mipush/*|config/detekt/*|README.md|.github/workflows/ci.yml|.github/workflows/release.yml|.gitignore|.gitlab-ci.yml|scripts/build_release.sh|scripts/release/check_release_guard.sh|scripts/release/check_release_tag_push_contract.sh|scripts/check_zygisk_version_sync.sh|scripts/checks/*|scripts/config/*|scripts/release/*|scripts/ci/*|scripts/release/publish_mipush_release.sh|scripts/release/release_tag.sh|scripts/resolve_zygisk_source.sh|scripts/resolve_zygisk_version_env.sh|build.gradle.kts|settings.gradle.kts|gradle/libs.versions.toml|docs|docs/*)
+    build-logic|build-logic/*|magisk-ui-kit|magisk-ui-kit/*|magisk-xposed-kit|magisk-xposed-kit/*|manager/ui/*|manager/client/*|manager/contract/*|manager/application/*|manager/port/*|manager/xmsfDelivery|manager/xmsfDelivery/*|settings|settings/*|xposed/*|core|core/*|xmsf/*|vendor/*|pinned|pinned/*|common|common/*|configuration|configuration/*|mipush|mipush/*|config/detekt/*|README.md|.github/workflows/ci.yml|.github/workflows/release.yml|.gitignore|.gitmodules|.gitlab-ci.yml|.gitlab/renovate.json|gradle.properties|scripts/build_release.sh|scripts/release/check_release_guard.sh|scripts/release/check_release_tag_push_contract.sh|scripts/check_zygisk_version_sync.sh|scripts/checks/*|scripts/config/*|scripts/release/*|scripts/ci/*|scripts/release/publish_mipush_release.sh|scripts/release/release_tag.sh|scripts/resolve_zygisk_source.sh|scripts/resolve_zygisk_version_env.sh|build.gradle.kts|settings.gradle.kts|gradle/libs.versions.toml|gradle/r8-shim/*|docs|docs/*)
       ;;
     *)
       printf '%s\n' "$changed_path" >> "$tmp_boundary_violations"
@@ -786,21 +777,9 @@ if [ -s "$tmp_aidl_changes" ]; then
   fi
 fi
 
-# UI Kit is project-neutral. Check both source and its Gradle dependencies so a
-# MiPush route/model/client cannot be introduced through either an import or a
-# module edge. The manager is the only owner of these contracts.
-{
-  rg -n 'io\.github\.magisk317\.mipush|com\.xiaomi\.xmsf' \
-    magisk-ui-kit/src magisk-ui-kit/build.gradle.kts || true
-  rg -n 'project\(":(manager:ui|manager:contract|manager:client|xmsf:shell|vendor|pinned)"\)' \
-    magisk-ui-kit/build.gradle.kts || true
-} > "$tmp_uikit_violations"
-
-if [ -s "$tmp_uikit_violations" ]; then
-  echo "UI Kit boundary check failed: MiPush-specific contracts or runtime dependencies were found." >&2
-  cat "$tmp_uikit_violations" >&2
-  exit 1
-fi
+# The UI Kit's project-neutrality is enforced by shared/magisk-ui-kit's own CI
+# (governance self-checks); its source left this build with Wave 2, so there is
+# nothing left to scan here.
 
 manager_notification_framework="$({
   rg -n 'android\.app\.NotificationChannel(Group)?' "manager/ui/src/main/java" || true

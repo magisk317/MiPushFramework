@@ -10,7 +10,7 @@ dependencies {
     api(project(":manager:contract"))
     implementation(project(":core"))
     implementation(libs.kotlinx.coroutines.android)
-    implementation(project(":magisk-xposed-kit:logging"))
+    implementation(libs.xposed.logging)
 
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.mockk)

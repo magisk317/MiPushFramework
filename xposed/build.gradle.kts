@@ -139,8 +139,9 @@ android {
 dependencies {
     implementation(project(":common"))
     implementation(project(":core"))
-    api(project(":magisk-xposed-kit"))
-    implementation(project(":magisk-xposed-kit:keepalive"))
+    implementation(libs.androidx.core.ktx)
+    api(libs.xposed.kit)
+    implementation(libs.xposed.keepalive)
     compileOnly(libs.libxposed.api)
     implementation(libs.hyperisland.kit) {
         exclude(group = "androidx.appcompat", module = "appcompat")

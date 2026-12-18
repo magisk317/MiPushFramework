@@ -56,9 +56,7 @@
         "settings/*",
         "configuration/*",
         "vendor/*",
-        "pinned/*",
-        "magisk-ui-kit/*",
-        "magisk-xposed-kit/*"
+        "pinned/*"
       ],
       "tasks": [
         "android-pure-modules"

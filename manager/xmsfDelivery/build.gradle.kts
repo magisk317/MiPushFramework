@@ -73,8 +73,12 @@ if (debugVersionSuffix != null) {
 
 dependencies {
     implementation(project(":manager:client"))
+    // Shared install capability: third-party installer handoff, then root,
+    // then the session fallback that lives in this module.
+    implementation(libs.xposed.install)
     implementation(project(":common"))
     implementation(project(":core"))
+    implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
