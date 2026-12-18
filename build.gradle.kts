@@ -11,40 +11,8 @@ buildscript {
         mavenCentral()
         gradlePluginPortal()
     }
-    configurations.all {
-        resolutionStrategy {
-            // Java 27 bytecode target: AGP 9.4.1 bundles ASM 9.9 (V26 max) and
-            // rejects major 71. ASM 9.10.1 adds V27; force the family here because
-            // this is the classpath AGP actually runs on (project-level forces do
-            // not reach the plugin classpath).
-            force("org.ow2.asm:asm:9.11.1")
-            force("org.ow2.asm:asm-analysis:9.11.1")
-            force("org.ow2.asm:asm-commons:9.11.1")
-            force("org.ow2.asm:asm-tree:9.11.1")
-            force("org.ow2.asm:asm-util:9.11.1")
-        }
-    }
 }
 
-
-// Java 27 bytecode target, lint side: AGP 9.5.0-rc01's lint-api (32.5.0-rc01)
-// resolves ASM 9.9 (V26 max) on androidLintTool, so lintAnalyze skips every
-// major-71 class with "broken class file?" warnings while the job stays green.
-// The buildscript force above does not reach project configurations; force the
-// same family here until the lint toolchain ships ASM >= 9.10 itself.
-allprojects {
-    configurations.configureEach {
-        if (name == "androidLintTool") {
-            resolutionStrategy {
-                force("org.ow2.asm:asm:9.11.1")
-                force("org.ow2.asm:asm-analysis:9.11.1")
-                force("org.ow2.asm:asm-commons:9.11.1")
-                force("org.ow2.asm:asm-tree:9.11.1")
-                force("org.ow2.asm:asm-util:9.11.1")
-            }
-        }
-    }
-}
 plugins {
     alias(libs.plugins.kotlin.android) apply false
     alias(libs.plugins.kotlin.multiplatform) apply false
@@ -78,7 +46,6 @@ magiskDistribution {
     // F-Droid paused: re-enable the flavor above and add it here to restore it.
     // flavor("fdroid") { ... }
 }
-
 
 val enableKover = providers.gradleProperty("enableKover")
     .map { it.toBooleanStrictOrNull() ?: false }
@@ -313,5 +280,4 @@ tasks.register("exportVersion") {
         file("$projectDir/gitTag.txt").writeText(versionNameStr)
     }
 }
-
 
