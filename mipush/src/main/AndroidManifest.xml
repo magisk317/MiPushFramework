@@ -16,6 +16,8 @@
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Post-runtime-OTA relaunch: alarm-broadcast into the runtime's signature-guarded receiver. -->
+    <uses-permission android:name="com.xiaomi.xmsf.permission.MANAGER_RELAUNCH" />
 
     <application
         android:name="io.github.magisk317.mipush.app.App"
@@ -24,12 +26,18 @@
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher_xmsf"
         android:label="@string/app_name"
+        android:localeConfig="@xml/manager_locales"
         android:supportsRtl="true"
         android:theme="@style/AppTheme"
         tools:targetApi="tiramisu">
 
+        <service
+            android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
+            android:enabled="false"
+            android:exported="false">
+            <meta-data android:name="autoStoreLocales" android:value="true" />
+        </service>
 
-        
         <activity-alias
             android:name="io.github.magisk317.mipush.app.MainActivityDefault"
             android:enabled="true"

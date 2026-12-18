@@ -8,4 +8,20 @@
     -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <application>
+        <!--
+          Transparent relay that starts a cooperative third-party installer
+          for result (XmsfHandoffActivity). Config changes are absorbed so one
+          handoff keeps exactly one startActivityForResult token; the manifest
+          is also where dropping this entry silently degrades the handoff to
+          polling-only, never to a failure.
+        -->
+        <activity
+            android:name=".XmsfHandoffActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+    </application>
+
 </manifest>

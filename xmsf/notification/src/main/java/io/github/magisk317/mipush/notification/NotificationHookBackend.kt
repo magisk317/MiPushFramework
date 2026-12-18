@@ -30,9 +30,7 @@ private object BackendLog {
 
 private val MEMOIZED_READ_SYSTEM_OPS = setOf(
     "getNotificationChannel",
-    "getNotificationChannels",
     "getNotificationChannelGroup",
-    "getNotificationChannelGroups",
     "areNotificationsEnabled",
     "getActiveNotifications",
 )
@@ -111,7 +109,7 @@ object NotificationHookBackend {
             }
             UidResolution.MissingPackage
         } catch (e: SecurityException) {
-            BackendLog.e(TAG, "$operation: system API blocked for $packageName, will use root fallback", e)
+            BackendLog.e(TAG, "$operation: package UID lookup blocked for $packageName", e)
             UidResolution.Unavailable
         }
     }
@@ -122,6 +120,46 @@ object NotificationHookBackend {
 
     private fun getUserId(): Int = Utils.myUserId().takeIf { it >= 0 }
         ?: throw IllegalStateException("Invalid current user id")
+
+    // Android 17 QPR3+ replaced the package-scoped (pkg, id) binder signatures of the
+    // channel/group deletion APIs with user-scoped (pkg, id, userId) variants (upstream
+    // HMSPush fei-ke/HMSPush@c4dde29 hit the same drift). A removed signature surfaces here
+    // as a NoSuchMethodException from NotificationManagerReflection, so retry the
+    // user-scoped form inside the call; every other failure — a SecurityException or a
+    // service fault — is rethrown unchanged so runSystemCall's fallback chain and its
+    // SecurityException memoisation keep their exact semantics.
+    private fun invokeChannelDeleteWithUserScopeRetry(
+        name: String,
+        packageName: String,
+        channelIdOrGroupId: String,
+    ) {
+        try {
+            invokeNotificationManager(
+                name,
+                arrayOf(String::class.java, String::class.java),
+                packageName,
+                channelIdOrGroupId,
+            )
+        } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+            if (error.unwrapSystemCallFailure() !is NoSuchMethodException) {
+                throw error
+            }
+            // getUserId() is the calling process' user, which is exactly the scope the
+            // legacy two-argument service-side call resolved (from the calling identity),
+            // so the retry keeps the delete in the same user as the pre-A17 behavior.
+            // Resolving it must never mask the original signature error: an unresolvable
+            // user id rethrows the untouched failure so runSystemCall's fallback chain
+            // keeps seeing the documented exception type.
+            val userId = runCatching { getUserId() }.getOrNull() ?: throw error
+            invokeNotificationManager(
+                name,
+                arrayOf(String::class.java, String::class.java, Int::class.javaPrimitiveType!!),
+                packageName,
+                channelIdOrGroupId,
+                userId,
+            )
+        }
+    }
 
     private fun Throwable.unwrapSystemCallFailure(): Throwable {
         return when (this) {
@@ -437,104 +475,89 @@ object NotificationHookBackend {
         }
     }
 
-    fun getNotificationChannels(
-        packageName: String
-    ): List<NotificationChannel?>? {
-        BackendLog.d(TAG, "getNotificationChannels() called with: packageName = $packageName hasNms=${notificationManager != null}")
-        val uid = resolveUid(packageName, "getNotificationChannels")
-        if (uid == null) {
-            val root = NotificationRootFallback.getNotificationChannels(packageName, uid)
-            BackendLog.d(TAG, "getNotificationChannels uid-null pkg=$packageName rootCount=${root?.size}")
-            return root
-                ?: if (isCurrentPackage(packageName)) {
-                    localNotificationManager()?.notificationChannels
-                } else {
-                    null
-                }
-        }
-        return runSystemCall("getNotificationChannels", packageName, fallback = { error ->
-            // Previously-blocked path is expected on HyperOS without STATUS_BAR_SERVICE; keep it quiet.
-            val previouslyBlocked = error.message?.contains("previously blocked") == true
-            if (previouslyBlocked) {
-                BackendLog.d(TAG, "getNotificationChannels fallback cached-block pkg=$packageName uid=$uid")
-            } else {
-                BackendLog.w(TAG, "getNotificationChannels fallback pkg=$packageName uid=$uid err=${error.message}")
-            }
-            val root = NotificationRootFallback.getNotificationChannels(packageName, uid)
-            BackendLog.d(TAG, "getNotificationChannels root fallback count=${root?.size} pkg=$packageName")
-            root
-                ?: if (isCurrentPackage(packageName)) {
-                    localNotificationManager()?.notificationChannels
-                } else {
-                    null
-                }
-        }) {
-            val method = NotificationManagerReflection.findMethod(
-                requireNotificationManager().javaClass,
-                "getNotificationChannelsForPackage",
-                String::class.java,
-                Int::class.java,
-                Boolean::class.java,
-            )
-            val parceledListSlice = method.invoke(requireNotificationManager(), packageName, uid, false)
-            @Suppress("UNCHECKED_CAST")
-            val list = JavaCalls.callMethodOrThrow(parceledListSlice, "getList") as List<NotificationChannel?>?
-            BackendLog.d(TAG, "getNotificationChannels nms count=${list?.size} pkg=$packageName uid=$uid")
-            // HyperOS may redact foreign-package channel names via NMS ("订阅今...").
-            // Prefer full names from dumpsys when available.
-            enrichChannelNamesFromRoot(packageName, uid, list)
-        }
+    fun getNotificationChannels(packageName: String): List<NotificationChannel?>? {
+        val operation = "getNotificationChannels"
+        val uid = resolveUid(packageName, operation)
+        val channels = readChannelList<NotificationChannel>(
+            operation = operation,
+            packageName = packageName,
+            packageUid = uid,
+            local = { localNotificationManager()?.notificationChannels },
+            root = { NotificationRootFallback.getNotificationChannels(packageName, uid) },
+        )
+        return enrichChannelNames(packageName, uid, channels)
     }
 
-    /**
-     * HyperOS/NMS may return redacted channel names for cross-package queries (e.g. "订阅今...").
-     * Merge full names parsed from root dumpsys by channel id when they look better.
-     */
-    private fun enrichChannelNamesFromRoot(
+    private fun enrichChannelNames(
         packageName: String,
-        packageUid: Int,
+        packageUid: Int?,
         channels: List<NotificationChannel?>?,
     ): List<NotificationChannel?>? {
-        if (channels.isNullOrEmpty()) return channels
-        val rootNames = runCatching {
-            NotificationRootFallback.getNotificationChannels(packageName, packageUid)
-                ?.filterNotNull()
-                ?.associate { it.id to it.name?.toString().orEmpty() }
-                .orEmpty()
-        }.getOrDefault(emptyMap())
-        if (rootNames.isEmpty()) return channels
+        if (channels.orEmpty().none { it != null && ChannelNameEnricher.needsEnrichment(it.name) }) return channels
+        val userId = Utils.myUserId().takeIf { it >= 0 } ?: return channels
+        runCatching {
+            val dump = NotificationRootFallback.channelNameDump() ?: return channels
+            ChannelNameEnricher.enrich(packageName, channels.orEmpty().filterNotNull(), dump, packageUid, userId)
+        }.onFailure { error ->
+            BackendLog.w(TAG, "getNotificationChannels name enrichment failed pkg=$packageName: ${error.javaClass.simpleName}")
+        }
+        return channels
+    }
 
-        var enriched = 0
-        val result = channels.map { channel ->
-            if (channel == null) return@map null
-            val fullName = ChannelNameEnricher.resolveName(packageName, channel.id, rootNames).orEmpty()
-            if (fullName.isBlank()) return@map channel
-            val current = channel.name?.toString().orEmpty()
-            if (!shouldPreferRootChannelName(current, fullName)) return@map channel
-            enriched++
-            NotificationChannel(channel.id, fullName, channel.importance).apply {
-                description = channel.description
-                if (!channel.group.isNullOrBlank()) {
-                    group = channel.group
-                }
+    private fun <T> readChannelList(
+        operation: String,
+        packageName: String,
+        packageUid: Int?,
+        local: () -> List<T?>?,
+        root: () -> List<T?>?,
+    ): List<T?>? {
+        if (isCurrentPackage(packageName)) {
+            val ownChannels = runSystemCall(operation, packageName, fallback = { null }, block = local)
+            if (ownChannels != null) return ownChannels
+        }
+        val systemResult = packageUid?.let { uid ->
+            runSystemCall(operation, packageName, fallback = { null }) {
+                readParceledList<T>(
+                    invokeNotificationManager(
+                        "${operation}ForPackage",
+                        arrayOf(String::class.java, Int::class.java, Boolean::class.java),
+                        packageName, uid, false,
+                    ),
+                )
             }
         }
-        if (enriched > 0) {
-            BackendLog.d(TAG, "enrichChannelNamesFromRoot pkg=$packageName enriched=$enriched/${channels.size}")
+        if (systemResult != null) return systemResult
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val delegated = runSystemCall(operation, packageName, fallback = { null }) {
+                readDelegatedChannelList<T>(operation, packageName, getUserId())
+            }
+            if (delegated != null) return delegated
         }
-        return result
+        return root()
     }
 
-    private fun shouldPreferRootChannelName(current: String, rootName: String): Boolean {
-        if (rootName.isBlank() || rootName == current) return false
-        if (looksEllipsizedChannelName(current)) return true
-        return rootName.length > current.length
+    private fun <T> readDelegatedChannelList(operation: String, packageName: String, userId: Int): List<T?>? {
+        val callerPackage = appContext.packageName
+        // NMS validates the calling package and its delegation for the target user.
+        val slice = try {
+            invokeNotificationManager(
+                operation,
+                arrayOf(String::class.java, String::class.java, Int::class.java, Boolean::class.java),
+                callerPackage, packageName, userId, false,
+            )
+        } catch (_: NoSuchMethodException) {
+            invokeNotificationManager(
+                operation,
+                arrayOf(String::class.java, String::class.java, Int::class.java),
+                callerPackage, packageName, userId,
+            )
+        }
+        return readParceledList(slice)
     }
 
-    private fun looksEllipsizedChannelName(name: String): Boolean {
-        val trimmed = name.trim()
-        return trimmed.endsWith("...") || trimmed.endsWith("…")
-    }
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> readParceledList(slice: Any?): List<T?>? =
+        slice?.let { JavaCalls.callMethodOrThrow(it, "getList") as List<T?>? }
 
     fun findPreferredTargetChannel(
         packageName: String,
@@ -567,9 +590,8 @@ object NotificationHookBackend {
                 BackendLog.e(TAG, "deleteNotificationChannel: local fallback failed", it)
             }
         }) {
-            invokeNotificationManager(
+            invokeChannelDeleteWithUserScopeRetry(
                 "deleteNotificationChannel",
-                arrayOf(String::class.java, String::class.java),
                 packageName,
                 channelId,
             )
@@ -702,38 +724,16 @@ object NotificationHookBackend {
         }
     }
 
-    fun getNotificationChannelGroups(
-        packageName: String
-    ): List<NotificationChannelGroup?>? {
-        BackendLog.d(TAG, "getNotificationChannelGroups() called with: packageName = $packageName")
-        val uid = resolveUid(packageName, "getNotificationChannelGroups")
-        if (uid == null) {
-            return NotificationRootFallback.getNotificationChannelGroups(packageName)
-                ?: if (isCurrentPackage(packageName)) {
-                    localNotificationManager()?.notificationChannelGroups
-                } else {
-                    null
-                }
-        }
-        return runSystemCall("getNotificationChannelGroups", packageName, fallback = {
-            NotificationRootFallback.getNotificationChannelGroups(packageName, uid)
-                ?: if (isCurrentPackage(packageName)) {
-                    localNotificationManager()?.notificationChannelGroups
-                } else {
-                    null
-                }
-        }) {
-            val method = NotificationManagerReflection.findMethod(
-                requireNotificationManager().javaClass,
-                "getNotificationChannelGroupsForPackage",
-                String::class.java,
-                Int::class.java,
-                Boolean::class.java,
-            )
-            val parceledListSlice = method.invoke(requireNotificationManager(), packageName, uid, false)
-            @Suppress("UNCHECKED_CAST")
-            JavaCalls.callMethodOrThrow(parceledListSlice, "getList") as List<NotificationChannelGroup?>?
-        }
+    fun getNotificationChannelGroups(packageName: String): List<NotificationChannelGroup?>? {
+        val operation = "getNotificationChannelGroups"
+        val uid = resolveUid(packageName, operation)
+        return readChannelList<NotificationChannelGroup>(
+            operation = operation,
+            packageName = packageName,
+            packageUid = uid,
+            local = { localNotificationManager()?.notificationChannelGroups },
+            root = { NotificationRootFallback.getNotificationChannelGroups(packageName, uid) },
+        )
     }
 
     fun deleteNotificationChannelGroup(
@@ -750,9 +750,8 @@ object NotificationHookBackend {
                 BackendLog.e(TAG, "deleteNotificationChannelGroup: local fallback failed", it)
             }
         }) {
-            invokeNotificationManager(
+            invokeChannelDeleteWithUserScopeRetry(
                 "deleteNotificationChannelGroup",
-                arrayOf(String::class.java, String::class.java),
                 packageName,
                 groupId,
             )

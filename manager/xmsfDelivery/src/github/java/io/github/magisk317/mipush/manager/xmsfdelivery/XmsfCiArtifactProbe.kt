@@ -96,12 +96,16 @@ class XmsfCiArtifactProbe(
          */
         const val CI_JOB_QUERY = "?job=android:build"
 
-        private const val CI_DIST_PREFIX =
-            "https://gitlab.com/magisk3171/MiPushFramework/-/jobs/artifacts/beta/raw/ci-dist"
+        private const val CI_DIST_ROOT =
+            "https://gitlab.com/magisk3171/MiPushFramework/-/jobs/artifacts"
+
+        private const val CI_DIST_PREFIX = "$CI_DIST_ROOT/beta/raw/ci-dist"
 
         /**
-         * Plain-text sidecar staged by the android:build job, holding the
-         * versionName of one variant's runtime APK.
+         * Branch-form base URL for one variant's staged runtime payload. The
+         * ref is the branch, so GitLab re-resolves it to the newest pipeline —
+         * correct while probing the live sidecar, but wrong for downloading a
+         * version staged by an older pipeline (it 404s). See [payloadBaseUrlFor].
          */
         fun sidecarUrlFor(flavor: XmsfRuntimeFlavor): String =
             "$CI_DIST_PREFIX/${flavor.ciDistRoot}/version.txt$CI_JOB_QUERY"
@@ -117,6 +121,23 @@ class XmsfCiArtifactProbe(
          */
         fun payloadBaseUrlFor(flavor: XmsfRuntimeFlavor): String =
             "$CI_DIST_PREFIX/${flavor.ciDistRoot}"
+
+        /**
+         * Commit-pinned base URL for downloading a specific staged version.
+         *
+         * The branch form in [payloadBaseUrlFor] always re-resolves to the newest
+         * pipeline, so a target staged by an older pipeline 404s once a newer
+         * build lands — the same failure mode ui-kit's GitLabCiArtifactSource
+         * fixed by pinning fetches to a named job. GitLab also accepts a commit
+         * sha as the artifacts ref; pinning to the commit that produced this
+         * version serves the exact bytes regardless of later pipelines, using
+         * the same path shape and verification chain as the branch form.
+         *
+         * [commit] is the short sha the staging job wrote into the runtime
+         * manifest, which the probe already validates against the announcement.
+         */
+        fun payloadBaseUrlFor(flavor: XmsfRuntimeFlavor, commit: String): String =
+            "$CI_DIST_ROOT/$commit/raw/ci-dist/${flavor.ciDistRoot}"
 
         fun announcementUrlFor(): String =
             "$CI_DIST_PREFIX/telegram-announcement.txt?job=telegram:ci"

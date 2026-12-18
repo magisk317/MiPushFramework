@@ -28,10 +28,12 @@ class PlayXmsfDelivery(context: Context) :
         onProgress: (Int) -> Unit,
         onWaitingForSystemConfirmation: () -> Unit,
         targetManagerVersionCode: Long?,
+        onHandoffTerminal: (HandoffTerminal) -> Unit,
     ): XmsfInstallResult {
         // The play distribution never handles an APK, so the requested
         // target is irrelevant: every install routes through the release
-        // guidance page.
+        // guidance page. No handoff exists, so [onHandoffTerminal] can
+        // never fire here.
         onProgress(PROGRESS_COMPLETE)
         XmsfGuidance.openReleasePage(appContext)
         return XmsfInstallResult.GuidanceOpened

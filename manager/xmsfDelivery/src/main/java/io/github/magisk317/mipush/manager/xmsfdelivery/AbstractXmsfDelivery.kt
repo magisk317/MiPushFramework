@@ -52,6 +52,9 @@ abstract class AbstractXmsfDelivery(
     protected fun resolveState(): XmsfRuntimeState =
         statusResolver.resolveState(expectedVersionName)
 
+    override fun probeInstalledVersionName(): String? =
+        statusResolver.queryInstalled()?.versionName
+
     /**
      * Variant of the installed runtime, or null while none is installed. The
      * two variants share a versionName, so only the version code says which one

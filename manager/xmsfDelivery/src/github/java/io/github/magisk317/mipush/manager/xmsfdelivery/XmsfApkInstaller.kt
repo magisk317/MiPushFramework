@@ -21,6 +21,15 @@ sealed interface XmsfInstallEvent {
     /** The package installer reported STATUS_SUCCESS. */
     data object Success : XmsfInstallEvent
 
+    /**
+     * A third-party installer accepted the APK and now owns the install; the
+     * outcome is invisible to this process.
+     */
+    data class HandedOff(
+        val installerPackage: String,
+        val installerLabel: String,
+    ) : XmsfInstallEvent
+
     data class Failed(val message: String) : XmsfInstallEvent
 }
 
@@ -81,6 +90,7 @@ class XmsfApkInstaller(private val context: Context) {
         // Defense in depth: the verified APK must declare the runtime package
         // the manager binds to, not whatever its manifest happens to say.
         params.setAppPackageName(ManagerProtocol.RUNTIME_PACKAGE)
+        params.allowTestAndDowngrade()
         var session: PackageInstaller.Session? = null
         // Everything from session creation onwards is failure-mapped: a setup
         // error must resume with XmsfInstallEvent.Failed, never escape as a
@@ -201,6 +211,28 @@ class XmsfApkInstaller(private val context: Context) {
         unregisterReceiver()
     }
 
+    /**
+     * Sets the install flags the platform would otherwise refuse this session
+     * for. A CI build of the runtime declares `android:testOnly="true"`, and a
+     * session that does not allow test packages fails with
+     * INSTALL_FAILED_TEST_ONLY (-15) before any policy is consulted; a rolled
+     * back rollout needs the downgrade flag for the same reason.
+     *
+     * `installFlags` is not part of the public SessionParams API, so this is
+     * best effort: a platform that hides the field or drops the flags leaves
+     * the session strategy exactly as broken as it was, which is why the
+     * installer and root strategies come first.
+     */
+    private fun PackageInstaller.SessionParams.allowTestAndDowngrade() {
+        runCatching {
+            val field = javaClass.getField("installFlags")
+            val current = field.getInt(this)
+            field.setInt(this, current or INSTALL_FLAGS_FOR_DEBUG_RUNTIME)
+        }.onFailure { error ->
+            logW("install flags unavailable on this platform: ${error.message}", error)
+        }
+    }
+
     private fun writeApk(session: PackageInstaller.Session, apk: File) {
         val length = apk.length()
         var output: OutputStream? = null
@@ -237,6 +269,9 @@ class XmsfApkInstaller(private val context: Context) {
     }
 
     companion object {
+        /** INSTALL_REPLACE_EXISTING | INSTALL_ALLOW_TEST | INSTALL_ALLOW_DOWNGRADE. */
+        const val INSTALL_FLAGS_FOR_DEBUG_RUNTIME = 0x2 or 0x4 or 0x80
+
         const val ACTION_STATUS = "io.github.magisk317.mipush.manager.xmsfdelivery.INSTALL_STATUS"
         const val APK_ENTRY_NAME = "xmsf-runtime.apk"
 
