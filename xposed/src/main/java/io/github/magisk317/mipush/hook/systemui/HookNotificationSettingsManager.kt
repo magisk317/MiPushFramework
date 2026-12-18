@@ -4,8 +4,8 @@ import android.app.Notification
 import android.content.Context
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.Icon
-import android.os.Build
 import android.os.Bundle
+import androidx.core.os.BundleCompat
 import io.github.magisk317.mipush.common.XMSF_PACKAGE_NAME
 import io.github.magisk317.xposed.logging.XLog
 import io.github.magisk317.mipush.hook.island.IslandPreferences
@@ -73,12 +73,8 @@ class HookNotificationSettingsManager : ISystemUIPluginHooker {
                     val context = args.getOrNull(1) as? Context ?: return@doAfter
                     val extras = notification.extras ?: return@doAfter
                     if (extras.getString("miui.opPkg") != XMSF_PACKAGE_NAME) return@doAfter
-                    val icon = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        extras.getParcelable("miui.appIcon", Icon::class.java)
-                    } else {
-                        @Suppress("DEPRECATION")
-                        extras.getParcelable("miui.appIcon") as? Icon
-                    } ?: return@doAfter
+                    val icon = BundleCompat.getParcelable(extras, "miui.appIcon", Icon::class.java)
+                        ?: return@doAfter
                     result = runCatching { icon.loadDrawable(context) }.onSuccess {
                         if (it != null) XLog.d(TAG, "bypassed custom app icon whitelist for XMSF")
                     }.getOrNull()

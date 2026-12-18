@@ -1,12 +1,12 @@
 package io.github.magisk317.mipush.notification
 
 import android.content.Context
+import android.os.UserHandle
 import androidx.core.content.edit
 import io.github.magisk317.xposed.logging.XLog
 import io.github.magisk317.mipush.common.utils.Utils
 import io.github.magisk317.mipush.runtime.store.db.RegisteredApplicationDb
 
-@Suppress("DEPRECATION")
 object LegacyNotificationIdentityMigration {
     private const val TAG = "LegacyNotificationIdentityMigration"
     private const val PREFS = "mipush_notification_identity_migration"
@@ -33,13 +33,19 @@ object LegacyNotificationIdentityMigration {
             }
             for (sbn in active) {
                 val notification = sbn ?: continue
-                if (!belongsToUser(notification.userId, currentUserId)) continue
+                // StatusBarNotification.userId is deprecated (API 35) and
+                // UserHandle.getIdentifier()/of() are not in the public
+                // SDK, so match on the handle built by the public
+                // getUserHandleForUid: equals compares identifiers, which
+                // makes currentUserId the equivalent arg to cancel below.
+                val user = notification.user ?: continue
+                if (user != UserHandle.getUserHandleForUid(currentUserId * PER_USER_RANGE)) continue
                 if (!isLegacyIdentity(notification.tag)) continue
                 NotificationShellBridge.cancelNotification(
                     packageName,
                     notification.tag,
                     notification.id,
-                    notification.userId,
+                    currentUserId,
                 )
                 removed++
             }
@@ -56,4 +62,8 @@ object LegacyNotificationIdentityMigration {
 
     internal fun belongsToUser(notificationUserId: Int, currentUserId: Int): Boolean =
         notificationUserId == currentUserId
+
+    // android.os.Process.PER_USER_RANGE is @hide in the public SDK stub;
+    // this is its (stable since API 17) value.
+    private const val PER_USER_RANGE = 100_000
 }

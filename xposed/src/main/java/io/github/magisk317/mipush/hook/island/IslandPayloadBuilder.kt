@@ -3,8 +3,8 @@ package io.github.magisk317.mipush.hook.island
 import android.app.Notification
 import android.content.Context
 import android.graphics.drawable.Icon
-import android.os.Build
 import android.os.Bundle
+import androidx.core.os.BundleCompat
 import io.github.d4viddf.hyperisland_kit.HyperAction
 import io.github.d4viddf.hyperisland_kit.HyperIslandNotification
 import io.github.d4viddf.hyperisland_kit.HyperPicture
@@ -382,12 +382,7 @@ object IslandPayloadBuilder {
     }
 
     private fun Bundle.getNotificationAction(key: String): Notification.Action? {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            getParcelable(key, Notification.Action::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            getParcelable(key)
-        }
+        return BundleCompat.getParcelable(this, key, Notification.Action::class.java)
     }
 
     private fun fallbackIcon(context: Context): Icon {

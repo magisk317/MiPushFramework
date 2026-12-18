@@ -138,6 +138,10 @@ class ActivityUsageStatsImpl : ITopActivity {
                 else -> (lastQueryEndTime - FOREGROUND_EVENTS_OVERLAP_MS).coerceAtLeast(0L)
             }
 
+            // UsageStatsManager.queryEvents(begin,end) is deprecated (API 34)
+            // with no public replacement; foreground-event polling is core to
+            // push filtering, so the call stays with an explicit exemption.
+            @Suppress("DEPRECATION")
             val events = usageStatsManager.queryEvents(begin, now)
             val event = UsageEvents.Event()
             while (events.hasNextEvent()) {

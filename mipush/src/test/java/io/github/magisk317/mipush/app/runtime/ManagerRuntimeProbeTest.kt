@@ -171,7 +171,7 @@ class ManagerRuntimeProbeTest {
         private val connectedAvailability: ManagerRuntimeAvailability = ManagerRuntimeAvailability.Disconnected,
         private val snapshotResult: ManagerRuntimeResult<ManagerConnectionSnapshotDto> =
             ManagerRuntimeResult.Unavailable(connectedAvailability),
-        private val connectFailure: RuntimeException? = null,
+        private val connectFailure: IllegalStateException? = null,
     ) : ManagerRuntimeTransport {
         private val mutableAvailability = MutableStateFlow<ManagerRuntimeAvailability>(
             ManagerRuntimeAvailability.Disconnected,

@@ -98,30 +98,22 @@ internal class DefaultManagerRuntimeProbe(
         }
     }
 
-    @Suppress("TooGenericExceptionCaught")
     private fun connectSafely() {
         try {
             transport.connect()
         } catch (error: CancellationException) {
             throw error
-        } catch (error: Exception) {
+        } catch (error: IllegalStateException) {
             val failure = ManagerRuntimeAvailability.Failed(error.reason())
             _availability.value = failure
             _connectionSnapshot.value = ManagerRuntimeResult.Unavailable(failure)
         }
     }
 
-    @Suppress("TooGenericExceptionCaught")
     private suspend fun refreshSnapshotSafely() {
         snapshotMutex.withLock {
             if (closed.get()) return
-            _connectionSnapshot.value = try {
-                transport.getConnectionSnapshot()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                ManagerRuntimeResult.Failed(error.reason())
-            }
+            _connectionSnapshot.value = transport.getConnectionSnapshot()
         }
     }
 
