@@ -2,8 +2,6 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 package io.github.magisk317.mipush.feature.main.subpage
 import android.content.Context
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -13,56 +11,74 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import io.github.magisk317.uikit.surface.AppAlertDialog
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.MaterialTheme
-import io.github.magisk317.uikit.common.AppSnackbarDuration
-import io.github.magisk317.uikit.common.AppSnackbarHostState
-import io.github.magisk317.uikit.surface.AppTextButton
-import io.github.magisk317.uikit.surface.AppTextField
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.magisk317.mipush.manager.remote.RUNTIME_UNAVAILABLE_MARKER
-import org.koin.compose.koinInject
-import io.github.magisk317.uikit.update.R as UiKitUpdateR
-import io.github.magisk317.uikit.update.UpdateCheckResult
-import io.github.magisk317.mipush.main.viewmodel.SettingsViewModel
-import io.github.magisk317.mipush.manager.xmsfdelivery.XmsfLatestCheck
+import io.github.magisk317.mipush.common.ACTION_PREF_CHANGED
 import io.github.magisk317.mipush.common.BuildConfig
-import io.github.magisk317.mipush.manager.BuildConfig as ManagerBuildConfig
-import io.github.magisk317.mipush.manager.di.ManagerUpdateSources
+import io.github.magisk317.mipush.feature.ui.theme.Theme
+import io.github.magisk317.mipush.main.viewmodel.SettingsViewModel
 import io.github.magisk317.mipush.manager.R
+import io.github.magisk317.mipush.manager.remote.RUNTIME_UNAVAILABLE_MARKER
+import io.github.magisk317.uikit.common.AppSnackbarDuration
+import io.github.magisk317.uikit.common.AppSnackbarHostState
 import io.github.magisk317.uikit.preference.NonNegativeIntegerInputDialog
 import io.github.magisk317.uikit.preference.RuntimeLogDiagnosticsCallbacks
 import io.github.magisk317.uikit.preference.RuntimeLogDiagnosticsItem
 import io.github.magisk317.uikit.preference.RuntimeLogDiagnosticsItems
-import io.github.magisk317.xposed.logging.MagiskLogPolicy
 import io.github.magisk317.uikit.preference.RuntimeLogDiagnosticsLabels
 import io.github.magisk317.uikit.preference.RuntimeLogDiagnosticsLayout
 import io.github.magisk317.uikit.preference.RuntimeLogDiagnosticsState
 import io.github.magisk317.uikit.preference.RuntimeLogShareEntryMode
-import io.github.magisk317.uikit.surface.ConfirmActionDialog
 import io.github.magisk317.uikit.preference.SectionCard
+import io.github.magisk317.uikit.surface.AppAlertDialog
+import io.github.magisk317.uikit.surface.AppDialogTitle
+import io.github.magisk317.uikit.surface.AppTextButton
+import io.github.magisk317.uikit.surface.AppTextField
+import io.github.magisk317.uikit.surface.ConfirmActionDialog
+import io.github.magisk317.uikit.surface.DialogAction
+import io.github.magisk317.uikit.surface.DialogActionRow
+import io.github.magisk317.uikit.surface.DialogActionStyle
+import io.github.magisk317.uikit.text.AppText
 import io.github.magisk317.uikit.theme.UiKitStyle
-import io.github.magisk317.mipush.common.ACTION_PREF_CHANGED
-import io.github.magisk317.mipush.feature.wizard.RequestPermissionPage
-import io.github.magisk317.uikit.preference.AppArrowItem as SettingsItem
-import io.github.magisk317.uikit.preference.StateSwitchItem as SettingsSwitchItem
-import io.github.magisk317.mipush.feature.ui.theme.Theme
+import io.github.magisk317.uikit.theme.currentUiKitStyle
 import io.github.magisk317.uikit.theme.spacing
+import io.github.magisk317.xposed.logging.MagiskLogPolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.BackupData
+import top.yukonga.miuix.kmp.icon.symbol.ConnectionSpeed
+import top.yukonga.miuix.kmp.icon.symbol.ControlCenter
+import top.yukonga.miuix.kmp.icon.symbol.Folder
+import top.yukonga.miuix.kmp.icon.symbol.MagicClone
+import top.yukonga.miuix.kmp.icon.symbol.Messages
+import top.yukonga.miuix.kmp.icon.symbol.MobileNetwork
+import top.yukonga.miuix.kmp.icon.symbol.NewWindow
+import top.yukonga.miuix.kmp.icon.symbol.NotificationReminders
+import top.yukonga.miuix.kmp.icon.symbol.Notifications
+import top.yukonga.miuix.kmp.icon.symbol.NotificationsStatusBar
+import top.yukonga.miuix.kmp.icon.symbol.PrivacySecurity
+import top.yukonga.miuix.kmp.icon.symbol.SmallWindow
+import top.yukonga.miuix.kmp.icon.symbol.Theme
+import top.yukonga.miuix.kmp.icon.symbol.Timer
 import java.util.Locale
-import io.github.magisk317.uikit.text.AppText
+import io.github.magisk317.mipush.manager.BuildConfig as ManagerBuildConfig
+import io.github.magisk317.uikit.preference.AppArrowItem as SettingsItem
+import io.github.magisk317.uikit.preference.StateSwitchItem as SettingsSwitchItem
+import io.github.magisk317.uikit.update.R as UiKitUpdateR
 
 @Composable
 internal fun SettingsSectionCard(
@@ -115,80 +131,68 @@ internal fun rememberSwitchFeedback(snackbarHostState: AppSnackbarHostState): (S
 }
 
 @Composable
-internal fun ConnectionServiceBlock(viewModel: SettingsViewModel, snackbarHostState: AppSnackbarHostState, onNavigateToConnectionStatus: () -> Unit) {
-    val context = LocalContext.current
-
-    SetXMPPServer()
-
+internal fun ConnectionStatusItem(onNavigateToConnectionStatus: () -> Unit) {
     SettingsItem(
+        miuixIcon = MiuixIcons.Symbol.ConnectionSpeed,
         title = stringResource(R.string.settings_connection_status),
         summary = stringResource(R.string.settings_connection_status_summary),
     ) {
         onNavigateToConnectionStatus()
     }
+}
 
+@Composable
+internal fun PermissionCheckItem(onCheckPermissions: () -> Unit) {
     SettingsItem(
+        miuixIcon = MiuixIcons.Symbol.PrivacySecurity,
         title = stringResource(R.string.settings_permission_check),
         summary = stringResource(R.string.settings_permission_check_summary),
-    ) {
-        context.startActivity(
-            Intent(context, RequestPermissionPage::class.java)
-                .putExtra(RequestPermissionPage.EXTRA_RECHECK_ONLY, true),
-        )
-    }
-}
-
-private enum class AppearanceChoice {
-    Theme,
-    UiKitStyle,
-    LayoutScale,
-    PaletteStyle,
-    ColorSpec,
-    Accent,
+        onClick = onCheckPermissions,
+    )
 }
 
 @Composable
-internal fun AppearanceBlock(
-    viewModel: SettingsViewModel,
-    onNavigateToStatusBarIconSettings: () -> Unit,
-    onNavigateToThemeSettings: () -> Unit,
-) {
+internal fun ThemeSettingsItem(onNavigateToThemeSettings: () -> Unit) {
+    val isMiuix = currentUiKitStyle() == UiKitStyle.Miuix
     SettingsItem(
+        miuixIcon = MiuixIcons.Symbol.Theme,
         title = stringResource(R.string.pref_choose_theme_title),
-        summary = stringResource(R.string.pref_theme_details_summary),
-        onClick = { onNavigateToThemeSettings() },
+        summary = stringResource(if (isMiuix) R.string.pref_theme_details_summary_miuix else R.string.pref_theme_details_summary),
+        onClick = onNavigateToThemeSettings,
     )
+}
+
+@Composable
+internal fun NotificationIconsItem(onNavigateToStatusBarIconSettings: () -> Unit) {
+    val isMiuix = currentUiKitStyle() == UiKitStyle.Miuix
     SettingsItem(
+        miuixIcon = MiuixIcons.Symbol.NotificationsStatusBar,
         title = stringResource(R.string.pref_color_status_bar_icon_title),
-        summary = stringResource(R.string.pref_color_status_bar_icon_summary),
-        onClick = { onNavigateToStatusBarIconSettings() },
+        summary = stringResource(if (isMiuix) R.string.pref_color_status_bar_icon_summary_miuix else R.string.pref_color_status_bar_icon_summary),
+        onClick = onNavigateToStatusBarIconSettings,
     )
 }
 
 @Composable
-internal fun CloudBackupBlock(
-    onNavigateToCloudBackup: () -> Unit,
+internal fun BackupRestoreBlock(
+    onNavigateToBackupRestore: () -> Unit,
 ) {
     SettingsItem(
-        title = stringResource(R.string.cloud_backup_title),
-        summary = stringResource(R.string.cloud_backup_summary),
-        onClick = { onNavigateToCloudBackup() },
+        miuixIcon = MiuixIcons.Symbol.BackupData,
+        title = stringResource(R.string.backup_restore_title),
+        summary = stringResource(R.string.backup_restore_summary),
+        onClick = { onNavigateToBackupRestore() },
     )
 }
 
 @Composable
-internal fun IntegrationsBlock(
-    viewModel: SettingsViewModel,
-    snackbarHostState: AppSnackbarHostState,
-    onNavigateToConfigurations: () -> Unit,
-) {
-
-    val context = LocalContext.current
+internal fun DualAppItem(viewModel: SettingsViewModel, snackbarHostState: AppSnackbarHostState) {
     val scope = rememberCoroutineScope()
-    val dualAppEnabled by viewModel.dualAppEnabled.collectAsStateWithLifecycle()
+    val dualAppEnabled = viewModel.dualAppEnabled.collectAsStateWithLifecycle().value ?: return
     val dualAppProcessing by viewModel.dualAppProcessing.collectAsStateWithLifecycle()
 
     SettingsSwitchItem(
+        miuixIcon = MiuixIcons.Symbol.MagicClone,
         title = stringResource(R.string.settings_dual_app_title),
         summary = stringResource(
             if (viewModel.canManageDualApp) {
@@ -206,8 +210,12 @@ internal fun IntegrationsBlock(
             }
         }
     }
+}
 
+@Composable
+internal fun ConfigurationItem(onNavigateToConfigurations: () -> Unit) {
     SettingsItem(
+        miuixIcon = MiuixIcons.Symbol.Folder,
         title = stringResource(R.string.settings_configurations_management_title),
         summary = stringResource(R.string.settings_configurations_entry_summary),
         onClick = onNavigateToConfigurations,
@@ -232,6 +240,7 @@ internal fun NotificationsBlock(viewModel: SettingsViewModel, snackbarHostState:
 
     val islandEnabledTitle = stringResource(R.string.pref_island_enabled_title)
     SettingsSwitchItem(
+        miuixIcon = MiuixIcons.Symbol.ControlCenter,
         title = islandEnabledTitle,
         summary = stringResource(R.string.pref_island_enabled_summary),
         checked = islandEnabled,
@@ -243,6 +252,7 @@ internal fun NotificationsBlock(viewModel: SettingsViewModel, snackbarHostState:
     }
 
     SettingsItem(
+        miuixIcon = MiuixIcons.Symbol.Timer,
         title = stringResource(R.string.pref_island_timeout_title),
         summary = pluralStringResource(
             R.plurals.pref_island_timeout_summary,
@@ -257,6 +267,7 @@ internal fun NotificationsBlock(viewModel: SettingsViewModel, snackbarHostState:
 
     val islandFirstFloatTitle = stringResource(R.string.pref_island_first_float_title)
     SettingsSwitchItem(
+        miuixIcon = MiuixIcons.Symbol.NewWindow,
         title = islandFirstFloatTitle,
         summary = stringResource(R.string.pref_island_first_float_summary),
         checked = islandFirstFloat,
@@ -270,6 +281,7 @@ internal fun NotificationsBlock(viewModel: SettingsViewModel, snackbarHostState:
 
     val islandEnableFloatTitle = stringResource(R.string.pref_island_enable_float_title)
     SettingsSwitchItem(
+        miuixIcon = MiuixIcons.Symbol.SmallWindow,
         title = islandEnableFloatTitle,
         summary = stringResource(R.string.pref_island_enable_float_summary),
         checked = islandEnableFloat,
@@ -283,6 +295,7 @@ internal fun NotificationsBlock(viewModel: SettingsViewModel, snackbarHostState:
 
     val islandShowNotificationTitle = stringResource(R.string.pref_island_show_notification_title)
     SettingsSwitchItem(
+        miuixIcon = MiuixIcons.Symbol.Notifications,
         title = islandShowNotificationTitle,
         summary = stringResource(R.string.pref_island_show_notification_summary),
         checked = islandShowNotification,
@@ -296,6 +309,7 @@ internal fun NotificationsBlock(viewModel: SettingsViewModel, snackbarHostState:
 
     val islandShowOriginalNotificationTitle = stringResource(R.string.pref_island_show_original_notification_title)
     SettingsSwitchItem(
+        miuixIcon = MiuixIcons.Symbol.Messages,
         title = islandShowOriginalNotificationTitle,
         summary = stringResource(R.string.pref_island_show_original_notification_summary),
         // Reflect the effective value: when the dynamic island is disabled the original is always
@@ -312,6 +326,7 @@ internal fun NotificationsBlock(viewModel: SettingsViewModel, snackbarHostState:
 
     val islandFocusNotificationTitle = stringResource(R.string.pref_island_focus_notif_title)
     SettingsSwitchItem(
+        miuixIcon = MiuixIcons.Symbol.NotificationReminders,
         title = islandFocusNotificationTitle,
         summary = stringResource(R.string.pref_island_focus_notif_summary),
         checked = islandFocusNotification,
@@ -324,9 +339,27 @@ internal fun NotificationsBlock(viewModel: SettingsViewModel, snackbarHostState:
     }
 
     if (showIslandTimeoutDialog) {
+        val confirm: () -> Unit = {
+            val days = islandTimeoutState.text.toString().toIntOrNull()
+            if (days == null || days < 1) {
+                scope.launch {
+                    snackbarHostState.showSnackbar(islandTimeoutError)
+                }
+            } else {
+                viewModel.setIslandTimeout(days) { success ->
+                    if (success) notifyPrefChanged(context)
+                    showSwitchFeedback(
+                        context.getString(R.string.pref_island_timeout_title),
+                        true,
+                        success,
+                    )
+                }
+                showIslandTimeoutDialog = false
+            }
+        }
         AppAlertDialog(
             onDismissRequest = { showIslandTimeoutDialog = false },
-            title = { AppText(stringResource(R.string.pref_island_timeout_title)) },
+            title = { AppDialogTitle(stringResource(R.string.pref_island_timeout_title)) },
             text = {
                 AppTextField(
                     state = islandTimeoutState,
@@ -335,33 +368,28 @@ internal fun NotificationsBlock(viewModel: SettingsViewModel, snackbarHostState:
                 )
             },
             confirmButton = {
-                AppTextButton(
-                    text = stringResource(android.R.string.ok),
-                    onClick = {
-                        val days = islandTimeoutState.text.toString().toIntOrNull()
-                        if (days == null || days < 1) {
-                            scope.launch {
-                                snackbarHostState.showSnackbar(islandTimeoutError)
-                            }
-                        } else {
-                            viewModel.setIslandTimeout(days) { success ->
-                                if (success) notifyPrefChanged(context)
-                                showSwitchFeedback(
-                                    context.getString(R.string.pref_island_timeout_title),
-                                    true,
-                                    success,
-                                )
-                            }
-                            showIslandTimeoutDialog = false
-                        }
-                    },
-                )
+                if (currentUiKitStyle() == UiKitStyle.Miuix) {
+                    DialogActionRow(
+                        actions = listOf(
+                            DialogAction(
+                                label = stringResource(android.R.string.cancel),
+                                onClick = { showIslandTimeoutDialog = false },
+                                style = DialogActionStyle.Secondary,
+                            ),
+                            DialogAction(label = stringResource(android.R.string.ok), onClick = confirm),
+                        ),
+                    )
+                } else {
+                    AppTextButton(text = stringResource(android.R.string.ok), onClick = confirm)
+                }
             },
             dismissButton = {
-                AppTextButton(
-                    text = stringResource(android.R.string.cancel),
-                    onClick = { showIslandTimeoutDialog = false },
-                )
+                if (currentUiKitStyle() == UiKitStyle.Expressive) {
+                    AppTextButton(
+                        text = stringResource(android.R.string.cancel),
+                        onClick = { showIslandTimeoutDialog = false },
+                    )
+                }
             },
         )
     }
@@ -503,6 +531,7 @@ internal fun DiagnosticsBlock(viewModel: SettingsViewModel, snackbarHostState: A
             },
         ),
         enabled = allowsLogExport,
+        showDetailIcons = false,
     )
 
     if (!BuildConfig.DEBUG && !BuildConfig.IS_CI_BUILD && !ManagerBuildConfig.HAS_BILLING) {
@@ -532,7 +561,6 @@ internal fun DiagnosticsBlock(viewModel: SettingsViewModel, snackbarHostState: A
         }
     }
 
-    val updateCoordinator = koinInject<VersionUpdateCoordinator>()
     if (!BuildConfig.DEBUG && !BuildConfig.IS_CI_BUILD) {
         val trackCiTitle = stringResource(R.string.settings_track_ci_builds_title)
         SettingsSwitchItem(
@@ -544,47 +572,6 @@ internal fun DiagnosticsBlock(viewModel: SettingsViewModel, snackbarHostState: A
                 if (success) notifyPrefChanged(context)
                 showSwitchFeedback(trackCiTitle, enabled, success)
             }
-        }
-    }
-    val checkReportChecking = stringResource(R.string.settings_check_report_checking)
-    val checkReportManagerUpToDate = stringResource(R.string.settings_check_report_manager_up_to_date)
-    val checkReportManagerAvailable = stringResource(R.string.settings_check_report_manager_available)
-    val checkReportManagerFailed = stringResource(R.string.settings_check_report_manager_failed)
-    val checkReportRuntimeUpToDate = stringResource(R.string.settings_check_report_runtime_up_to_date)
-    val checkReportRuntimeAvailable = stringResource(R.string.settings_check_report_runtime_available)
-    val checkReportRuntimeUnsupported = stringResource(R.string.settings_check_report_runtime_unsupported)
-    val checkReportRuntimeFailed = stringResource(R.string.settings_check_report_runtime_failed)
-    SettingsItem(
-        title = stringResource(R.string.check_update_title),
-        summary = stringResource(R.string.check_update_summary),
-    ) {
-        scope.launch {
-            // Probe both targets; CI/debug builds surface the one paired OTA
-            // dialog, while release builds retain the existing report path.
-            snackbarHostState.showSnackbar(checkReportChecking)
-            val report = if (!ManagerBuildConfig.HAS_BILLING && ManagerUpdateSources.isCiOrDebugBuild) {
-                updateCoordinator.checkAndShowPaired()
-            } else {
-                val legacyReport = updateCoordinator.checkBoth()
-                launch { updateCoordinator.installAvailable(legacyReport) }
-                legacyReport
-            }
-            if (report == null) {
-                snackbarHostState.showSnackbar("No update available")
-                return@launch
-            }
-            val managerLine = when (val manager = report.manager) {
-                is UpdateCheckResult.Available -> checkReportManagerAvailable.format(manager.manifest.versionName)
-                is UpdateCheckResult.UpToDate -> checkReportManagerUpToDate
-                is UpdateCheckResult.Failed -> checkReportManagerFailed
-            }
-            val runtimeLine = when (val runtime = report.runtime) {
-                is XmsfLatestCheck.Available -> checkReportRuntimeAvailable.format(runtime.latest.versionName)
-                is XmsfLatestCheck.UpToDate -> checkReportRuntimeUpToDate
-                is XmsfLatestCheck.Unsupported -> checkReportRuntimeUnsupported
-                is XmsfLatestCheck.Failed -> checkReportRuntimeFailed
-            }
-            snackbarHostState.showSnackbar("$managerLine\n$runtimeLine")
         }
     }
 
@@ -630,6 +617,7 @@ internal fun DiagnosticsBlock(viewModel: SettingsViewModel, snackbarHostState: A
 internal fun SetXMPPServer() {
     XmppServerEditor { uiState, onEdit ->
         SettingsItem(
+            miuixIcon = MiuixIcons.Symbol.MobileNetwork,
             title = stringResource(R.string.settings_XMPP_server),
             summary = when {
                 uiState.loadFailed -> stringResource(R.string.settings_XMPP_server_load_failed)

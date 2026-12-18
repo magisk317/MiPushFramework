@@ -12,9 +12,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import io.github.magisk317.uikit.surface.WorkspaceFilterPill
-import io.github.magisk317.uikit.surface.AppIcon
-import io.github.magisk317.uikit.surface.AppIconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,26 +24,30 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import io.github.magisk317.xposed.logging.XLog
 import io.github.magisk317.mipush.main.viewmodel.EventListViewModel
 import io.github.magisk317.mipush.manager.R
 import io.github.magisk317.uikit.surface.AppAlertDialog
+import io.github.magisk317.uikit.surface.AppDialogTitle
+import io.github.magisk317.uikit.surface.AppIcon
+import io.github.magisk317.uikit.surface.AppIconButton
+import io.github.magisk317.uikit.surface.AppTextButton
+import io.github.magisk317.uikit.surface.CalendarMonthGrid
 import io.github.magisk317.uikit.surface.ConfirmActionDialog
 import io.github.magisk317.uikit.surface.DialogAction
 import io.github.magisk317.uikit.surface.DialogActionRow
 import io.github.magisk317.uikit.surface.DialogActionStyle
-import io.github.magisk317.uikit.surface.AppTextButton
-import io.github.magisk317.uikit.surface.CalendarMonthGrid
+import io.github.magisk317.uikit.surface.WorkspaceFilterPill
 import io.github.magisk317.uikit.surface.YearMonth
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
-import kotlinx.datetime.LocalDate
-import java.time.LocalDate as JLocalDate
-import java.time.ZoneId
 import io.github.magisk317.uikit.text.AppText
 import io.github.magisk317.uikit.text.AppTextRole
 import io.github.magisk317.uikit.theme.AppColorRole
 import io.github.magisk317.uikit.theme.appColor
+import io.github.magisk317.xposed.logging.XLog
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
+import java.time.ZoneId
+import java.time.LocalDate as JLocalDate
 
 private const val MONTHS_PER_YEAR = 12
 
@@ -123,7 +124,7 @@ fun EventCleanupCalendarDialog(
 
     AppAlertDialog(
         onDismissRequest = onDismiss,
-        title = { AppText(text = stringResource(R.string.event_cleanup_title), color = appColor(AppColorRole.OnSurface)) },
+        title = { AppDialogTitle(stringResource(R.string.event_cleanup_title)) },
         text = {
             Column(
                 modifier = Modifier

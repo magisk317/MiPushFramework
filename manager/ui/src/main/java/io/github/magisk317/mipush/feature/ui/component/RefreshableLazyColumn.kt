@@ -1,6 +1,7 @@
 package io.github.magisk317.mipush.feature.ui.component
 
 import android.os.SystemClock
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,14 +20,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import io.github.magisk317.uikit.scroll.uiKitScrollEndHaptic
 import io.github.magisk317.uikit.foundation.LoadingIndicatorTokens
-import io.github.magisk317.uikit.scroll.ScrollChromeState
-import io.github.magisk317.uikit.surface.AppPullToRefresh
 import io.github.magisk317.uikit.scroll.ReportLazyListScrollToChrome
+import io.github.magisk317.uikit.scroll.ScrollChromeState
+import io.github.magisk317.uikit.scroll.uiKitScrollEndHaptic
+import io.github.magisk317.uikit.surface.AppPullToRefresh
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
 
 @Composable
 fun RefreshableLazyColumn(
@@ -40,6 +41,7 @@ fun RefreshableLazyColumn(
     scrollChromeState: ScrollChromeState? = null,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     listState: LazyListState? = null,
+    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     content: LazyListScope.() -> Unit
 ) {
     val currentIsNeedMore by rememberUpdatedState(isNeedMore)
@@ -115,6 +117,7 @@ fun RefreshableLazyColumn(
                 .fillMaxSize()
                 .uiKitScrollEndHaptic(),
             state = lazyListState,
+            verticalArrangement = verticalArrangement,
             contentPadding = contentPadding,
             content = content
         )

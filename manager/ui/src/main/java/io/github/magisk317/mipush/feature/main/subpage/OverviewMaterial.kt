@@ -17,6 +17,11 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBarDefaults
@@ -33,11 +38,9 @@ import io.github.magisk317.uikit.common.AppSnackbarHost
 import io.github.magisk317.uikit.common.AppSnackbarHostState
 import io.github.magisk317.uikit.surface.AppCard
 import io.github.magisk317.uikit.surface.AppTopBar
-import io.github.magisk317.uikit.surface.OverviewAppInfoCard
-import io.github.magisk317.uikit.surface.OverviewDeviceInfoCard
+import io.github.magisk317.uikit.surface.SummarySectionCard
 import io.github.magisk317.uikit.surface.OverviewLinksCard
 import io.github.magisk317.uikit.surface.OverviewValueState
-import io.github.magisk317.uikit.R as UiKitR
 
 /**
  * Expressive/Material implementation of the Overview page. Follows the KernelSU
@@ -69,7 +72,7 @@ internal fun OverviewMaterial(
                 containerColor = if (glassOn) Color.Transparent else MaterialTheme.colorScheme.surface,
                 title = stringResource(R.string.app_name),
                 actions = {
-                    ConnectionStatusIndicator(onClick = actions.onConnectionStatusClick)
+                    ConnectionStatusIndicator(state.connectionState ?: "Idle", actions.onConnectionStatusClick)
                 },
                 scrollBehavior = scrollBehavior,
             )
@@ -97,19 +100,15 @@ internal fun OverviewMaterial(
                     AppStatsDonutSection(appStats = state.appStats)
                 }
 
-                OverviewAppInfoCard(
-                    appVersionName = state.appVersionName
-                        ?: stringResource(UiKitR.string.unknown),
-                    runtimeVersionName = state.runtimeVersionName
-                        ?: stringResource(UiKitR.string.unknown),
-                    commitInfo = state.commitInfo,
-                    onVersionClick = actions.onManagerVersionClick,
-                    onRuntimeVersionClick = actions.onRuntimeVersionClick,
-                    managerValueState = managerValueState,
-                    runtimeValueState = runtimeValueState,
-                )
-
-                OverviewDeviceInfoCard()
+                SummarySectionCard(Modifier.fillMaxWidth()) {
+                    OverviewInfoRows(
+                        state, actions, managerValueState, runtimeValueState,
+                        managerIcon = Icons.AutoMirrored.Filled.Label,
+                        runtimeIcon = Icons.Default.Verified,
+                        deviceIcon = Icons.Default.Smartphone,
+                        androidIcon = Icons.Default.Memory,
+                    )
+                }
 
                 OverviewLinksCard(
                     onJoinTelegram = actions.onJoinTelegram,

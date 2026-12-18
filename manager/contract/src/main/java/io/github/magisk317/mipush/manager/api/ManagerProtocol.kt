@@ -46,7 +46,7 @@ object ManagerProtocol {
     const val CAPABILITY_CONFIGURATION_UPLOAD = "configuration_upload"
     const val CAPABILITY_WRITE_COMMANDS = "write_commands"
     const val CAPABILITY_RUNTIME_ENVIRONMENT = "runtime_environment"
-    const val CONNECTION_SNAPSHOT_SCHEMA_VERSION = 2
+    const val CONNECTION_SNAPSHOT_SCHEMA_VERSION = 3
     const val RUNTIME_ENVIRONMENT_SCHEMA_VERSION = 1
     const val APPLICATION_QUERY_SCHEMA_VERSION = 1
     const val APPLICATION_PAGE_SCHEMA_VERSION = 1
@@ -138,6 +138,7 @@ object ManagerProtocol {
     const val WRITE_OP_GET_EVENT_JSON = "get_event_json"
     const val WRITE_OP_FETCH_ICON_RESOURCES = "fetch_icon_resources"
     const val WRITE_OP_GET_ICON_LIBRARY_PAGE = "get_icon_library_page"
+    const val ICON_LIBRARY_PAGE_SIZE = 200
     const val WRITE_OP_LOAD_ICON_BITMAP = "load_icon_bitmap"
     const val WRITE_DETAIL_COUNT_EVENTS_BY_DAY_OK = "count_events_by_day_ok"
     const val WRITE_DETAIL_CLEAR_LOG_FOLDERS_OK = "clear_log_folders_ok"

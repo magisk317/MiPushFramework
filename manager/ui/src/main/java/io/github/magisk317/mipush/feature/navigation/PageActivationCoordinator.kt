@@ -31,11 +31,13 @@ enum class TopLevelPage(
         fun fromRoute(route: String): TopLevelPage? = when {
             route == AppDestinations.Overview.ROUTE -> OVERVIEW
             route == AppDestinations.AppsList.ROUTE || route.startsWith("${AppDestinations.AppDetails.ROUTE}/") -> APPLICATIONS
-            route == AppDestinations.EventsList.ROUTE || route.startsWith("${AppDestinations.EventDetails.ROUTE}/") -> EVENTS
-            route == AppDestinations.Settings.ROUTE ||
+            route == AppDestinations.EventsList.ROUTE || route.startsWith("${AppDestinations.EventsList.ROUTE}/") ||
+                route.startsWith("${AppDestinations.EventDetails.ROUTE}/") -> EVENTS
+            route == AppDestinations.Settings.ROUTE || route.startsWith(AppDestinations.Settings.ROUTE + "/") ||
                 route == AppDestinations.ConnectionStatus.ROUTE ||
                 route == AppDestinations.StatusBarIconSettings.ROUTE ||
-                    route == AppDestinations.ThemeSettings.ROUTE -> SETTINGS
+                route == AppDestinations.ThemeSettings.ROUTE ||
+                route == AppDestinations.BackupRestore.ROUTE -> SETTINGS
             else -> null
         }
     }

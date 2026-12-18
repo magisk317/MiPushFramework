@@ -2,22 +2,16 @@
 
 package io.github.magisk317.mipush.feature.main.subpage
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.foundation.text.selection.SelectionContainer
-import io.github.magisk317.uikit.surface.AppBadge
-import io.github.magisk317.uikit.text.AppText
-import io.github.magisk317.uikit.text.AppTextRole
-import io.github.magisk317.uikit.theme.AppColorRole
-import io.github.magisk317.uikit.theme.appColor
-import io.github.magisk317.uikit.theme.AppShapeRole
-import io.github.magisk317.uikit.theme.appShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -25,14 +19,23 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import io.github.magisk317.mipush.core.configuration.ConfigSyncStatus
+import io.github.magisk317.mipush.main.viewmodel.ConfigEditorViewModel
 import io.github.magisk317.mipush.manager.R
-import java.util.Locale
+import io.github.magisk317.uikit.surface.AppBadge
+import io.github.magisk317.uikit.text.AppText
+import io.github.magisk317.uikit.text.AppTextRole
+import io.github.magisk317.uikit.theme.AppColorRole
+import io.github.magisk317.uikit.theme.AppShapeRole
+import io.github.magisk317.uikit.theme.UiKitStyle
+import io.github.magisk317.uikit.theme.appColor
+import io.github.magisk317.uikit.theme.appShape
+import io.github.magisk317.uikit.theme.currentUiKitStyle
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import io.github.magisk317.mipush.main.viewmodel.ConfigEditorViewModel
-import io.github.magisk317.mipush.core.configuration.ConfigSyncStatus
+import java.util.Locale
 
 
 @Composable
@@ -54,8 +57,9 @@ internal fun CodePreview(
     SelectionContainer {
         AppText(
             text = text,
-            modifier = modifier,
-            role = AppTextRole.BodySmall, fontFamily = FontFamily.Monospace,
+            modifier = if (currentUiKitStyle() == UiKitStyle.Miuix) modifier.horizontalScroll(rememberScrollState()) else modifier,
+            role = AppTextRole.BodySmall,
+            fontFamily = FontFamily.Monospace,
             color = appColor(AppColorRole.OnSurface),
         )
     }
@@ -105,8 +109,11 @@ internal fun statusIcon(status: ConfigSyncStatus): ImageVector {
     }
 }
 
+@Composable
 internal fun Long?.asReadableTime(): String {
-    if (this == null || this <= 0L) return "未记录"
+    if (this == null || this <= 0L) {
+        return stringResource(R.string.config_time_unknown)
+    }
     return Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.getDefault()))
 }
 

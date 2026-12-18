@@ -1,239 +1,93 @@
 package io.github.magisk317.mipush.feature.main.subpage
 
-import android.os.Build
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material3.MaterialTheme
-import io.github.magisk317.uikit.theme.spacing
-import io.github.magisk317.uikit.preference.SettingsChoiceRow
-import io.github.magisk317.uikit.preference.SectionCard
-import io.github.magisk317.uikit.surface.SectionColumn
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
+import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.magisk317.mipush.feature.ui.theme.ThemeAccent
-import io.github.magisk317.mipush.feature.ui.theme.ThemeMode
 import io.github.magisk317.mipush.main.viewmodel.SettingsViewModel
-import io.github.magisk317.mipush.manager.R
-import io.github.magisk317.uikit.preference.StateSwitchItem as SettingsSwitchItem
+import io.github.magisk317.uikit.R as UiKitR
+import io.github.magisk317.uikit.preference.ThemeDetailAppearance
+import io.github.magisk317.uikit.preference.ThemeDetailColor
+import io.github.magisk317.uikit.preference.ThemeDetailLanguage
+import io.github.magisk317.uikit.preference.ThemeDetailNavigation
+import io.github.magisk317.uikit.preference.ThemeDetailPage
+import io.github.magisk317.uikit.theme.MagiskThemeMode
 import io.github.magisk317.uikit.theme.UiKitColorSpec
 import io.github.magisk317.uikit.theme.UiKitLayoutScale
 import io.github.magisk317.uikit.theme.UiKitPaletteStyle
-import io.github.magisk317.uikit.theme.UiKitStyle
 import io.github.magisk317.uikit.theme.currentUiKitStyle
 
+/**
+ * Theme-details screen: the shared [ThemeDetailPage] composition (group order,
+ * copy and chrome all live in magisk-ui-kit, kept in lockstep with XSC and
+ * xinyi-relay) with this manager's persisted settings adapted into the specs.
+ * The badges row stays live here: this is the only product with nav badges.
+ */
 @Composable
 fun ThemeSettingsPage(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
 ) {
-    val themeState by viewModel.themeState.collectAsStateWithLifecycle()
-
-    val themeOptions = listOf(
-        stringResource(R.string.theme_follow_system),
-        stringResource(R.string.theme_light),
-        stringResource(R.string.theme_dark),
-        stringResource(R.string.theme_black),
-    )
-    val uiKitStyleOptions = listOf(
-        stringResource(R.string.ui_kit_style_expressive),
-        stringResource(R.string.ui_kit_style_miuix),
-    )
-    val layoutScaleOptions = listOf(
-        stringResource(R.string.layout_scale_compact),
-        stringResource(R.string.layout_scale_standard),
-        stringResource(R.string.layout_scale_comfortable),
-    )
-    val paletteStyleOptions = listOf(
-        stringResource(R.string.palette_style_tonal_spot),
-        stringResource(R.string.palette_style_neutral),
-        stringResource(R.string.palette_style_vibrant),
-        stringResource(R.string.palette_style_expressive),
-        stringResource(R.string.palette_style_rainbow),
-        stringResource(R.string.palette_style_fruit_salad),
-        stringResource(R.string.palette_style_monochrome),
-        stringResource(R.string.palette_style_fidelity),
-        stringResource(R.string.palette_style_content),
-    )
-    val colorSpecOptions = listOf(
-        stringResource(R.string.color_spec_2021),
-        stringResource(R.string.color_spec_2025),
-    )
-    val accentOptions = listOf(
-        stringResource(R.string.accent_system),
-        stringResource(R.string.accent_blue),
-        stringResource(R.string.accent_purple),
-        stringResource(R.string.accent_green),
-        stringResource(R.string.accent_orange),
-        stringResource(R.string.accent_rose),
-    )
-    val selectedTheme = ThemeMode.fromValue(themeState.mode).value
-    val selectedUiKitStyle = UiKitStyle.fromValue(themeState.uiKitStyle).value
-    val selectedLayoutScale = UiKitLayoutScale.fromValue(themeState.layoutScale).value
-    val selectedPaletteStyle = UiKitPaletteStyle.fromValue(themeState.paletteStyle).value
-    val selectedColorSpec = UiKitColorSpec.fromValue(themeState.colorSpec).value
-    val selectedAccent = ThemeAccent.fromArgb(themeState.accentColorArgb).value
-    val floatingBottomBar by viewModel.navigationFloatingBottomBar.collectAsStateWithLifecycle()
+    val themeState = viewModel.themeState.collectAsStateWithLifecycle().value ?: return
+    val floatingBottomBar = viewModel.navigationFloatingBottomBar.collectAsStateWithLifecycle().value ?: return
     val bottomBarBlur by viewModel.navigationBottomBarBlur.collectAsStateWithLifecycle()
     val bottomBarBackdrop by viewModel.navigationBottomBarBackdrop.collectAsStateWithLifecycle()
     val navigationBadges by viewModel.navigationBadges.collectAsStateWithLifecycle()
 
-    val isMiuixStyle = currentUiKitStyle() == UiKitStyle.Miuix
-    val body: @Composable (PaddingValues, Modifier) -> Unit = { listPadding, scrollModifier ->
-        val scrollState = rememberScrollState()
-        SectionColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scrollState)
-                .then(scrollModifier),
-            contentPadding = PaddingValues(
-                start = MaterialTheme.spacing.medium,
-                top = listPadding.calculateTopPadding() + MaterialTheme.spacing.small,
-                end = MaterialTheme.spacing.medium,
-                bottom = MaterialTheme.spacing.large,
+    val languageTags = remember { listOf("", "en", "zh-CN") }
+    val selectedLanguage = remember {
+        val current = AppCompatDelegate.getApplicationLocales()[0]?.language.orEmpty()
+        languageTags.indexOfFirst { it.substringBefore('-') == current }.coerceAtLeast(0)
+    }
+
+    ThemeDetailPage(
+        onBack = onBack,
+        appearance = ThemeDetailAppearance(
+            themeMode = MagiskThemeMode.fromValue(themeState.mode),
+            onThemeModeChange = viewModel::setThemeMode,
+            uiKitStyle = currentUiKitStyle(),
+            onUiKitStyleChange = viewModel::setUiKitStyle,
+            layoutScale = UiKitLayoutScale.fromValue(themeState.layoutScale),
+            onLayoutScaleChange = viewModel::setLayoutScale,
+        ),
+        language = ThemeDetailLanguage(
+            options = listOf(
+                stringResource(UiKitR.string.uikit_language_follow_system),
+                stringResource(UiKitR.string.uikit_language_en),
+                stringResource(UiKitR.string.uikit_language_zh_cn),
             ),
-            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
-        ) {
-            SectionCard(
-                title = stringResource(R.string.settings_home_appearance_title),
-                accordionMode = false,
-                sectionExpanded = true,
-                onExpandedChange = {},
-            ) {
-                SettingsChoiceRow(
-                    title = stringResource(R.string.pref_choose_theme_title),
-                    summary = themeOptions[selectedTheme],
-                    options = themeOptions,
-                    selectedIndex = selectedTheme,
-                    onSelect = { index -> viewModel.setThemeMode(index) },
-                )
-                SettingsChoiceRow(
-                    title = stringResource(R.string.pref_ui_kit_style_title),
-                    summary = uiKitStyleOptions[selectedUiKitStyle],
-                    options = uiKitStyleOptions,
-                    selectedIndex = selectedUiKitStyle,
-                    onSelect = { index -> viewModel.setUiKitStyle(index) },
-                )
-                SettingsChoiceRow(
-                    title = stringResource(R.string.pref_layout_scale_title),
-                    summary = layoutScaleOptions[selectedLayoutScale],
-                    options = layoutScaleOptions,
-                    selectedIndex = selectedLayoutScale,
-                    onSelect = { index -> viewModel.setLayoutScale(index) },
-                )
-            }
-
-            SectionCard(
-                title = stringResource(R.string.pref_theme_group_color),
-                accordionMode = false,
-                sectionExpanded = true,
-                onExpandedChange = {},
-            ) {
-                SettingsSwitchItem(
-                    title = stringResource(R.string.pref_monet_title),
-                    summary = stringResource(R.string.pref_monet_summary),
-                    checked = themeState.monetEnabled,
-                ) { enabled ->
-                    viewModel.setMonetEnabled(enabled)
-                }
-                SettingsChoiceRow(
-                    title = stringResource(R.string.pref_palette_style_title),
-                    summary = paletteStyleOptions[selectedPaletteStyle],
-                    options = paletteStyleOptions,
-                    selectedIndex = selectedPaletteStyle,
-                    onSelect = { index -> viewModel.setPaletteStyle(index) },
-                )
-                SettingsChoiceRow(
-                    title = stringResource(R.string.pref_color_spec_title),
-                    summary = colorSpecOptions[selectedColorSpec],
-                    options = colorSpecOptions,
-                    selectedIndex = selectedColorSpec,
-                    onSelect = { index -> viewModel.setColorSpec(index) },
-                )
-                SettingsSwitchItem(
-                    title = stringResource(R.string.pref_surface_blur_title),
-                    summary = stringResource(R.string.pref_surface_blur_summary),
-                    checked = themeState.surfaceBlur,
-                ) { enabled ->
-                    viewModel.setSurfaceBlur(enabled)
-                }
-                SettingsSwitchItem(
-                    title = stringResource(R.string.pref_dynamic_color_title),
-                    summary = stringResource(R.string.pref_dynamic_color_summary),
-                    checked = themeState.dynamicColor,
-                    enabled = selectedAccent == ThemeAccent.System.value,
-                ) { enabled ->
-                    viewModel.setDynamicColor(enabled)
-                }
-                SettingsChoiceRow(
-                    title = stringResource(R.string.pref_accent_color_title),
-                    summary = accentOptions[selectedAccent],
-                    options = accentOptions,
-                    selectedIndex = selectedAccent,
-                    onSelect = { index ->
-                        ThemeAccent.fromValue(index).colorArgb?.let(viewModel::setAccentColor)
-                            ?: viewModel.setAccentColor(0)
-                    },
-                )
-            }
-
-            SectionCard(
-                title = stringResource(R.string.pref_theme_group_navigation),
-                accordionMode = false,
-                sectionExpanded = true,
-                onExpandedChange = {},
-            ) {
-                SettingsSwitchItem(
-                    title = stringResource(R.string.pref_floating_bottom_bar_title),
-                    summary = if (isMiuixStyle) {
-                        stringResource(R.string.pref_floating_bottom_bar_summary_miuix)
-                    } else {
-                        stringResource(R.string.pref_floating_bottom_bar_summary)
-                    },
-                    checked = floatingBottomBar,
-                ) { enabled ->
-                    viewModel.setNavigationFloatingBottomBar(enabled)
-                }
-                SettingsSwitchItem(
-                    title = stringResource(R.string.pref_bottom_bar_blur_title),
-                    summary = stringResource(R.string.pref_bottom_bar_blur_summary),
-                    checked = bottomBarBlur,
-                    enabled = floatingBottomBar && isMiuixStyle,
-                ) { enabled ->
-                    viewModel.setNavigationBottomBarBlur(enabled)
-                }
-                SettingsSwitchItem(
-                    title = stringResource(R.string.pref_bottom_bar_backdrop_title),
-                    summary = stringResource(R.string.pref_bottom_bar_backdrop_summary),
-                    checked = bottomBarBackdrop,
-                    enabled = floatingBottomBar && bottomBarBlur &&
-                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                        isMiuixStyle,
-                ) { enabled ->
-                    viewModel.setNavigationBottomBarBackdrop(enabled)
-                }
-                SettingsSwitchItem(
-                    title = stringResource(R.string.pref_navigation_badges_title),
-                    summary = stringResource(R.string.pref_navigation_badges_summary),
-                    checked = navigationBadges,
-                ) { enabled ->
-                    viewModel.setNavigationBadges(enabled)
-            }
-        }
-    }
-    }
-
-    when (currentUiKitStyle()) {
-        UiKitStyle.Miuix -> ThemeSettingsMiuix(onBack = onBack, body = body)
-        UiKitStyle.Expressive -> ThemeSettingsMaterial(onBack = onBack, body = body)
-    }
-
+            selectedIndex = selectedLanguage,
+            onSelect = { index ->
+                // Picking the system language explicitly may leave the effective locale unchanged.
+                AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(languageTags[index]))
+            },
+        ),
+        color = ThemeDetailColor(
+            monetEnabled = themeState.monetEnabled,
+            onMonetEnabledChange = viewModel::setMonetEnabled,
+            paletteStyle = UiKitPaletteStyle.fromValue(themeState.paletteStyle),
+            onPaletteStyleChange = viewModel::setPaletteStyle,
+            colorSpec = UiKitColorSpec.fromValue(themeState.colorSpec),
+            onColorSpecChange = viewModel::setColorSpec,
+            surfaceBlur = themeState.surfaceBlur,
+            onSurfaceBlurChange = viewModel::setSurfaceBlur,
+            dynamicColor = themeState.dynamicColor,
+            onDynamicColorChange = viewModel::setDynamicColor,
+            accentColorArgb = themeState.accentColorArgb,
+            onAccentColorChange = viewModel::setAccentColor,
+        ),
+        navigation = ThemeDetailNavigation(
+            floatingBottomBar = floatingBottomBar,
+            onFloatingBottomBarChange = viewModel::setNavigationFloatingBottomBar,
+            bottomBarBlur = bottomBarBlur,
+            onBottomBarBlurChange = viewModel::setNavigationBottomBarBlur,
+            bottomBarBackdrop = bottomBarBackdrop,
+            onBottomBarBackdropChange = viewModel::setNavigationBottomBarBackdrop,
+            navigationBadges = navigationBadges,
+            onNavigationBadgesChange = viewModel::setNavigationBadges,
+        ),
+    )
 }
-

@@ -5,8 +5,11 @@ import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -18,22 +21,29 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.magisk317.mipush.common.ACTION_PREF_CHANGED
-import io.github.magisk317.uikit.theme.spacing
 import io.github.magisk317.mipush.main.viewmodel.SettingsViewModel
-import io.github.magisk317.mipush.manager.preferences.RuntimePreferenceWriteOutcome
 import io.github.magisk317.mipush.manager.R
+import io.github.magisk317.mipush.manager.preferences.RuntimePreferenceWriteOutcome
 import io.github.magisk317.uikit.common.AppSnackbarDuration
 import io.github.magisk317.uikit.common.AppSnackbarHostState
 import io.github.magisk317.uikit.preference.SectionCard
-import io.github.magisk317.uikit.preference.StateSwitchItem as SettingsSwitchItem
 import io.github.magisk317.uikit.surface.SectionColumn
-import kotlinx.coroutines.Job
 import io.github.magisk317.uikit.theme.UiKitStyle
 import io.github.magisk317.uikit.theme.currentUiKitStyle
-import java.util.Locale
+import io.github.magisk317.uikit.theme.spacing
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.AppSettings
+import top.yukonga.miuix.kmp.icon.symbol.Notifications
+import top.yukonga.miuix.kmp.icon.symbol.NotificationsStatusBar
+import top.yukonga.miuix.kmp.icon.symbol.SystemPersonalization
+import java.util.Locale
+import io.github.magisk317.uikit.preference.StateSwitchItem as SettingsSwitchItem
 
 @Composable
 fun StatusBarIconSettingsPage(
@@ -135,6 +145,48 @@ private fun StatusBarIconSettingsBody(
     onThirdPartyToggle: (Boolean) -> Unit,
     onSystemAppToggle: (Boolean) -> Unit,
 ) {
+    val miuix = currentUiKitStyle() == UiKitStyle.Miuix
+    val bottomInset = if (miuix) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp
+    val items: @Composable () -> Unit = {
+        SettingsSwitchItem(
+            title = managedTitle,
+            summary = stringResource(if (miuix) R.string.pref_color_status_bar_icon_mipush_summary_miuix else R.string.pref_color_status_bar_icon_mipush_summary),
+            miuixIcon = MiuixIcons.Symbol.NotificationsStatusBar,
+            checked = monochromeStatusBarIcon,
+            onCheckedChange = onManagedToggle,
+        )
+
+        // The monochrome master switch owns everything below it: with it off the module
+        // leaves both surfaces to MIUI's native rendering, so the sub-options have no
+        // effect and are not offered. Stored values are kept for when it returns.
+        if (monochromeStatusBarIcon) {
+            SettingsSwitchItem(
+                title = shadeTitle,
+                summary = stringResource(if (miuix) R.string.pref_monochrome_shade_icon_summary_miuix else R.string.pref_monochrome_shade_icon_summary),
+                miuixIcon = MiuixIcons.Symbol.Notifications,
+                checked = monochromeShadeIcon,
+                onCheckedChange = onShadeToggle,
+            )
+
+            // Category scopes: an icon-pack substitution only happens inside the
+            // monochrome takeover, and only for apps the pack actually covers.
+            SettingsSwitchItem(
+                title = thirdPartyTitle,
+                summary = stringResource(if (miuix) R.string.pref_icon_pack_third_party_summary_miuix else R.string.pref_icon_pack_third_party_summary),
+                miuixIcon = MiuixIcons.Symbol.AppSettings,
+                checked = thirdPartyIconPack,
+                onCheckedChange = onThirdPartyToggle,
+            )
+
+            SettingsSwitchItem(
+                title = systemAppTitle,
+                summary = stringResource(if (miuix) R.string.pref_icon_pack_system_app_summary_miuix else R.string.pref_icon_pack_system_app_summary),
+                miuixIcon = MiuixIcons.Symbol.SystemPersonalization,
+                checked = systemAppIconPack,
+                onCheckedChange = onSystemAppToggle,
+            )
+        }
+    }
     val scrollState = rememberScrollState()
     SectionColumn(
         modifier = Modifier
@@ -143,11 +195,15 @@ private fun StatusBarIconSettingsBody(
             .then(scrollModifier),
         contentPadding = PaddingValues(
             start = MaterialTheme.spacing.medium,
-            top = listPadding.calculateTopPadding() + MaterialTheme.spacing.small,
+            top = listPadding.calculateTopPadding() + if (miuix) 12.dp else MaterialTheme.spacing.small,
             end = MaterialTheme.spacing.medium,
-            bottom = MaterialTheme.spacing.large,
+            bottom = bottomInset + MaterialTheme.spacing.large,
         ),
     ) {
+        if (miuix) {
+            Card(modifier = Modifier.fillMaxWidth()) { items() }
+            return@SectionColumn
+        }
         SectionCard(
             title = stringResource(R.string.pref_color_status_bar_icon_title),
             accordionMode = false,
@@ -160,40 +216,7 @@ private fun StatusBarIconSettingsBody(
                     .padding(bottom = MaterialTheme.spacing.small),
                 verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
             ) {
-                SettingsSwitchItem(
-                    title = managedTitle,
-                    summary = stringResource(R.string.pref_color_status_bar_icon_mipush_summary),
-                    checked = monochromeStatusBarIcon,
-                    onCheckedChange = onManagedToggle,
-                )
-
-                // The monochrome master switch owns everything below it: with it off the module
-                // leaves both surfaces to MIUI's native rendering, so the sub-options have no
-                // effect and are not offered. Stored values are kept for when it returns.
-                if (monochromeStatusBarIcon) {
-                    SettingsSwitchItem(
-                        title = shadeTitle,
-                        summary = stringResource(R.string.pref_monochrome_shade_icon_summary),
-                        checked = monochromeShadeIcon,
-                        onCheckedChange = onShadeToggle,
-                    )
-
-                    // Category scopes: an icon-pack substitution only happens inside the
-                    // monochrome takeover, and only for apps the pack actually covers.
-                    SettingsSwitchItem(
-                        title = thirdPartyTitle,
-                        summary = stringResource(R.string.pref_icon_pack_third_party_summary),
-                        checked = thirdPartyIconPack,
-                        onCheckedChange = onThirdPartyToggle,
-                    )
-
-                    SettingsSwitchItem(
-                        title = systemAppTitle,
-                        summary = stringResource(R.string.pref_icon_pack_system_app_summary),
-                        checked = systemAppIconPack,
-                        onCheckedChange = onSystemAppToggle,
-                    )
-                }
+                items()
             }
         }
     }

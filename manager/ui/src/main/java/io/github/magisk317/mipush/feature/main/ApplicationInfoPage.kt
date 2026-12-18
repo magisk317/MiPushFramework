@@ -4,41 +4,31 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import io.github.magisk317.mipush.common.utils.logW
 import android.os.Bundle
 import android.provider.Settings
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import io.github.magisk317.uikit.surface.AppAlertDialog
-import io.github.magisk317.uikit.surface.AppCard
 import androidx.compose.material3.MaterialTheme
-import io.github.magisk317.uikit.common.AppSnackbarDuration
-import io.github.magisk317.uikit.common.AppSnackbarHostState
-import io.github.magisk317.uikit.common.AppSnackbarHost
-import io.github.magisk317.uikit.surface.DetailSectionCard
-import io.github.magisk317.uikit.surface.PageScaffoldExpressive
-import io.github.magisk317.uikit.surface.PageScaffoldMiuix
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -46,47 +36,43 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.github.magisk317.mipush.manager.application.ManagerApplication
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.magisk317.mipush.common.logging.CompanionLogSupport
+import io.github.magisk317.mipush.common.utils.logW
+import io.github.magisk317.mipush.feature.ui.theme.Theme
+import io.github.magisk317.uikit.surface.navigation.StandalonePage
 import io.github.magisk317.mipush.main.viewmodel.ApplicationInfoViewModel
-import io.github.magisk317.mipush.manager.application.ApplicationReadResult
-import io.github.magisk317.mipush.manager.application.RemoteApplicationDetailSource
 import io.github.magisk317.mipush.manager.R
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import io.github.magisk317.mipush.manager.application.ManagerApplication
+import io.github.magisk317.uikit.common.AppSnackbarDuration
+import io.github.magisk317.uikit.common.AppSnackbarHost
+import io.github.magisk317.uikit.common.AppSnackbarHostState
+import io.github.magisk317.uikit.surface.AppAlertDialog
+import io.github.magisk317.uikit.surface.AppCard
+import io.github.magisk317.uikit.surface.DetailSectionCard
 import io.github.magisk317.uikit.surface.DialogAction
 import io.github.magisk317.uikit.surface.DialogActionRow
 import io.github.magisk317.uikit.surface.DialogActionStyle
+import io.github.magisk317.uikit.surface.PageScaffoldExpressive
+import io.github.magisk317.uikit.surface.PageScaffoldMiuix
 import io.github.magisk317.uikit.surface.SectionColumn
-import io.github.magisk317.mipush.feature.ui.theme.Theme
-import io.github.magisk317.uikit.theme.spacing
-import java.util.Locale
-import org.koin.android.ext.android.inject
-import org.koin.androidx.viewmodel.ext.android.viewModel
-import io.github.magisk317.uikit.theme.applyEdgeToEdge
 import io.github.magisk317.uikit.text.AppText
 import io.github.magisk317.uikit.text.AppTextRole
 import io.github.magisk317.uikit.theme.AppColorRole
 import io.github.magisk317.uikit.theme.UiKitStyle
 import io.github.magisk317.uikit.theme.appColor
+import io.github.magisk317.uikit.theme.applyEdgeToEdge
 import io.github.magisk317.uikit.theme.currentUiKitStyle
-import io.github.magisk317.mipush.common.logging.CompanionLogSupport
+import io.github.magisk317.uikit.theme.spacing
+import kotlinx.coroutines.launch
+import org.koin.compose.viewmodel.koinViewModel
+import java.util.Locale
 
-open class ApplicationInfoPage : ComponentActivity() {
+open class ApplicationInfoPage : AppCompatActivity() {
     companion object : CompanionLogSupport {
         override val logTag = "ApplicationInfoPage"
         const val EXTRA_PACKAGE_NAME: String = "EXTRA_PACKAGE_NAME"
         const val EXTRA_IGNORE_NOT_REGISTERED: String = "EXTRA_IGNORE_NOT_REGISTERED"
-    }
-
-    private val applicationSource: RemoteApplicationDetailSource by inject()
-    private val infoViewModel: ApplicationInfoViewModel by viewModel()
-
-    private lateinit var applicationInfo: ManagerApplication
-    private lateinit var appConfigurationUtils: AppConfigurationUtils
-
-    fun init(applicationInfo: ManagerApplication) {
-        this.applicationInfo = applicationInfo
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -98,78 +84,73 @@ open class ApplicationInfoPage : ComponentActivity() {
             return
         }
         val ignoreNotRegistered = intent.getBooleanExtra(EXTRA_IGNORE_NOT_REGISTERED, false)
-        lifecycleScope.launch {
-            val app = withContext(Dispatchers.IO) {
-                when (val result = applicationSource.load(packageName, ignoreNotRegistered)) {
-                    is ApplicationReadResult.Available -> result.value
-                    is ApplicationReadResult.Unavailable -> null
+        setContent {
+            Theme {
+                StandalonePage(child = { pkg, back -> RecentEventPage(pkg, back) }) { openRecent ->
+                    ApplicationInfoContent(packageName, ignoreNotRegistered, ::finish, openRecent)
                 }
-            }
-            if (app == null || isFinishing || isDestroyed) {
-                finish()
-                return@launch
-            }
-            init(app)
-            infoViewModel.setApplicationInfo(info = app, ignoreNotRegistered = ignoreNotRegistered)
-            appConfigurationUtils = AppConfigurationUtils(this@ApplicationInfoPage, app)
-            setContent { SettingsApp() }
-        }
-    }
-
-    @Composable
-    fun SettingsApp() {
-        val snackbarHostState = remember { AppSnackbarHostState() }
-
-        Theme {
-            val body: @Composable (PaddingValues, Modifier) -> Unit = { listPadding, scrollModifier ->
-                val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                SectionColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .then(scrollModifier)
-                        .padding(horizontal = MaterialTheme.spacing.medium),
-                    contentPadding = PaddingValues(
-                        top = listPadding.calculateTopPadding() + MaterialTheme.spacing.medium,
-                        bottom = bottomInset + MaterialTheme.spacing.medium,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
-                ) {
-                    SettingsScreen(snackbarHostState)
-                }
-            }
-            when (currentUiKitStyle()) {
-                UiKitStyle.Miuix -> PageScaffoldMiuix(
-                    title = stringResource(R.string.app_detail_title),
-                    onBack = ::finish,
-                    snackbarHost = {
-                        AppSnackbarHost(
-                            hostState = snackbarHostState,
-                            bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp,
-                        )
-                    },
-                    content = body,
-                )
-                UiKitStyle.Expressive -> PageScaffoldExpressive(
-                    title = stringResource(R.string.app_detail_title),
-                    onBack = ::finish,
-                    snackbarHost = {
-                        AppSnackbarHost(
-                            hostState = snackbarHostState,
-                            bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp,
-                        )
-                    },
-                    content = body,
-                )
             }
         }
     }
+}
 
+@Composable
+internal fun ApplicationInfoContent(
+    packageName: String,
+    ignoreNotRegistered: Boolean,
+    onBack: () -> Unit,
+    onOpenRecentEvents: (String) -> Unit,
+    infoViewModel: ApplicationInfoViewModel = koinViewModel(),
+) {
+    val currentInfo by infoViewModel.applicationInfo.collectAsStateWithLifecycle()
+    LaunchedEffect(packageName, ignoreNotRegistered) {
+        if (!infoViewModel.loadApplication(packageName, ignoreNotRegistered)) onBack()
+    }
+    val snackbarHostState = remember { AppSnackbarHostState() }
+    val body: @Composable (PaddingValues, Modifier) -> Unit = { listPadding, scrollModifier ->
+        val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        SectionColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .then(scrollModifier)
+                .padding(horizontal = MaterialTheme.spacing.medium),
+            contentPadding = PaddingValues(
+                top = listPadding.calculateTopPadding() + MaterialTheme.spacing.medium,
+                bottom = bottomInset + MaterialTheme.spacing.medium,
+            ),
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
+        ) {
+            currentInfo?.let { app ->
+                val context = LocalContext.current
+                val utils = remember(context, app.packageName) { AppConfigurationUtils(context, app) }
+                ApplicationInfoSections(app, infoViewModel, utils, onOpenRecentEvents).SettingsScreen(snackbarHostState)
+            }
+        }
+    }
+    val title = stringResource(R.string.app_detail_title)
+    val snackbar: @Composable () -> Unit = {
+        AppSnackbarHost(
+            hostState = snackbarHostState,
+            bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp,
+        )
+    }
+    when (currentUiKitStyle()) {
+        UiKitStyle.Miuix -> PageScaffoldMiuix(title = title, onBack = onBack, snackbarHost = snackbar, content = body)
+        UiKitStyle.Expressive -> PageScaffoldExpressive(title = title, onBack = onBack, snackbarHost = snackbar, content = body)
+    }
+}
+
+private class ApplicationInfoSections(
+    private val info: ManagerApplication,
+    private val infoViewModel: ApplicationInfoViewModel,
+    private val appConfigurationUtils: AppConfigurationUtils,
+    private val onOpenRecentEvents: (String) -> Unit,
+) {
     @Composable
     fun SettingsScreen(snackbarHostState: AppSnackbarHostState) {
-        val currentInfo by infoViewModel.applicationInfo.collectAsStateWithLifecycle()
         val context = LocalContext.current
-        ApplicationIdentityCard(info = currentInfo ?: applicationInfo)
+        ApplicationIdentityCard(info = info)
         RegistrationPolicyCard(snackbarHostState)
         NotificationBehaviorSection(snackbarHostState)
         IslandDisplaySection(snackbarHostState)
@@ -204,7 +185,7 @@ open class ApplicationInfoPage : ComponentActivity() {
     }
 
     private fun openSystemAppInfo(context: Context) {
-        val uri = Uri.fromParts("package", applicationInfo.packageName, null)
+        val uri = Uri.fromParts("package", info.packageName, null)
         // The details screen is a Settings activity, which an OEM build can filter out.
         runCatching {
             context.startActivity(
@@ -219,9 +200,7 @@ open class ApplicationInfoPage : ComponentActivity() {
 
     @Composable
     private fun AdvancedSection(snackbarHostState: AppSnackbarHostState) {
-        val currentInfo by infoViewModel.applicationInfo.collectAsStateWithLifecycle()
         val busy by infoViewModel.registrationBusy.collectAsStateWithLifecycle()
-        val info = currentInfo ?: applicationInfo
         val scope = rememberCoroutineScope()
         var expanded by rememberSaveable { mutableStateOf(false) }
         ApplicationDetailAdvancedCard(expanded = expanded, onToggle = { expanded = !expanded }) {
@@ -240,7 +219,9 @@ open class ApplicationInfoPage : ComponentActivity() {
             ApplicationDetailActionRow(
                 title = stringResource(R.string.recent_activity_view),
                 summary = stringResource(R.string.app_detail_recent_activity_summary),
-                onClick = appConfigurationUtils::gotoRecentEventsPage,
+                onClick = {
+                    onOpenRecentEvents(info.packageName)
+                },
             )
             RegistrationGuidance(info)
         }
@@ -272,9 +253,7 @@ open class ApplicationInfoPage : ComponentActivity() {
 
     @Composable
     private fun RegistrationPolicyCard(snackbarHostState: AppSnackbarHostState) {
-        val currentInfo by infoViewModel.applicationInfo.collectAsStateWithLifecycle()
         val busy by infoViewModel.registrationBusy.collectAsStateWithLifecycle()
-        val info = currentInfo ?: applicationInfo
         val scope = rememberCoroutineScope()
         var showDenyDialog by remember { mutableStateOf(false) }
         fun runAction(action: suspend () -> String) {
@@ -340,9 +319,7 @@ open class ApplicationInfoPage : ComponentActivity() {
     private fun NotificationBehaviorSection(snackbarHostState: AppSnackbarHostState) {
         val showSwitchFeedback = rememberSwitchFeedback(snackbarHostState)
         val scope = rememberCoroutineScope()
-        val currentInfo by infoViewModel.applicationInfo.collectAsStateWithLifecycle()
         val busy by infoViewModel.registrationBusy.collectAsStateWithLifecycle()
-        val info = currentInfo ?: applicationInfo
         val enabled = !info.blocked && info.type != ManagerApplication.Type.DENY && !busy
         DetailSectionCard(title = stringResource(R.string.app_detail_notification_behavior)) {
             val suppressTitle = stringResource(R.string.app_detail_suppress_when_disabled)
@@ -384,10 +361,9 @@ open class ApplicationInfoPage : ComponentActivity() {
     private fun IslandDisplaySection(snackbarHostState: AppSnackbarHostState) {
         val showSwitchFeedback = rememberSwitchFeedback(snackbarHostState)
         val scope = rememberCoroutineScope()
+        val context = LocalContext.current
         val nativeLiveUpdateFailedMessage = stringResource(R.string.app_detail_native_live_update_failed)
-        val currentInfo by infoViewModel.applicationInfo.collectAsStateWithLifecycle()
         val busy by infoViewModel.registrationBusy.collectAsStateWithLifecycle()
-        val info = currentInfo ?: applicationInfo
         val blocked = info.blocked || info.type == ManagerApplication.Type.DENY
         val islandEnabled = info.islandEnabled
         val islandFocusNotification = info.islandFocusNotification
@@ -429,7 +405,7 @@ open class ApplicationInfoPage : ComponentActivity() {
                 showDivider = false,
             ) { enabled ->
                 infoViewModel.updateNativeLiveUpdateEnabled(
-                    context = this@ApplicationInfoPage,
+                    context = context,
                     enabled = enabled,
                 ) { success ->
                     if (success) {
@@ -614,6 +590,11 @@ open class ApplicationInfoPage : ComponentActivity() {
                                         ),
                                         DialogAction(
                                             label = stringResource(R.string.notification_channels_copy_id),
+                                            style = if (currentUiKitStyle() == UiKitStyle.Miuix) {
+                                                DialogActionStyle.Secondary
+                                            } else {
+                                                DialogActionStyle.Primary
+                                            },
                                             onClick = {
                                                 appConfigurationUtils.copyToClipboard(channel)
                                                 shouldShowDialog = false

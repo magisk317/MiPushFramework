@@ -1,26 +1,16 @@
 package io.github.magisk317.mipush.feature.main.subpage
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import io.github.magisk317.uikit.surface.AppHorizontalDivider
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
-import io.github.magisk317.uikit.common.AppSnackbar
-import io.github.magisk317.uikit.common.AppSnackbarData
-import io.github.magisk317.uikit.common.AppSnackbarDuration
-import io.github.magisk317.uikit.common.AppSnackbarHostState
-import io.github.magisk317.uikit.common.AppSnackbarResult
-import io.github.magisk317.uikit.surface.swipeRevealSurface
-import io.github.magisk317.uikit.surface.AppSwipeToDismissBox
-import io.github.magisk317.uikit.surface.AppSwipeToDismissValue
-import io.github.magisk317.uikit.surface.rememberAppSwipeToDismissState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,28 +26,38 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import io.github.magisk317.xposed.logging.XLog
-import io.github.magisk317.mipush.manager.R
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import io.github.magisk317.mipush.common.Constants
-import io.github.magisk317.mipush.manager.application.ManagerEventResult
-import io.github.magisk317.uikit.surface.AppIconImage
 import io.github.magisk317.mipush.feature.ui.component.RefreshableLazyColumn
+import io.github.magisk317.mipush.main.viewmodel.EventListViewModel
+import io.github.magisk317.mipush.manager.R
+import io.github.magisk317.mipush.manager.application.ManagerEventResult
+import io.github.magisk317.mipush.manager.remote.RuntimeReadUnavailableException
+import io.github.magisk317.uikit.common.AppSnackbar
+import io.github.magisk317.uikit.common.AppSnackbarData
+import io.github.magisk317.uikit.common.AppSnackbarDuration
+import io.github.magisk317.uikit.common.AppSnackbarHostState
+import io.github.magisk317.uikit.common.AppSnackbarResult
+import io.github.magisk317.uikit.scroll.ScrollChromeState
+import io.github.magisk317.uikit.surface.AppHorizontalDivider
+import io.github.magisk317.uikit.surface.AppIconImage
+import io.github.magisk317.uikit.surface.AppSwipeToDismissBox
+import io.github.magisk317.uikit.surface.AppSwipeToDismissValue
 import io.github.magisk317.uikit.surface.InfoPill
 import io.github.magisk317.uikit.surface.WorkspaceListItem
-import io.github.magisk317.uikit.scroll.ScrollChromeState
-import io.github.magisk317.uikit.theme.spacing
-import java.time.Instant
-import java.time.ZoneId
-import io.github.magisk317.mipush.main.viewmodel.EventListViewModel
-import io.github.magisk317.mipush.manager.remote.RuntimeReadUnavailableException
+import io.github.magisk317.uikit.surface.rememberAppSwipeToDismissState
+import io.github.magisk317.uikit.surface.swipeRevealSurface
 import io.github.magisk317.uikit.text.AppText
 import io.github.magisk317.uikit.text.AppTextRole
 import io.github.magisk317.uikit.theme.AppColorRole
+import io.github.magisk317.uikit.theme.UiKitStyle
 import io.github.magisk317.uikit.theme.appColor
+import io.github.magisk317.uikit.theme.currentUiKitStyle
+import io.github.magisk317.uikit.theme.spacing
+import io.github.magisk317.xposed.logging.XLog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 fun EventInfoForDisplay.composeKey(): String {
     if (id > 0L) return "id:$id"
@@ -256,9 +256,8 @@ internal fun EventList(
         }
     }
 
-     val isMiuixRows = io.github.magisk317.uikit.theme.currentUiKitStyle() ==
-        io.github.magisk317.uikit.theme.UiKitStyle.Miuix
-   RefreshableLazyColumn(
+    val isMiuixRows = currentUiKitStyle() == UiKitStyle.Miuix
+    RefreshableLazyColumn(
         doRefresh,
         isNeedMore,
         doLoadMore,
@@ -279,19 +278,14 @@ internal fun EventList(
                 if (initialLoadFailed) {
                     EventLoadFailedState(modifier = Modifier.fillMaxWidth())
                 } else {
-                    EmptyEventState(modifier = Modifier.fillMaxWidth())
+                    EmptyEventState(modifier = Modifier.fillMaxWidth(), searching = query.isNotBlank())
                 }
             }
         } else {
             items(filteredItems, key = { it.composeKey() }) {
                 if (isMiuixRows) {
-                    // Match the application-list rhythm: gapped 16dp-radius cards instead of
-                    // full-bleed rows + dividers (the swipe backdrop inherits the same inset).
-                    Box(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 6.dp),
-                    ) {
+                    // Keep the swipe backdrop inside the card's insets.
+                    Box(modifier = MiuixEventRowPadding) {
                         SwipeToDeleteEventItem(
                             item = it,
                             onDelete = ::deleteEventWithUndo,
@@ -385,6 +379,11 @@ private fun EventItem(
         "$appName · ${item.channel}"
     } else {
         appName
+    }
+    if (currentUiKitStyle() == UiKitStyle.Miuix) {
+        val source = if (titleText == appName) item.channel else metaLine
+        MiuixEventItem(item, source, disabled, denied) { onClick(item) }
+        return
     }
     val containerColor = appColor(AppColorRole.SurfaceContainerLow)
 

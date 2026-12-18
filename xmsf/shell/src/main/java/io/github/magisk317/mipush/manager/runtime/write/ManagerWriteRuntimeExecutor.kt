@@ -69,9 +69,6 @@ class ManagerWriteRuntimeExecutor(
     private val idempotencyStore: ManagerWriteIdempotencyStore = ManagerWriteIdempotencyStore(),
 ) {
 
-    private companion object {
-        const val ICON_LIBRARY_PAGE_SIZE = 200
-    }
     constructor(context: Context) : this(
         context = context,
         preferenceRepository = AppDependencies.get(context),
@@ -149,16 +146,7 @@ class ManagerWriteRuntimeExecutor(
         val durationMs = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0L)
         val statusOk = result.status == ManagerProtocol.WRITE_STATUS_SUCCESS ||
             result.status == ManagerProtocol.WRITE_STATUS_DUPLICATE
-        // Manager probes are control-plane operations, not message-delivery failures. A missing
-        // Zygisk spoof-package list is a design-time state (feature not enabled); counting it as
-        // error inflated the service error rate and pinned the daily report to "attention".
-        val resultToken = when {
-            result.details == "zygisk_packages_unavailable" -> "skip"
-            result.status == ManagerProtocol.WRITE_STATUS_SUCCESS -> "ok"
-            result.status == ManagerProtocol.WRITE_STATUS_DUPLICATE -> "skip"
-            result.status == ManagerProtocol.WRITE_STATUS_UNSUPPORTED -> "skip"
-            else -> "error"
-        }
+        val resultToken = managerWriteResultToken(result.status, result.details)
         MagiskOtel.event(
             name = "push.manager",
             attributes = mapOf(
@@ -275,7 +263,7 @@ class ManagerWriteRuntimeExecutor(
         runCatching {
             val offset = request.intArgument.coerceAtLeast(0)
             val configurations = Global.iconConfigurations()
-            val entries = configurations.libraryPage(context, offset, ICON_LIBRARY_PAGE_SIZE)
+            val entries = configurations.libraryPage(context, offset, ManagerProtocol.ICON_LIBRARY_PAGE_SIZE)
             val encoded = configurations.encodeLibraryPage(entries)
             logI("IconConfigurations: libraryPage reply offset=$offset page=${entries.size} payloadLen=${encoded.length} head=${encoded.take(120)}")
             "${ManagerProtocol.WRITE_DETAIL_ICON_LIBRARY_PAGE_OK}|$encoded"
@@ -354,7 +342,7 @@ class ManagerWriteRuntimeExecutor(
                 requestedUserId = runtimeUserId,
             )
         }
-        if (!changed) return failed(request.requestId, "application_not_found")
+        if (!changed) return failed(request.requestId, "application_no_change")
         context.sendBroadcast(
             Intent(ACTION_PREF_CHANGED)
                 .putExtra(ACTION_PREF_CHANGED_PACKAGE, packageName)
@@ -888,6 +876,18 @@ class ManagerWriteRuntimeExecutor(
         status = ManagerProtocol.WRITE_STATUS_FAILED,
         details = details,
     )
+}
+
+// Manager probes and idempotent no-ops are control-plane outcomes, not message-delivery
+// failures. Counting them as error inflated the service error rate and pinned daily reports
+// to "attention" without any actionable regression.
+internal fun managerWriteResultToken(status: String, details: String): String = when {
+    details == "zygisk_packages_unavailable" -> "skip"
+    details == "application_no_change" -> "skip"
+    status == ManagerProtocol.WRITE_STATUS_SUCCESS -> "ok"
+    status == ManagerProtocol.WRITE_STATUS_DUPLICATE -> "skip"
+    status == ManagerProtocol.WRITE_STATUS_UNSUPPORTED -> "skip"
+    else -> "error"
 }
 
 internal suspend fun resolveRootAccess(

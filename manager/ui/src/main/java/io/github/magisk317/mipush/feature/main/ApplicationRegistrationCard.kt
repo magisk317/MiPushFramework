@@ -17,14 +17,17 @@ import io.github.magisk317.mipush.manager.R
 import io.github.magisk317.mipush.manager.application.ManagerApplication
 import io.github.magisk317.uikit.preference.SettingsChoiceRow
 import io.github.magisk317.uikit.surface.AppCircularProgressIndicator
-import io.github.magisk317.uikit.surface.DetailSectionCard
 import io.github.magisk317.uikit.surface.AppPrimaryButton
 import io.github.magisk317.uikit.surface.AppTextButton
+import io.github.magisk317.uikit.surface.DetailSectionCard
 import io.github.magisk317.uikit.text.AppText
 import io.github.magisk317.uikit.text.AppTextRole
 import io.github.magisk317.uikit.theme.AppColorRole
+import io.github.magisk317.uikit.theme.UiKitStyle
 import io.github.magisk317.uikit.theme.appColor
+import io.github.magisk317.uikit.theme.currentUiKitStyle
 import io.github.magisk317.uikit.theme.spacing
+import top.yukonga.miuix.kmp.basic.Card
 
 @Composable
 internal fun ApplicationRegistrationCard(
@@ -34,17 +37,29 @@ internal fun ApplicationRegistrationCard(
     onApprove: () -> Unit,
 ) {
     val selected = if (info.blocked) ManagerApplication.Type.DENY else info.type
-    DetailSectionCard(title = stringResource(R.string.app_detail_registration_policy)) {
+    val miuix = currentUiKitStyle() == UiKitStyle.Miuix
+    val title = stringResource(R.string.app_detail_registration_policy)
+    val hint = stringResource(
+        when (selected) {
+            ManagerApplication.Type.ASK -> R.string.app_detail_policy_ask_hint
+            ManagerApplication.Type.DENY -> R.string.app_detail_policy_deny_hint
+            else -> R.string.app_detail_policy_auto_hint
+        },
+    )
+    val content: @Composable () -> Unit = {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(vertical = MaterialTheme.spacing.medium),
+            modifier = Modifier.fillMaxWidth().padding(
+                top = if (miuix) 0.dp else MaterialTheme.spacing.medium,
+                bottom = if (miuix && !busy && !info.registrationPending && selected != ManagerApplication.Type.DENY) 0.dp else MaterialTheme.spacing.medium,
+            ),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
         ) {
             // DetailSectionCard content is unpadded: choice rows carry their own
             // 16dp internal inset (miuix BasicComponent / material ListItem), so the
             // plain children below pad individually to share that same left edge.
             SettingsChoiceRow(
-                title = stringResource(R.string.app_detail_registration_policy),
-                summary = stringResource(
+                title = title,
+                summary = if (miuix) hint else stringResource(
                     when (selected) {
                         ManagerApplication.Type.ASK -> R.string.app_detail_registration_ask
                         ManagerApplication.Type.DENY -> R.string.app_detail_registration_deny
@@ -74,18 +89,14 @@ internal fun ApplicationRegistrationCard(
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth(),
             )
-            AppText(
-                text = stringResource(
-                    when (selected) {
-                        ManagerApplication.Type.ASK -> R.string.app_detail_policy_ask_hint
-                        ManagerApplication.Type.DENY -> R.string.app_detail_policy_deny_hint
-                        else -> R.string.app_detail_policy_auto_hint
-                    },
-                ),
-                role = AppTextRole.BodySmall,
-                color = appColor(AppColorRole.OnSurfaceVariant),
-                modifier = Modifier.padding(horizontal = MaterialTheme.spacing.large),
-            )
+            if (!miuix) {
+                AppText(
+                    text = hint,
+                    role = AppTextRole.BodySmall,
+                    color = appColor(AppColorRole.OnSurfaceVariant),
+                    modifier = Modifier.padding(horizontal = MaterialTheme.spacing.large),
+                )
+            }
             if (busy) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -132,5 +143,10 @@ internal fun ApplicationRegistrationCard(
                 )
             }
         }
+    }
+    if (miuix) {
+        Card(Modifier.fillMaxWidth()) { content() }
+    } else {
+        DetailSectionCard(title = title) { content() }
     }
 }

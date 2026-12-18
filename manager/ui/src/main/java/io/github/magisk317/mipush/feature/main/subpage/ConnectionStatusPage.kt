@@ -2,8 +2,8 @@ package io.github.magisk317.mipush.feature.main.subpage
 
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,8 +11,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -20,13 +23,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
-import io.github.magisk317.uikit.surface.AppIcon
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,23 +41,30 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import io.github.magisk317.mipush.manager.application.ManagerConnectionSnapshot
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.magisk317.mipush.feature.ui.theme.Theme
-import io.github.magisk317.uikit.theme.spacing
+import io.github.magisk317.uikit.surface.navigation.StandalonePage
 import io.github.magisk317.mipush.main.viewmodel.ConnectionStatusViewModel
 import io.github.magisk317.mipush.main.viewmodel.ReconnectFeedback
 import io.github.magisk317.mipush.manager.R
+import io.github.magisk317.mipush.manager.application.ManagerConnectionSnapshot
+import io.github.magisk317.mipush.common.BuildConfig
+import io.github.magisk317.mipush.manager.connection.SystemUiHookLiveness
+import io.github.magisk317.mipush.manager.connection.classifySystemUiHook
+import io.github.magisk317.mipush.manager.connection.systemUiHookCommitIsStale
+import io.github.magisk317.uikit.surface.AppIcon
 import io.github.magisk317.uikit.surface.DetailSectionCard
-import io.github.magisk317.uikit.surface.WorkspaceListItem
 import io.github.magisk317.uikit.surface.SectionColumn
-import org.koin.androidx.viewmodel.ext.android.viewModel
-import io.github.magisk317.uikit.theme.applyEdgeToEdge
-import io.github.magisk317.uikit.theme.UiKitStyle
-import io.github.magisk317.uikit.theme.currentUiKitStyle
+import io.github.magisk317.uikit.surface.WorkspaceListItem
 import io.github.magisk317.uikit.text.AppText
 import io.github.magisk317.uikit.text.AppTextRole
 import io.github.magisk317.uikit.theme.AppColorRole
+import io.github.magisk317.uikit.theme.UiKitStyle
 import io.github.magisk317.uikit.theme.appColor
+import io.github.magisk317.uikit.theme.applyEdgeToEdge
+import io.github.magisk317.uikit.theme.currentUiKitStyle
+import io.github.magisk317.uikit.theme.spacing
+import org.koin.androidx.viewmodel.ext.android.viewModel
 
 private val ConnectedIndicatorColor = Color(0xFF4CAF50)
 private val ConnectingIndicatorColor = Color(0xFFFFC107)
@@ -64,18 +77,20 @@ internal fun connectionStatusIndicatorColor(state: String?): Color = when (state
     else -> Color.Gray
 }
 
-open class ConnectionStatusPage : ComponentActivity() {
+open class ConnectionStatusPage : AppCompatActivity() {
     private val viewModel: ConnectionStatusViewModel by viewModel()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         applyEdgeToEdge(this)
         setContent {
-            Theme() {
-                ConnectionStatusContent(
-                    viewModel = viewModel,
-                    onBack = { finish() },
-                )
+            Theme {
+                StandalonePage {
+                    ConnectionStatusContent(
+                        viewModel = viewModel,
+                        onBack = { finish() },
+                    )
+                }
             }
         }
     }
@@ -107,6 +122,18 @@ fun ConnectionStatusContent(
     DisposableEffect(Unit) {
         onDispose { viewModel.stopAutoRefresh() }
     }
+    LaunchedEffect(viewModel) {
+        viewModel.systemUiRestartFeedback.collect { feedback ->
+            val message = when (feedback) {
+                ConnectionStatusViewModel.SystemUiRestartFeedback.RESTARTED ->
+                    R.string.connection_status_systemui_restart_requested
+
+                ConnectionStatusViewModel.SystemUiRestartFeedback.FAILED ->
+                    R.string.connection_status_systemui_restart_failed
+            }
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
 
     val body: @Composable (PaddingValues, Modifier) -> Unit = { listPadding, scrollModifier ->
         ConnectionStatusBody(
@@ -114,6 +141,7 @@ fun ConnectionStatusContent(
             scrollModifier = scrollModifier,
             snapshot = snapshot,
             currentTimeMs = currentTimeMs,
+            viewModel = viewModel,
         )
     }
     when (currentUiKitStyle()) {
@@ -143,7 +171,10 @@ private fun ConnectionStatusBody(
     scrollModifier: Modifier,
     snapshot: ManagerConnectionSnapshot?,
     currentTimeMs: Long,
+    viewModel: ConnectionStatusViewModel,
 ) {
+    val miuix = currentUiKitStyle() == UiKitStyle.Miuix
+    val bottomInset = if (miuix) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp
     SectionColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -151,11 +182,11 @@ private fun ConnectionStatusBody(
             .then(scrollModifier),
         contentPadding = PaddingValues(
             start = MaterialTheme.spacing.medium,
-            top = listPadding.calculateTopPadding() + MaterialTheme.spacing.small,
+            top = listPadding.calculateTopPadding() + if (miuix) 12.dp else MaterialTheme.spacing.small,
             end = MaterialTheme.spacing.medium,
-            bottom = MaterialTheme.spacing.large,
+            bottom = bottomInset + MaterialTheme.spacing.large,
         ),
-        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
+        verticalArrangement = Arrangement.spacedBy(if (miuix) 6.dp else MaterialTheme.spacing.medium),
     ) {
         val data = snapshot
         if (data == null) {
@@ -166,8 +197,8 @@ private fun ConnectionStatusBody(
                 modifier = Modifier.padding(top = MaterialTheme.spacing.large),
             )
         } else {
-            ConnectionStateHeader(data)
-            ModuleHookSection(data)
+            if (!miuix) ConnectionStateHeader(data)
+            ModuleHookSection(data, viewModel, currentTimeMs)
             XmppServerEditor { uiState, onEditHost ->
                 ServerSection(
                     data = data,
@@ -187,6 +218,13 @@ private fun ConnectionStatusBody(
 
 @Composable
 private fun ConnectionStateHeader(data: ManagerConnectionSnapshot) {
+    val stateLabel = when (data.connectionState) {
+        "Connected" -> stringResource(R.string.connection_status_state_connected)
+        "Connecting" -> stringResource(R.string.connection_status_state_connecting)
+        "Disconnected" -> stringResource(R.string.connection_status_state_disconnected)
+        else -> stringResource(R.string.connection_status_unknown)
+    }
+    val session = stringResource(R.string.connection_status_session_count, data.connectionSessionCount)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -201,12 +239,6 @@ private fun ConnectionStateHeader(data: ManagerConnectionSnapshot) {
                 .clip(CircleShape)
                 .background(indicatorColor)
         )
-        val stateLabel = when (data.connectionState) {
-            "Connected" -> stringResource(R.string.connection_status_state_connected)
-            "Connecting" -> stringResource(R.string.connection_status_state_connecting)
-            "Disconnected" -> stringResource(R.string.connection_status_state_disconnected)
-            else -> stringResource(R.string.connection_status_unknown)
-        }
         Column {
             AppText(
                 text = stateLabel,
@@ -215,7 +247,7 @@ private fun ConnectionStateHeader(data: ManagerConnectionSnapshot) {
                 color = appColor(AppColorRole.OnSurface),
             )
             AppText(
-                text = stringResource(R.string.connection_status_session_count, data.connectionSessionCount),
+                text = session,
                 role = AppTextRole.BodySmall,
                 color = appColor(AppColorRole.OnSurfaceVariant),
             )
@@ -229,21 +261,142 @@ private fun ConnectionStateHeader(data: ManagerConnectionSnapshot) {
  * diagnostics rather than on the home card.
  */
 @Composable
-private fun ModuleHookSection(data: ManagerConnectionSnapshot) {
+private fun ModuleHookSection(
+    data: ManagerConnectionSnapshot,
+    viewModel: ConnectionStatusViewModel,
+    currentTimeMs: Long,
+) {
     val active = stringResource(R.string.connection_status_module_hooked)
     val inactive = stringResource(R.string.connection_status_module_not_hooked)
-    DetailSectionCard(title = stringResource(R.string.connection_status_section_module)) {
+    val miuix = currentUiKitStyle() == UiKitStyle.Miuix
+    var showRestartDialog by remember { mutableStateOf(false) }
+    DetailSectionCard(
+        title = stringResource(if (miuix) R.string.connection_status_section_miuix else R.string.connection_status_section_module),
+    ) {
+        if (miuix) {
+            MiuixConnectionRow(
+                label = stringResource(R.string.connection_status_session),
+                value = stringResource(data.connectionState.statusBadgeLabel()),
+                summary = stringResource(R.string.connection_status_session_count, data.connectionSessionCount),
+                onClick = null,
+            )
+        }
         InfoRow(
             label = stringResource(R.string.connection_status_module_notification_hook),
             value = if (data.moduleHooked) active else inactive,
-            summary = stringResource(R.string.connection_status_module_notification_hook_summary),
+            summary = stringResource(
+                if (miuix) R.string.connection_status_module_notification_hook_summary_miuix
+                else R.string.connection_status_module_notification_hook_summary,
+            ),
         )
         InfoRow(
             label = stringResource(R.string.connection_status_module_identity_hook),
             value = if (data.identityHooked) active else inactive,
-            summary = stringResource(R.string.connection_status_module_identity_hook_summary),
+            summary = stringResource(
+                if (miuix) R.string.connection_status_module_identity_hook_summary_miuix
+                else R.string.connection_status_module_identity_hook_summary,
+            ),
+        )
+        SystemUiHookRow(
+            data = data,
+            currentTimeMs = currentTimeMs,
+            onRestart = { showRestartDialog = true },
         )
     }
+    if (showRestartDialog) {
+        AlertDialog(
+            onDismissRequest = { showRestartDialog = false },
+            title = {
+                AppText(
+                    text = stringResource(R.string.connection_status_systemui_restart_dialog_title),
+                    role = AppTextRole.Subtitle,
+                    color = appColor(AppColorRole.OnSurface),
+                )
+            },
+            text = {
+                AppText(
+                    text = stringResource(R.string.connection_status_systemui_restart_dialog_text),
+                    role = AppTextRole.Body,
+                    color = appColor(AppColorRole.OnSurfaceVariant),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showRestartDialog = false
+                        viewModel.restartSystemUi()
+                    },
+                ) {
+                    AppText(
+                        text = stringResource(R.string.connection_status_systemui_restart_dialog_confirm),
+                        role = AppTextRole.Body,
+                        color = appColor(AppColorRole.OnSurface),
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRestartDialog = false }) {
+                    AppText(
+                        text = stringResource(R.string.connection_status_systemui_restart_dialog_cancel),
+                        role = AppTextRole.Body,
+                        color = appColor(AppColorRole.OnSurfaceVariant),
+                    )
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun SystemUiHookRow(
+    data: ManagerConnectionSnapshot,
+    currentTimeMs: Long,
+    onRestart: () -> Unit,
+) {
+    val liveness = classifySystemUiHook(data.systemUiHookSeenAtMs, currentTimeMs)
+    val commitStale = systemUiHookCommitIsStale(data.systemUiHookGitCommit, BuildConfig.GIT_COMMIT)
+    val value = when {
+        liveness == SystemUiHookLiveness.NEVER ->
+            stringResource(R.string.connection_status_systemui_hook_never)
+
+        liveness == SystemUiHookLiveness.STALE || commitStale ->
+            stringResource(R.string.connection_status_systemui_hook_stale)
+
+        else -> stringResource(R.string.connection_status_systemui_hook_live)
+    }
+    val ageSeconds = if (data.systemUiHookSeenAtMs > 0L) {
+        ((currentTimeMs - data.systemUiHookSeenAtMs) / 1000L).coerceAtLeast(0L)
+    } else {
+        0L
+    }
+    val summary = when {
+        liveness == SystemUiHookLiveness.NEVER ->
+            stringResource(R.string.connection_status_systemui_hook_summary_never)
+
+        commitStale -> stringResource(
+            R.string.connection_status_systemui_hook_summary_commit_stale,
+            data.systemUiHookGitCommit,
+        )
+
+        liveness == SystemUiHookLiveness.STALE -> stringResource(
+            R.string.connection_status_systemui_hook_summary_stale,
+            ageSeconds,
+            data.systemUiHookPid,
+        )
+
+        else -> stringResource(
+            R.string.connection_status_systemui_hook_summary_live,
+            ageSeconds,
+            data.systemUiHookPid,
+            data.systemUiHookGitCommit,
+        )
+    }
+    InfoRow(
+        label = stringResource(R.string.connection_status_systemui_hook),
+        value = value,
+        summary = summary,
+        onClick = if (liveness == SystemUiHookLiveness.LIVE && !commitStale) null else onRestart,
+    )
 }
 
 @Composable
@@ -482,6 +635,10 @@ private fun InfoRow(
     summary: String,
     onClick: (() -> Unit)? = null,
 ) {
+    if (currentUiKitStyle() == UiKitStyle.Miuix) {
+        MiuixConnectionRow(label, value, summary, onClick)
+        return
+    }
     WorkspaceListItem(
         supportingContent = {
             AppText(
