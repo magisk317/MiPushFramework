@@ -8,7 +8,7 @@ inputs:
   ref:
     description: magisk-ci-toolkit commit SHA to fetch
     required: false
-    default: 'a4820b5b33401851a24edaa8350aac645df31e9c'
+    default: 'b1574dfde65ec6faa9a70ac97fb7933e87e1c53e'
   token:
     description: >-
       Optional GitLab read credential (personal access token or deploy token with

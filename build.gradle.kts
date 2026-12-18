@@ -178,16 +178,19 @@ subprojects {
             "detektPlugins"(catalog.detekt.rules.ktlint)
         }
         tasks.withType<DetektCreateBaselineTask>().configureEach {
-            // detekt CLI whitelists JVM targets and 2.0.0-alpha.6 caps at 26, so the
-            // analysis target must not exceed that ceiling even though we emit Java 27
-            // bytecode. Revisit when detekt ships V27 support.
-            jvmTarget.set(minOf(catalog.versions.javaBytecode.get().toInt(), 26).toString())
+            // detekt derives --jvm-target only from a KotlinJvmCompile task it can
+            // see. Android modules built on AGP's built-in Kotlin expose none, so
+            // the property stays empty and the CLI silently falls back to its own
+            // default target (1.8). Pin the analysis target to the bytecode this
+            // project emits instead of clamping it: the Kotlin that detekt bundles
+            // whitelists JVM targets up to 28.
+            jvmTarget.set(catalog.versions.javaBytecode.get())
             if (blocksNewViolations && hasDetektBaseline) {
                 baseline.set(detektBaselineFile)
             }
         }
         tasks.withType<Detekt>().configureEach {
-            jvmTarget.set(minOf(catalog.versions.javaBytecode.get().toInt(), 26).toString())
+            jvmTarget.set(catalog.versions.javaBytecode.get())
             if (blocksNewViolations && hasDetektBaseline) {
                 baseline.set(detektBaselineFile)
             }
