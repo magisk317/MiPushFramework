@@ -11,6 +11,7 @@ android {
 }
 
 dependencies {
+    compileOnly(project(":common"))
     implementation(project(":core"))
 }
 

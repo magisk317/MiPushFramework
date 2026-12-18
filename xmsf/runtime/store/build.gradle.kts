@@ -8,6 +8,7 @@ kotlin {
     android {
         namespace = "io.github.magisk317.mipush.runtime.store.kmp"
         compileSdk(project.magiskCompileSdk())
+        buildToolsVersion = libs.versions.buildTools.get()
         minSdk = libs.versions.minSdk.get().toInt()
         withHostTest {
         }
