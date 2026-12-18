@@ -32,13 +32,16 @@ object LegacyNotificationIdentityMigration {
             }
             for (sbn in active) {
                 val notification = sbn ?: continue
-                if (!belongsToUser(notification.userId, currentUserId)) continue
+                // StatusBarNotification.userId is deprecated (API 35); the
+                // public user handle carries the same identifier.
+                val notificationUserId = notification.user?.identifier ?: continue
+                if (!belongsToUser(notificationUserId, currentUserId)) continue
                 if (!isLegacyIdentity(notification.tag)) continue
                 NotificationShellBridge.cancelNotification(
                     packageName,
                     notification.tag,
                     notification.id,
-                    notification.userId,
+                    notificationUserId,
                 )
                 removed++
             }
