@@ -8,7 +8,11 @@ import io.github.magisk317.mipush.platform.support.XMPushUtils
 /** Shell-local channel lookup and stock-compatible provisioning policy. */
 object NotificationChannelResolutionSupport {
     fun getExistsChannelId(context: Context, metaInfo: PushMetaInfo, packageName: String): String {
-        findExistingChannelId(context, metaInfo, packageName)?.let { return it }
+        findExistingChannelId(context, metaInfo, packageName)?.let { existingId ->
+            return runCatching {
+                NotificationChannelManager.ensureChannelSound(context, metaInfo, packageName, existingId)
+            }.getOrDefault(existingId)
+        }
 
         val stockChannelId = NotificationChannelManager.getChannelId(context, metaInfo, packageName)
         NotificationChannelManager.registerChannelIfNeeded(context, metaInfo, packageName)

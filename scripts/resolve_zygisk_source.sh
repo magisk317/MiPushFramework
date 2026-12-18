@@ -9,7 +9,7 @@ default_zygisk_ref=""
 if [[ -f "${ROOT_DIR}/.gitlab-ci.yml" ]]; then
   default_zygisk_ref="$(sed -nE 's/^[[:space:]]*MIPUSH_ZYGISK_REF:[[:space:]]*"([0-9a-fA-F]{40})".*/\1/p' "${ROOT_DIR}/.gitlab-ci.yml" | head -n1)"
 fi
-ZYGISK_REF="${MIPUSH_ZYGISK_REF:-${default_zygisk_ref:-05d7e907bad6bc3eb3df95c2cfc3ea73f43e72e1}}"
+ZYGISK_REF="${MIPUSH_ZYGISK_REF:-${default_zygisk_ref:-815f0f7fb896119feb9983174e25bab040dd23a4}}"
 ZYGISK_REPOSITORY_AUTH="$ZYGISK_REPOSITORY"
 if [[ -n "${CI_JOB_TOKEN:-}" && "$ZYGISK_REPOSITORY" == https://gitlab.com/* ]]; then
   ZYGISK_REPOSITORY_AUTH="${ZYGISK_REPOSITORY/https:\/\//https:\/\/gitlab-ci-token:${CI_JOB_TOKEN}@}"

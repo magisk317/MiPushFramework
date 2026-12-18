@@ -16,16 +16,16 @@ object ChannelNameEnricher {
         channels: List<NotificationChannel>,
         notificationDump: String,
         packageUid: Int? = null,
+        requiredUserId: Int? = null,
     ): List<NotificationChannel> {
         if (channels.isEmpty() || notificationDump.isBlank()) return channels
-        val names = namesForPackage(packageName, notificationDump, packageUid)
+        val names = namesForPackage(packageName, notificationDump, packageUid, requiredUserId)
         if (names.isEmpty()) return channels
 
         return channels.map { channel ->
-            val candidate = resolveName(packageName, channel.id, names).orEmpty()
-            val current = channel.name?.toString().orEmpty()
-            if (shouldPrefer(current, candidate)) {
-                channel.setName(candidate)
+            if (needsEnrichment(channel.name)) {
+                val candidate = resolveName(packageName, channel.id, names)
+                if (candidate != null && !needsEnrichment(candidate)) channel.setName(candidate)
             }
             channel
         }
@@ -53,21 +53,28 @@ object ChannelNameEnricher {
         return best
     }
 
-    internal fun hasEllipsizedNames(channels: List<NotificationChannel>): Boolean =
-        channels.any { looksEllipsized(it.name?.toString().orEmpty()) }
+    fun needsEnrichment(name: CharSequence?): Boolean =
+        name.isNullOrBlank() || looksEllipsized(name.toString())
 
     internal fun namesForPackage(
         packageName: String,
         notificationDump: String,
         packageUid: Int? = null,
+        requiredUserId: Int? = null,
     ): Map<String, String> {
         val scoped = NotificationAppSettingsBlockSelector.select(
             notificationDump = notificationDump,
             packageName = packageName,
             preferredUid = packageUid,
+            requiredUserId = requiredUserId,
         ) ?: return emptyMap()
         val resolved = parseNames(scoped).toMutableMap()
-        val effective = parseEffectiveChannelNames(notificationDump, packageName, packageUid)
+        val effective = parseEffectiveChannelNames(
+            notificationDump,
+            packageName,
+            packageUid,
+            requiredUserId,
+        )
 
         effective.forEach { (effectiveId, effectiveName) ->
             val matchingIds = resolved.keys.filter { listedId ->
@@ -118,6 +125,7 @@ object ChannelNameEnricher {
         output: String,
         packageName: String,
         packageUid: Int? = null,
+        requiredUserId: Int? = null,
     ): Map<String, String> {
         val names = linkedMapOf<String, String>()
         extractEffectiveChannelBlocks(output).forEach { located ->
@@ -126,7 +134,7 @@ object ChannelNameEnricher {
                 Regex("""\bmId='([^']*)'"""),
                 Regex("""\bid=([^\s,}]+)"""),
             ) ?: return@forEach
-            if (!effectiveEntryBelongsToPackage(output, located.start, packageName, id, packageUid)) {
+            if (!effectiveEntryBelongsToPackage(output, located.start, packageName, id, packageUid, requiredUserId)) {
                 return@forEach
             }
             val name = firstFieldValue(
@@ -176,19 +184,17 @@ object ChannelNameEnricher {
         packageName: String,
         channelId: String,
         packageUid: Int?,
+        requiredUserId: Int?,
     ): Boolean {
-        if (managedChannelSource(packageName, channelId) != null ||
-            channelId == "ch_" + packageName
-        ) {
-            return true
-        }
+        val managed = managedChannelSource(packageName, channelId) != null || channelId == "ch_" + packageName
+        if (managed && requiredUserId == null) return true
 
         val recordStart = output.lastIndexOf("NotificationRecord", effectiveStart)
         if (recordStart < 0) return false
         val context = output.substring(recordStart, effectiveStart)
         val packagePattern = Regex("""\bpkg=""" + Regex.escape(packageName) + """(?=[\s,}:])""")
-        if (!packagePattern.containsMatchIn(context)) return false
-        val expectedUserId = packageUid?.div(PER_USER_RANGE)
+        if (!managed && !packagePattern.containsMatchIn(context)) return false
+        val expectedUserId = requiredUserId ?: packageUid?.div(PER_USER_RANGE)
         if (expectedUserId == null) return true
         val userId = Regex("""\buser=UserHandle\{(\d+)\}""")
             .find(context)

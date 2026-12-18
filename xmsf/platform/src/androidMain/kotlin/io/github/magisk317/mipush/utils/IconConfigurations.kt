@@ -329,73 +329,62 @@ class IconConfigurations constructor(
     }
 
     /**
-     * Extracts the pre-bundled `anip-bundle.zip` from APK assets into the ANIP
-     * SDK cache directory so that [Anip.reload] finds it on the first launch
-     * without requiring any network access.
+     * Seeds the ANIP SDK single-file cache (`cacheDir/anip-bundle`) from the
+     * pre-bundled `anip-bundle.zip` so that [Anip.reload] works on first launch
+     * without any network access.
      *
-     * The extraction only runs when the `releases` directory is empty or
-     * missing, so subsequent [Anip.fetch] downloads are never overwritten.
+     * SDK 1.0.x (PFD) cache layout is:
+     *   int MAGIC | int FORMAT_VERSION | int headerSize | UTF-8 JSON header | raw bundle ZIP
+     * The bundled ZIP is already a valid archive; it only needs the header
+     * wrapper. Seeding runs only when no cache file exists, so a release
+     * downloaded by [Anip.fetch] is never overwritten.
      */
     private fun seedBundledAnipIfNeeded(appContext: Context) {
         try {
-            val cacheDir = appContext.cacheDir.resolve("anip-icon-resources")
-            val releasesDir = cacheDir.resolve("releases")
-            // Only seed when the cache has never been populated.
-            if (releasesDir.isDirectory && releasesDir.list()?.isNotEmpty() == true) return
+            val cacheFile = appContext.cacheDir.resolve("anip-bundle")
+            if (cacheFile.exists()) return
 
-            val assetStream = runCatching {
-                appContext.assets.open("anip-bundle.zip")
+            val archive = runCatching {
+                appContext.assets.open("anip-bundle.zip").use { it.readBytes() }
             }.getOrNull() ?: run {
                 logI("IconConfigurations: no bundled anip-bundle.zip in assets; skipping seed")
                 return
             }
 
-            logI("IconConfigurations: seeding ANIP cache from bundled asset...")
-            cacheDir.mkdirs()
-            val bundledDir = releasesDir.resolve("bundled")
-            bundledDir.mkdirs()
-
-            // Extract the ZIP into releases/bundled/
-            java.util.zip.ZipInputStream(assetStream.buffered()).use { zip ->
-                var entry = zip.nextEntry
-                while (entry != null) {
-                    val outFile = bundledDir.resolve(entry.name)
-                    // Guard against zip-slip
-                    if (!outFile.canonicalPath.startsWith(bundledDir.canonicalPath)) {
-                        zip.closeEntry()
-                        entry = zip.nextEntry
-                        continue
-                    }
-                    if (entry.isDirectory) {
-                        outFile.mkdirs()
-                    } else {
-                        outFile.parentFile?.mkdirs()
-                        outFile.outputStream().buffered().use { out ->
-                            zip.copyTo(out)
-                        }
-                    }
-                    zip.closeEntry()
-                    entry = zip.nextEntry
-                }
-            }
-
-            // Write the source identity so BundleStore.isCurrentSource() passes.
-            // The SDK's internal createIdentity() is SHA-256(manifestUrl).
+            // SDK RemoteSource.createIdentity() = lowercase SHA-256 of the canonical manifest URL.
             val manifestUrl = "https://github.com/${ConfigDefaults.ICON_REMOTE_REPOSITORY}/releases/latest/download/anip-release.json"
-            val sourceIdentity = java.security.MessageDigest.getInstance("SHA-256")
-                .digest(manifestUrl.toByteArray())
-                .joinToString(separator = "") { byte ->
-                    (byte.toInt() and 0xFF).toString(16).padStart(2, '0')
-                }
-            cacheDir.resolve("source").writeText(sourceIdentity)
-            // Write a dummy timestamp so the SDK recognises a valid cache.
-            cacheDir.resolve("timestamp").writeText("1")
+            val sourceIdentity = sha256Hex(manifestUrl.toByteArray(Charsets.UTF_8))
+            val headerJson = jsonFormat.encodeToString(
+                AnipBundleHeader(
+                    sourceIdentity = sourceIdentity,
+                    tag = "bundled",
+                    timestamp = BUNDLED_RELEASE_TIMESTAMP,
+                    size = archive.size.toLong(),
+                    sha256 = sha256Hex(archive),
+                )
+            ).toByteArray(Charsets.UTF_8)
 
+            logI("IconConfigurations: seeding ANIP single-file cache (archive=${archive.size}B, header=${headerJson.size}B)")
+            java.io.DataOutputStream(cacheFile.outputStream().buffered()).use { out ->
+                out.writeInt(ANIP_CACHE_MAGIC)
+                out.writeInt(ANIP_CACHE_FORMAT_VERSION)
+                out.writeInt(headerJson.size)
+                out.write(headerJson)
+                out.write(archive)
+                out.flush()
+            }
             logI("IconConfigurations: ANIP cache seeded successfully from bundled asset")
         } catch (e: Throwable) {
             logW("IconConfigurations: failed to seed ANIP cache from bundled asset: ${e.message}", e)
         }
     }
+
+    private fun sha256Hex(bytes: ByteArray): String =
+        java.security.MessageDigest.getInstance("SHA-256")
+            .digest(bytes)
+            .joinToString(separator = "") { byte ->
+                (byte.toInt() and 0xFF).toString(16).padStart(2, '0')
+            }
 
     private fun loadDirectory(
         context: Context,
@@ -427,7 +416,22 @@ class IconConfigurations constructor(
             }
             .toMap()
 
+    /** Wire format of the ANIP SDK single-file cache header (PFD contract). */
+    @Serializable
+    private data class AnipBundleHeader(
+        val sourceIdentity: String,
+        val tag: String,
+        val timestamp: Long,
+        val size: Long,
+        val sha256: String,
+    )
+
     companion object {
         private const val LIBRARY_PAGE_MAX_ITEMS = 200
+        /** `ANIP` in ASCII, as read by DataInputStream.readInt(). */
+        private const val ANIP_CACHE_MAGIC = 0x414E4950
+        private const val ANIP_CACHE_FORMAT_VERSION = 1
+        /** Bundled snapshot carries a stable, positive stamp so the SDK treats it as a valid release. */
+        private const val BUNDLED_RELEASE_TIMESTAMP = 1L
     }
 }

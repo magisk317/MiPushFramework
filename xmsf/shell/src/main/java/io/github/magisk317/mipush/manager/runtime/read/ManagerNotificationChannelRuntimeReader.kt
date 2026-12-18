@@ -33,12 +33,11 @@ class ManagerNotificationChannelRuntimeReader(
         require(query.userId == userId) { "Notification channel user mismatch" }
         val packageName = query.packageName
         val isHooked = isHookedProvider()
-        val rawChannels = channelEnricher(
-            packageName,
-            channelProvider(packageName)
-                ?.filterNotNull()
-                .orEmpty(),
-        ).sortedBy { it.id.orEmpty() }
+        val channels = checkNotNull(channelProvider(packageName)) {
+            "Notification channels could not be read for $packageName"
+        }
+        val rawChannels = channelEnricher(packageName, channels.filterNotNull())
+            .sortedBy { it.id.orEmpty() }
         val rawGroups = groupProvider(packageName)
             ?.filterNotNull()
             .orEmpty()

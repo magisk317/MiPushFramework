@@ -96,16 +96,25 @@ object MIPushNotificationViewSupport {
     @JvmStatic
     fun getIdForSmallIcon(context: Context, packageName: String): Int {
         val largeIconId = getIconId(context, packageName, NOTIFICATION_ICON)
-        var resolvedIconId = getIconId(context, packageName, NOTIFICATION_SMALL_ICON)
-        if (largeIconId > 0) {
-            resolvedIconId = largeIconId
-        } else if (resolvedIconId <= 0) {
-            resolvedIconId = context.applicationInfo.icon
-        }
-        if (resolvedIconId == 0 && Build.VERSION.SDK_INT >= 9) {
-            resolvedIconId = context.applicationInfo.logo
-        }
-        return resolvedIconId
+        val smallIconId = getIconId(context, packageName, NOTIFICATION_SMALL_ICON)
+        return chooseSmallIconId(
+            smallIconId = smallIconId,
+            largeIconId = largeIconId,
+            applicationIconId = context.applicationInfo.icon,
+            applicationLogoId = if (Build.VERSION.SDK_INT >= 9) context.applicationInfo.logo else 0,
+        )
+    }
+
+    internal fun chooseSmallIconId(
+        smallIconId: Int,
+        largeIconId: Int,
+        applicationIconId: Int,
+        applicationLogoId: Int,
+    ): Int = when {
+        smallIconId > 0 -> smallIconId
+        largeIconId > 0 -> largeIconId
+        applicationIconId > 0 -> applicationIconId
+        else -> applicationLogoId
     }
 
     @JvmStatic

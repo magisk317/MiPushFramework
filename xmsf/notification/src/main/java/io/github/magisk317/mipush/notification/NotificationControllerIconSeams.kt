@@ -98,7 +98,7 @@ internal fun NotificationController.processMonochromeStatusBarIcon(
     notificationBuilder: NotificationCompat.Builder,
 ): Int {
     val color = getIconColor(context, packageName)
-    val pkgContext = XMPushUtils.getPackageContext(
+    val pkgContext = XMPushUtils.getPackageContextDirect(
         context,
         packageName,
         Context.CONTEXT_IGNORE_SECURITY,
@@ -224,4 +224,7 @@ internal fun NotificationController.createMonochromeSilhouette(
 }
 
 internal fun NotificationController.getIconId(context: Context, packageName: String, resourceName: String): Int =
-    context.resources.getIdentifier(resourceName, "drawable", packageName)
+    runCatching {
+        context.packageManager.getResourcesForApplication(packageName)
+            .getIdentifier(resourceName, "drawable", packageName)
+    }.getOrDefault(0)

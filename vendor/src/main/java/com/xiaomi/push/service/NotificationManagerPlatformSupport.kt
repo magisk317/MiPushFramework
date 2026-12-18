@@ -245,8 +245,23 @@ object NotificationManagerPlatformSupport {
         if (pkgUid == -1) {
             throw IllegalStateException("package uid unavailable for $packageName")
         }
+        val userId = DeviceInfo.getSpaceId()
         val service = nms ?: throw IllegalStateException("NotificationManager service unavailable")
         val errors = mutableListOf<Throwable>()
+        // Android 17 QPR3+ AOSP binder: deleteNotificationChannel(String pkg, String channelId, int userId).
+        // HMSPush fei-ke/HMSPush@c4dde29 observed the two-argument overload surviving on newer
+        // builds only as a default shim, so try the user-scoped signature first; the caller
+        // always re-verifies disappearance, so a shim that no-ops cannot masquerade as success.
+        runCatching {
+            invokeNotificationService(
+                "deleteNotificationChannel",
+                arrayOf(String::class.java, String::class.java, Int::class.javaPrimitiveType!!),
+                packageName,
+                channelId,
+                userId,
+            )
+            return
+        }.onFailure(errors::add)
         // AOSP binder: deleteNotificationChannel(String pkg, String channelId)
         runCatching {
             invokeNotificationService(

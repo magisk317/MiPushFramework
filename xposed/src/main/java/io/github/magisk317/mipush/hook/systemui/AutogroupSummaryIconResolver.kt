@@ -10,6 +10,7 @@ import java.util.LinkedHashMap
 import io.github.magisk317.mipush.common.notification.NotificationOwnerResolver
 import io.github.magisk317.mipush.common.notification.StatusBarMonochromeIconPolicy
 import io.github.magisk317.xposed.callMethod
+import io.github.magisk317.xposed.setHookObjectField
 import io.github.magisk317.xposed.logging.XLog
 
 internal data class AutogroupChildGlyphResolution(
@@ -128,6 +129,13 @@ internal class AutogroupSummaryIconResolver(
         if (!SystemUiNotificationPolicy.isSyntheticAutogroupSummaryNotification(notification.flags)) {
             return
         }
+        val (iconType, resId, _) = readIconResourceFields(notification.smallIcon)
+        val mustRepairSyntheticSummaryIcon =
+            SystemUiNotificationPolicy.shouldRepairSyntheticAutogroupSummaryIcon(
+                iconType = iconType,
+                resId = resId,
+                notificationFlags = notification.flags,
+            )
         val imageView = iconView as? ImageView ?: return
         val context = imageView.context
         val childOverride = overrideIconOrNull(sbn)
@@ -188,12 +196,18 @@ internal class AutogroupSummaryIconResolver(
                     null
                 }
         }
-        if (icon == null && isMiPushManaged) {
+        if (icon == null && (isMiPushManaged || mustRepairSyntheticSummaryIcon)) {
             icon = StatusBarMonochromeIconPolicy.frameworkAndroidLogoIconOrNull()
         }
         if (icon == null) {
             XLog.d(TAG, "setIcon preserved autogroup summary native managed=$isMiPushManaged")
             return
+        }
+        if (mustRepairSyntheticSummaryIcon) {
+            runCatching<Unit> { setHookObjectField(notification, "mSmallIcon", icon) }
+                .onFailure {
+                    XLog.e(TAG, "Failed to repair autogroup summary smallIcon in setIcon", it)
+                }
         }
         val drawable = runCatching { icon.loadDrawable(context) }.getOrNull() ?: return
         imageView.setImageDrawable(drawable)

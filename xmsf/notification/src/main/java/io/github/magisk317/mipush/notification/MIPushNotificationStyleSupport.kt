@@ -10,6 +10,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.SystemClock
+import android.os.UserManager
 import android.content.pm.PackageManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
@@ -159,7 +160,7 @@ object MIPushNotificationStyleSupport {
             pkgCtx,
             packageName,
             conversation,
-            getMessagingUser(pkgCtx, packageName),
+            getMessagingUser(context, pkgCtx, packageName),
             groupConversation
         )
     }
@@ -385,9 +386,7 @@ object MIPushNotificationStyleSupport {
         notificationBuilder: NotificationCompat.Builder
     ) {
         val style = NotificationCompat.MessagingStyle(messagingUser)
-        if (groupConversation) {
-            style.setConversationTitle(conversation.name)
-        }
+        conversation.name?.let(style::setConversationTitle)
         style.setGroupConversation(groupConversation)
         messages.forEach { style.addMessage(it) }
         notificationBuilder.setStyle(style)
@@ -403,6 +402,10 @@ object MIPushNotificationStyleSupport {
     ) {
         try {
             val key = group.key ?: group.name.toString()
+            if (shouldClearConversationShortcut(group.icon)) {
+                ShortcutManagerCompat.removeLongLivedShortcuts(pkgCtx, listOf(key))
+                return
+            }
             val intent = getSdkIntentForMessagingStyle(context, container, packageName) ?: return
             val shortcut = ShortcutInfoCompat.Builder(pkgCtx, key)
                 .setIntent(intent)
@@ -463,12 +466,10 @@ object MIPushNotificationStyleSupport {
         if (conversationId != null) {
             personBuilder.setKey(conversationId)
         }
+        // A group conversation has its own avatar; do not substitute the target application
+        // icon when that avatar is absent. The sender rows below must remain independently
+        // identifiable, while ordinary notification large-icon handling stays unchanged.
         val largeIcon = NotificationController.getLargeIcon(context, metaInfo, conversationIcon)
-            ?: if (shouldUseApplicationIconFallback(conversationIcon)) {
-                getAppLogo(context, metaInfo, packageName)
-            } else {
-                null
-            }
         if (largeIcon != null) {
             personBuilder.setIcon(IconCompat.createWithBitmap(largeIcon))
         }
@@ -483,9 +484,10 @@ object MIPushNotificationStyleSupport {
         val custom = XMPushUtils.getConfiguration(metaInfo)
         val sender = custom.conversationSender(null)
         val senderId = custom.conversationSenderId(null)
-        val senderIcon = selectConversationIconUri(
-            primary = custom.conversationSenderIcon(null),
-            fallback = custom.notificationLargeIconUri(null),
+        val senderIcon = selectSenderIconUri(
+            groupConversation = custom.conversationTitle(null) != null,
+            senderIcon = custom.conversationSenderIcon(null),
+            notificationIcon = custom.notificationLargeIconUri(null),
         )
 
         val personBuilder = Person.Builder().setName(sender)
@@ -494,7 +496,7 @@ object MIPushNotificationStyleSupport {
             personBuilder.setKey(senderId)
         }
         val largeIcon = NotificationController.getLargeIcon(context, metaInfo, senderIcon)
-            ?: if (shouldUseApplicationIconFallback(senderIcon)) {
+            ?: if (shouldUseApplicationIconFallback(senderIcon) && !isGroupConversation(metaInfo)) {
                 getAppLogo(context, metaInfo, packageName)
             } else {
                 null
@@ -518,14 +520,40 @@ object MIPushNotificationStyleSupport {
     internal fun selectConversationIconUri(primary: String?, fallback: String?): String? =
         primary?.takeIf { it.isNotBlank() } ?: fallback?.takeIf { it.isNotBlank() }
 
+    /** Group senders must not inherit the conversation-level notification icon. */
+    internal fun selectSenderIconUri(
+        groupConversation: Boolean,
+        senderIcon: String?,
+        notificationIcon: String?,
+    ): String? = if (groupConversation) {
+        senderIcon?.takeIf { it.isNotBlank() }
+    } else {
+        selectConversationIconUri(senderIcon, notificationIcon)
+    }
+
     internal fun shouldUseApplicationIconFallback(iconUri: String?): Boolean = iconUri.isNullOrBlank()
 
-    private fun getMessagingUser(pkgCtx: Context, packageName: String): Person {
+    private fun getMessagingUser(context: Context, pkgCtx: Context, packageName: String): Person {
         val label = runCatching {
             pkgCtx.packageManager.getApplicationLabel(pkgCtx.applicationInfo).toString()
         }.getOrNull()?.takeIf { it.isNotBlank() } ?: packageName
-        return Person.Builder().setName(label).build()
+        val userName = runCatching {
+            (context.getSystemService(Context.USER_SERVICE) as? UserManager)?.userName
+        }.getOrNull()
+        return Person.Builder()
+            .setName(resolveMessagingUserName(userName, label, packageName))
+            .build()
     }
+
+    internal fun resolveMessagingUserName(
+        userName: String?,
+        appLabel: String?,
+        packageName: String,
+    ): String = userName?.takeIf(String::isNotBlank)
+        ?: appLabel?.takeIf(String::isNotBlank)
+        ?: packageName
+
+    internal fun shouldClearConversationShortcut(icon: IconCompat?): Boolean = icon == null
 
     private fun determineTitleAndDespByDIP(
         context: Context,

@@ -8,6 +8,7 @@ import android.app.NotificationChannelGroup
 import android.app.NotificationManager
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -17,6 +18,7 @@ import com.xiaomi.xmpush.thrift.PushMetaInfo
 import io.github.magisk317.mipush.platform.support.XMPushUtils
 import io.github.magisk317.mipush.common.utils.NotificationUtils.getChannelIdByPkg
 import io.github.magisk317.mipush.common.utils.NotificationUtils.getGroupIdByPkg
+import io.github.magisk317.mipush.common.utils.NotificationUtils.isMiPushManagedChannelId
 
 object NotificationChannelManager {
     @JvmStatic
@@ -35,7 +37,7 @@ object NotificationChannelManager {
         val configuration = XMPushUtils.getConfiguration(metaInfo)
         val channelName = configuration.channelName("未分类")
         val channelDescription = configuration.channelDescription(null)
-        val sound = configuration.soundUrl(null)
+        val sound = resolveChannelSound(metaInfo)
 
         val channel = NotificationChannel(
             getChannelId(context, metaInfo, packageName),
@@ -51,6 +53,83 @@ object NotificationChannelManager {
         }
         return channel
     }
+
+    /** Resolves the sound used for a newly provisioned channel. */
+    internal fun resolveChannelSound(metaInfo: PushMetaInfo): String? {
+        val configuration = XMPushUtils.getConfiguration(metaInfo)
+        configuration.soundUrl(null)?.takeIf { it.isNotBlank() }?.let { return it }
+        configuration.notificationSoundUri(null)?.takeIf { it.isNotBlank() }?.let { return it }
+        if (VoipNotificationHelper.isIncomingCall(metaInfo)) {
+            return runCatching {
+                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE).toString()
+            }.getOrNull()
+        }
+        return null
+    }
+
+    /**
+     * Reconciles a canonical MiPush channel without touching borrowed or user-customized channels.
+     * Android channel sound is immutable after creation; a safe rebuild preserves the public
+     * channel attributes that are independent of the payload sound.
+     */
+    @JvmStatic
+    fun ensureChannelSound(
+        context: Context,
+        metaInfo: PushMetaInfo,
+        packageName: String,
+        channelId: String,
+    ): String {
+        if (!isMiPushManagedChannelId(packageName, channelId)) return channelId
+        if (channelId != getChannelId(context, metaInfo, packageName)) return channelId
+        val desiredSound = resolveChannelSound(metaInfo) ?: return channelId
+        val existing = runCatching {
+            getNotificationManagerEx().getNotificationChannel(packageName, channelId)
+        }.getOrNull() ?: return channelId
+        if (existing.sound?.toString() == desiredSound) return channelId
+        // hasUserSetSound/Importance are the platform's explicit user-edit markers. A channel
+        // with custom vibration or DND state is also retained because those settings have no
+        // independent user-set marker on all supported API levels.
+        if ((Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                (existing.hasUserSetSound() || existing.hasUserSetImportance())) ||
+            existing.shouldVibrate() || existing.canBypassDnd()) {
+            logD("ensureChannelSound() preserves user channel pkg=$packageName channel=$channelId")
+            return channelId
+        }
+        val replacement = copyChannel(existing, Uri.parse(desiredSound))
+        val rebuilt = runCatching {
+            check(getNotificationManagerEx().deleteNotificationChannel(packageName, channelId)) {
+                "channel delete rejected"
+            }
+            getNotificationManagerEx().createNotificationChannels(packageName, listOf(replacement))
+            check(getNotificationManagerEx().getNotificationChannel(packageName, channelId) != null) {
+                "channel recreate not visible"
+            }
+            replacement.id
+        }.onFailure {
+            // Deleting a channel is destructive if the target-side create path rejects the new
+            // sound. Best-effort restore the original channel before returning its id.
+            getNotificationManagerEx().createNotificationChannels(
+                packageName,
+                listOf(copyChannel(existing, existing.sound)),
+            )
+            logD("ensureChannelSound() kept existing channel pkg=$packageName channel=$channelId error=${it.message}")
+        }.getOrNull()
+        return rebuilt ?: channelId
+    }
+
+    private fun copyChannel(source: NotificationChannel, sound: Uri?): NotificationChannel =
+        NotificationChannel(source.id, source.name, source.importance).apply {
+            description = source.description
+            group = source.group
+            enableLights(source.shouldShowLights())
+            lightColor = source.lightColor
+            enableVibration(source.shouldVibrate())
+            vibrationPattern = source.vibrationPattern
+            lockscreenVisibility = source.lockscreenVisibility
+            setShowBadge(source.canShowBadge())
+            setBypassDnd(source.canBypassDnd())
+            setSound(sound, source.audioAttributes)
+        }
 
     @JvmStatic
     fun getChannelId(context: Context, metaInfo: PushMetaInfo, packageName: String): String {

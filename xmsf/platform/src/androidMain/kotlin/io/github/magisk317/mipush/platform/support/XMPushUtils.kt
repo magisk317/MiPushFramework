@@ -46,6 +46,11 @@ object XMPushUtils {
         }
     }
 
+    /** Resolve target resources for icon rendering without waiting for the notification hook. */
+    @JvmStatic
+    fun getPackageContextDirect(context: Context, packageName: String, flags: Int = 0): Context =
+        runCatching { context.createPackageContext(packageName, flags) }.getOrDefault(context)
+
     @JvmStatic
     fun packToContainer(payload: ByteArray?): XmPushActionContainer? {
         if (payload == null) {

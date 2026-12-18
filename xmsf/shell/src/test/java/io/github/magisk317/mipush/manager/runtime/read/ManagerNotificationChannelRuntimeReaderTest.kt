@@ -42,9 +42,21 @@ class ManagerNotificationChannelRuntimeReaderTest {
         assertTrue(source.contains("takeIf { it >= 0 }"))
     }
 
-    private fun reader(userId: Int) = ManagerNotificationChannelRuntimeReader(
+    @Test
+    fun `unavailable channels do not produce a successful empty page`() {
+        val unavailable = reader(userId = 0, channels = null)
+
+        assertThrows(IllegalStateException::class.java) {
+            unavailable.readPage(ManagerNotificationChannelReadQuery(packageName = "com.example.app", userId = 0))
+        }
+    }
+
+    private fun reader(
+        userId: Int,
+        channels: List<NotificationChannel?>? = emptyList(),
+    ) = ManagerNotificationChannelRuntimeReader(
         isHookedProvider = { false },
-        channelProvider = { emptyList<NotificationChannel?>() },
+        channelProvider = { channels },
         groupProvider = { emptyList<NotificationChannelGroup?>() },
         channelEnricher = { _, channels -> channels },
         userIdProvider = { userId },
