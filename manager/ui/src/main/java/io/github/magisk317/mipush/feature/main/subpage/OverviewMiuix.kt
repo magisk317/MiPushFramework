@@ -10,11 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -23,9 +21,11 @@ import io.github.magisk317.mipush.manager.api.ManagerProtocol
 import io.github.magisk317.uikit.R as UiKitR
 import io.github.magisk317.uikit.common.AppSnackbarHost
 import io.github.magisk317.uikit.common.AppSnackbarHostState
+import io.github.magisk317.uikit.surface.MiuixActionRow
 import io.github.magisk317.uikit.surface.MiuixStatusCheckCard
 import io.github.magisk317.uikit.surface.OverviewValueState
 import io.github.magisk317.uikit.surface.PageScaffoldMiuix
+import io.github.magisk317.uikit.surface.overviewIcon
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Favorites
@@ -36,12 +36,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Notifications
 import top.yukonga.miuix.kmp.icon.symbol.Processor
 import top.yukonga.miuix.kmp.icon.symbol.Send
 import top.yukonga.miuix.kmp.icon.symbol.Tags
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.symbol.Symbol
-import top.yukonga.miuix.kmp.symbol.SymbolWeights
-import top.yukonga.miuix.kmp.symbol.VariableSymbol
-import top.yukonga.miuix.kmp.symbol.toImageVector
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun OverviewMiuix(
@@ -142,30 +136,4 @@ internal fun String?.statusBadgeLabel(): Int = when (this) {
     ManagerProtocol.CONNECTION_STATE_CONNECTING -> R.string.connection_status_state_connecting
     ManagerProtocol.CONNECTION_STATE_DISCONNECTED -> R.string.connection_status_state_disconnected
     else -> R.string.connection_status_unknown
-}
-
-@Composable
-private fun VariableSymbol.overviewIcon() = remember(this) { toImageVector(SymbolWeights.Medium) }
-
-@Composable
-private fun MiuixActionRow(
-    icon: VariableSymbol,
-    @StringRes label: Int,
-    @StringRes summary: Int,
-    onClick: () -> Unit,
-) {
-    ArrowPreference(
-        title = stringResource(label),
-        summary = stringResource(summary),
-        startAction = {
-            Symbol(
-                symbol = icon,
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-                weight = SymbolWeights.Medium,
-                tint = MiuixTheme.colorScheme.onSurface,
-            )
-        },
-        onClick = onClick,
-    )
 }

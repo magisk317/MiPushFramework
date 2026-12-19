@@ -1,5 +1,6 @@
 package io.github.magisk317.mipush.feature.main.subpage
 
+import io.github.magisk317.uikit.platform.deviceModelName
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 

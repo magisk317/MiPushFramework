@@ -65,6 +65,7 @@ import io.github.magisk317.uikit.common.AppSnackbarHostState
 import io.github.magisk317.uikit.common.showLatestSnackbar
 import io.github.magisk317.uikit.surface.DonateDialog
 import io.github.magisk317.uikit.surface.QRCodeDialog
+import io.github.magisk317.uikit.platform.deviceModelName
 import io.github.magisk317.uikit.platform.resolveAndroidDeviceDisplayName
 import io.github.magisk317.uikit.surface.OverviewInfoItem
 import io.github.magisk317.uikit.surface.OverviewValueState
@@ -347,13 +348,6 @@ internal fun OverviewInfoRows(
         value = stringResource(R.string.overview_android_version_api, Build.VERSION.RELEASE, Build.VERSION.SDK_INT),
     )
 }
-
-internal fun deviceModelName(manufacturer: String, model: String): String =
-    if (model.startsWith("$manufacturer ", ignoreCase = true) || model.equals(manufacturer, ignoreCase = true)) {
-        model
-    } else {
-        "$manufacturer $model"
-    }
 
 @Composable
 internal fun ConnectionStatusIndicator(state: String, onClick: () -> Unit) {
