@@ -1,6 +1,5 @@
 package io.github.magisk317.mipush.feature.main
 
-import io.github.magisk317.mipush.feature.main.subpage.MiuixListTitleWeight
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +36,7 @@ import io.github.magisk317.uikit.surface.AppIcon
 import io.github.magisk317.uikit.surface.AppIconImage
 import io.github.magisk317.uikit.surface.DetailDivider
 import io.github.magisk317.uikit.surface.DetailSectionCard
+import io.github.magisk317.uikit.surface.MiuixListTitleWeight
 import io.github.magisk317.uikit.text.AppText
 import io.github.magisk317.uikit.text.AppTextRole
 import io.github.magisk317.uikit.theme.AppColorRole

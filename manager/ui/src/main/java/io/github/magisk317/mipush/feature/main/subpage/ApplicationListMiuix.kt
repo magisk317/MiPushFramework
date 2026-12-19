@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.sp
 import io.github.magisk317.mipush.manager.R
 import io.github.magisk317.mipush.manager.application.ManagerApplication
 import io.github.magisk317.uikit.surface.AppIconImage
+import io.github.magisk317.uikit.surface.MiuixListScaffold
+import io.github.magisk317.uikit.surface.MiuixListTitleWeight
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
