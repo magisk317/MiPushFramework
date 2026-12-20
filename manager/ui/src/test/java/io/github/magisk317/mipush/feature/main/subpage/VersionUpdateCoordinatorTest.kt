@@ -1,6 +1,7 @@
 package io.github.magisk317.mipush.feature.main.subpage
 
 import android.content.Context
+import io.github.magisk317.mipush.manager.xmsfdelivery.HandoffTerminal
 import io.github.magisk317.mipush.manager.xmsfdelivery.XmsfDelivery
 import io.github.magisk317.mipush.manager.xmsfdelivery.XmsfInstallResult
 import io.github.magisk317.mipush.manager.xmsfdelivery.XmsfLatestCheck
@@ -368,6 +369,73 @@ class VersionUpdateCoordinatorTest {
     }
 
     @Test
+    fun `installer cancellation ends the handoff wait immediately`() = runBlocking {
+        val journal = InMemoryPairedOtaJournal()
+        val delivery = FakeXmsfDelivery(
+            latest = XmsfLatestCheck.Available(runtimeManifest("1.0.10")),
+            result = XmsfInstallResult.HandedOff("com.rosan.installer.x.revived", "Revived"),
+        )
+        var restarts = 0
+        val coordinator = coordinator(
+            manager = UpdateCheckResult.UpToDate,
+            controller = mockk(relaxed = true),
+            delivery = delivery,
+            journal = journal,
+            installedVersionCode = 2000,
+            restartManager = { restarts++ },
+            confirmationPollMs = 5L,
+            confirmationTimeoutMs = 60_000L,
+        )
+
+        coordinator.checkAndShowPaired()
+        coordinator.startPairedUpdate()
+        delivery.fireHandoff(HandoffTerminal.Cancelled)
+
+        // The row turns red far before the 60 s polling timeout could fire;
+        // the journal stays so the retry can re-pair.
+        withTimeout(5_000) {
+            while (coordinator.runtimeHint.value !is VersionRowHint.Failed) delay(10L)
+        }
+        assertTrue(journal.read() != null)
+        assertEquals(0, restarts)
+    }
+
+    @Test
+    fun `installer confirmation lands only once the probe sees the version`() = runBlocking {
+        val journal = InMemoryPairedOtaJournal()
+        val delivery = FakeXmsfDelivery(
+            latest = XmsfLatestCheck.Available(runtimeManifest("1.0.10")),
+            result = XmsfInstallResult.HandedOff("com.rosan.installer.x.revived", "Revived"),
+        )
+        var restarts = 0
+        val coordinator = coordinator(
+            manager = UpdateCheckResult.UpToDate,
+            controller = mockk(relaxed = true),
+            delivery = delivery,
+            journal = journal,
+            installedVersionCode = 2000,
+            restartManager = { restarts++ },
+            confirmationPollMs = 5L,
+            confirmationTimeoutMs = 60_000L,
+        )
+
+        coordinator.checkAndShowPaired()
+        coordinator.startPairedUpdate()
+
+        // The installer's word alone must not retire the journal or kill the
+        // process: only a probe that actually sees the version may land it.
+        delivery.fireHandoff(HandoffTerminal.Confirmed)
+        delay(50L)
+        assertEquals(0, restarts)
+        assertTrue(journal.read() != null)
+
+        delivery.installedVersionName = "1.0.10"
+        withTimeout(5_000) { while (restarts == 0) delay(20L) }
+        assertEquals(VersionRowHint.Installed, coordinator.runtimeHint.value)
+        assertEquals(null, journal.read())
+    }
+
+    @Test
     fun `retired pair on startup does not open the dialog`() = runBlocking {
         val journal = InMemoryPairedOtaJournal().apply {
             begin(2000L, "2.0.0", "1.0.9")
@@ -457,6 +525,15 @@ class VersionUpdateCoordinatorTest {
         val installCalls = mutableListOf<String>()
         @Volatile
         var installedVersionName: String? = null
+
+        // The relay's stand-in: tests fire the terminal a cooperative
+        // installer would have reported after the handoff.
+        @Volatile
+        private var handoffCallback: ((HandoffTerminal) -> Unit)? = null
+        fun fireHandoff(terminal: HandoffTerminal) {
+            handoffCallback?.invoke(terminal)
+        }
+
         override val status = MutableStateFlow(XmsfStatus())
         override suspend fun refresh(): XmsfStatus = status.value
         override val canInstallDirectly: Boolean get() = installsDirectly
@@ -467,8 +544,10 @@ class VersionUpdateCoordinatorTest {
             onProgress: (Int) -> Unit,
             onWaitingForSystemConfirmation: () -> Unit,
             targetManagerVersionCode: Long?,
+            onHandoffTerminal: (HandoffTerminal) -> Unit,
         ): XmsfInstallResult {
             installCalls += targetVersionName.orEmpty()
+            handoffCallback = onHandoffTerminal
             return onEnsureInstalled(targetVersionName, onProgress)
         }
         override fun openGuidance(context: Context) = Unit

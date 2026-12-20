@@ -130,6 +130,7 @@ class GithubXmsfDelivery(
         onProgress: (Int) -> Unit,
         onWaitingForSystemConfirmation: () -> Unit,
         targetManagerVersionCode: Long?,
+        onHandoffTerminal: (HandoffTerminal) -> Unit,
     ): XmsfInstallResult {
         // Without an explicit target, ask the probe rather than assuming the
         // build pin is downloadable: a CI pin names a version that only exists
@@ -189,7 +190,11 @@ class GithubXmsfDelivery(
                     appContext,
                     XmsfSignatureSource.ApkFile(downloaded.apk.absolutePath, apkHashes),
                 )
-                when (val event = installAndConfirm(downloaded.apk, onWaitingForSystemConfirmation)) {
+                when (val event = installAndConfirm(
+                    downloaded.apk,
+                    onWaitingForSystemConfirmation,
+                    onHandoffTerminal,
+                )) {
                     is XmsfInstallEvent.HandedOff -> handedOff = event
                     else -> Unit
                 }
@@ -251,8 +256,9 @@ class GithubXmsfDelivery(
     private suspend fun installAndConfirm(
         apk: File,
         onWaitingForSystemConfirmation: () -> Unit,
+        onHandoffTerminal: (HandoffTerminal) -> Unit,
     ): XmsfInstallEvent = withContext(Dispatchers.Main) {
-        val event = runtimeInstaller.install(apk, onWaitingForSystemConfirmation)
+        val event = runtimeInstaller.install(apk, onWaitingForSystemConfirmation, onHandoffTerminal)
         if (event is XmsfInstallEvent.Failed) error(event.message)
         event
     }

@@ -8,6 +8,7 @@ import io.github.magisk317.xposed.install.ApkInstallCoordinator
 import io.github.magisk317.xposed.install.ApkInstallOutcome
 import io.github.magisk317.xposed.install.InstallPolicy
 import java.io.File
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -25,8 +26,11 @@ import kotlinx.coroutines.withContext
  * the source app" screen.
  *
  * [XmsfInstallEvent.HandedOff] is a real outcome of the preferred strategy, not
- * an error: the third-party installer owns the rest and its result is invisible
- * to this process, so the caller has to re-probe on resume.
+ * an error: the third-party installer owns the commit. Cooperative installers
+ * (InstallerX Revived and friends, per `Intent.EXTRA_RETURN_RESULT`) answer the
+ * handoff through [XmsfHandoffActivity], and their outcome reaches the caller
+ * via [onHandoffTerminal]; every other installer leaves that callback silent
+ * and the caller's PackageManager polling stays the only witness.
  */
 internal class XmsfRuntimeInstaller(context: Context) {
 
@@ -34,7 +38,10 @@ internal class XmsfRuntimeInstaller(context: Context) {
     private val sessionInstaller = XmsfApkInstaller(appContext)
     private val coordinator = ApkInstallCoordinator(
         appContext,
-        InstallPolicy(allowSessionFallback = false),
+        // requestInstallerResult only adds an extra the handoff intent carries
+        // to the relay; whether the installer honours it is another matter, and
+        // the polling fallback does not care either way.
+        InstallPolicy(allowSessionFallback = false, requestInstallerResult = true),
     )
 
     /**
@@ -61,19 +68,23 @@ internal class XmsfRuntimeInstaller(context: Context) {
     suspend fun install(
         apk: File,
         onWaitingForSystemConfirmation: () -> Unit,
+        onHandoffTerminal: (HandoffTerminal) -> Unit = {},
     ): XmsfInstallEvent {
         val now = SystemClock.elapsedRealtime()
         if (now - lastHandoffAt > HANDOFF_COOLDOWN_MS) {
             val target = coordinator.thirdPartyTarget()
             val intent = if (target != null) coordinator.handOffIntent(apk) else null
             if (target != null && intent != null) {
+                val requestId = requestIds.incrementAndGet()
+                InstallHandoffResults.register(requestId) { terminal -> onHandoffTerminal(terminal) }
                 val launched = withContext(Dispatchers.Main) {
-                    runCatching { appContext.startActivity(intent) }
+                    runCatching { appContext.startActivity(relayIntent(requestId, intent)) }
                 }
                 if (launched.isSuccess) {
                     lastHandoffAt = now
                     return XmsfInstallEvent.HandedOff(target.packageName, target.label)
                 }
+                InstallHandoffResults.resolve(requestId, HandoffTerminal.Unknown)
                 logW(
                     "handing the runtime to ${target.packageName} failed: " +
                         "${launched.exceptionOrNull()?.message}",
@@ -98,7 +109,19 @@ internal class XmsfRuntimeInstaller(context: Context) {
         }
     }
 
+    /**
+     * The handoff must be started for result to be answered, and a service-ish
+     * app context cannot do that; the transparent relay activity can, and it
+     * reports through [InstallHandoffResults] instead of an activity result.
+     */
+    private fun relayIntent(requestId: Long, handoff: Intent): Intent =
+        Intent(appContext, XmsfHandoffActivity::class.java)
+            .putExtra(XmsfHandoffActivity.EXTRA_REQUEST_ID, requestId)
+            .putExtra(XmsfHandoffActivity.EXTRA_HANDOFF_INTENT, handoff)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
+
     private companion object {
         const val HANDOFF_COOLDOWN_MS = 60_000L
+        val requestIds = AtomicLong(0L)
     }
 }

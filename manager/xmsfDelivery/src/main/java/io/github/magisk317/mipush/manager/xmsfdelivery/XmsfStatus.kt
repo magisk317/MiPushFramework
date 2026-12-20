@@ -58,6 +58,30 @@ sealed interface XmsfInstallResult {
 }
 
 /**
+ * What a third-party installer eventually reported about a handoff, relayed
+ * back by [XmsfHandoffActivity] for installers that honour
+ * [android.app.Activity.EXTRA_RETURN_RESULT].
+ *
+ * A terminal is an accelerator, never an authority: [Confirmed] only counts
+ * once a PackageManager probe sees the target version, and a [Cancelled]
+ * before the probe lands merely ends the wait early. Installers that never
+ * answer leave the polling fallback as the only witness, exactly as before.
+ */
+sealed interface HandoffTerminal {
+    /** The installer returned RESULT_OK; still gated behind a version probe. */
+    data object Confirmed : HandoffTerminal
+
+    /** The user backed out, or the installer finished without installing. */
+    data object Cancelled : HandoffTerminal
+
+    /** The installer returned a failure code. */
+    data class InstallerFailed(val code: Int) : HandoffTerminal
+
+    /** The relay died or was recreated before it could see any result. */
+    data object Unknown : HandoffTerminal
+}
+
+/**
  * Outcome of an [XmsfDelivery.checkLatestRuntime] probe: a pure check that
  * never installs anything and never mutates the status flow.
  */

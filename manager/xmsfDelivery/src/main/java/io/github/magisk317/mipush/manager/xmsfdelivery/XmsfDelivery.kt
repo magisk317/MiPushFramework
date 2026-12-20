@@ -48,12 +48,19 @@ interface XmsfDelivery {
      * Threading: [onProgress] may be invoked from a background dispatcher
      * (the downloader verifies on [kotlinx.coroutines.Dispatchers.IO]); hop to
      * the main dispatcher before touching UI state.
+     *
+     * @param onHandoffTerminal invoked at most once, on an arbitrary thread,
+     *   when a handed-off install is later reported by a cooperative third-
+     *   party installer (see [HandoffTerminal]). Non-cooperative installers
+     *   never call it, so callers that also poll [probeInstalledVersionName]
+     *   stay correct either way.
      */
     suspend fun ensureInstalled(
         targetVersionName: String? = null,
         onProgress: (Int) -> Unit = {},
         onWaitingForSystemConfirmation: () -> Unit = {},
         targetManagerVersionCode: Long? = null,
+        onHandoffTerminal: (HandoffTerminal) -> Unit = {},
     ): XmsfInstallResult
 
     /**

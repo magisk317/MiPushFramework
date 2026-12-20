@@ -1,6 +1,7 @@
 package io.github.magisk317.mipush.feature.main.subpage
 
 import android.content.Context
+import io.github.magisk317.mipush.manager.xmsfdelivery.HandoffTerminal
 import io.github.magisk317.mipush.manager.xmsfdelivery.XmsfDelivery
 import io.github.magisk317.mipush.manager.xmsfdelivery.XmsfInstallResult
 import io.github.magisk317.mipush.manager.xmsfdelivery.XmsfLatestCheck
@@ -10,6 +11,7 @@ import io.github.magisk317.uikit.update.UpdateCheckResult
 import io.github.magisk317.uikit.update.UpdateManifest
 import io.github.magisk317.uikit.update.UpdateUiState
 import io.github.magisk317.mipush.manager.xmsfdelivery.XmsfVersionComparator
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -546,6 +548,10 @@ internal class VersionUpdateCoordinator(
         targetManagerVersionCode: Long? = null,
     ): XmsfInstallResult? {
         val available = runtime as? XmsfLatestCheck.Available ?: return null
+        // One terminal per attempt: a cooperative installer completes it from
+        // the relay activity; a silent one leaves it pending and only the
+        // polling below ever decides.
+        val handoffTerminal = CompletableDeferred<HandoffTerminal>()
         val result = deliveryProvider().ensureInstalled(
             targetVersionName = available.latest.versionName,
             targetManagerVersionCode = targetManagerVersionCode,
@@ -557,6 +563,7 @@ internal class VersionUpdateCoordinator(
             onWaitingForSystemConfirmation = {
                 setHint(UpdateTarget.Runtime, VersionRowHint.WaitingForSystemConfirmation)
             },
+            onHandoffTerminal = { terminal -> handoffTerminal.complete(terminal) },
         )
         setHint(
             UpdateTarget.Runtime,
@@ -574,8 +581,11 @@ internal class VersionUpdateCoordinator(
         )
         when (result) {
             is XmsfInstallResult.Installed -> runtimeInstallLanded()
-            is XmsfInstallResult.HandedOff ->
-                watchRuntimeConfirmation(available.latest.versionName, result.installerLabel)
+            is XmsfInstallResult.HandedOff -> watchRuntimeConfirmation(
+                available.latest.versionName,
+                result.installerLabel,
+                handoffTerminal,
+            )
             else -> Unit
         }
         return result
@@ -606,6 +616,7 @@ internal class VersionUpdateCoordinator(
             }
             return true
         }
+        val handoffTerminal = CompletableDeferred<HandoffTerminal>()
         val result = deliveryProvider().ensureInstalled(
             targetVersionName = latest.latest.versionName,
             onProgress = { percent ->
@@ -614,6 +625,7 @@ internal class VersionUpdateCoordinator(
             onWaitingForSystemConfirmation = {
                 setHint(UpdateTarget.Runtime, VersionRowHint.WaitingForSystemConfirmation)
             },
+            onHandoffTerminal = { terminal -> handoffTerminal.complete(terminal) },
         )
         when (result) {
             is XmsfInstallResult.Installed -> {
@@ -624,7 +636,11 @@ internal class VersionUpdateCoordinator(
             }
             is XmsfInstallResult.HandedOff -> {
                 setHint(UpdateTarget.Runtime, VersionRowHint.HandedOffTo(result.installerLabel))
-                watchRuntimeConfirmation(latest.latest.versionName, result.installerLabel)
+                watchRuntimeConfirmation(
+                    latest.latest.versionName,
+                    result.installerLabel,
+                    handoffTerminal,
+                )
                 return true
             }
             is XmsfInstallResult.GuidanceOpened -> {
@@ -651,39 +667,80 @@ internal class VersionUpdateCoordinator(
     }
 
     /**
-     * A third-party installer owns the commit and its result is invisible to
-     * this process, so poll the installed package until it reports
+     * A third-party installer owns the commit and its result is only visible
+     * to this process if the installer answered the relay (see
+     * [HandoffTerminal]), so poll the installed package until it reports
      * [targetVersionName] or the wait times out. Landing retires the journal
      * and restarts the manager; timing out turns the row red so the dialog's
-     * retry becomes available. Runs on [confirmationScope]; the install mutex
-     * is never held across the wait.
+     * retry becomes available.
+     *
+     * The terminal accelerates both endings but decides neither alone:
+     * a Confirmed still waits for the probe to actually see the version (an
+     * installer cannot retire the journal or kill this process on its own
+     * word), and a Cancelled only ends the wait early after one last probe --
+     * installers that misreport cancellation must not hide a landed install.
+     * Runs on [confirmationScope]; the install mutex is never held across the
+     * wait.
      */
-    private fun watchRuntimeConfirmation(targetVersionName: String, installerLabel: String) {
+    private fun watchRuntimeConfirmation(
+        targetVersionName: String,
+        installerLabel: String,
+        terminal: CompletableDeferred<HandoffTerminal>,
+    ) {
         runtimeConfirmationJob?.cancel()
         runtimeConfirmationJob = confirmationScope.launch {
-            val deadline = System.currentTimeMillis() + confirmationTimeoutMs
-            var landed = false
-            while (!landed && System.currentTimeMillis() < deadline) {
-                delay(confirmationPollMs)
-                val installed = withContext(Dispatchers.IO) {
-                    runCatching { deliveryProvider().probeInstalledVersionName() }.getOrNull()
+            confirmRuntimeLanding(targetVersionName, installerLabel, terminal)
+        }
+    }
+
+    private suspend fun confirmRuntimeLanding(
+        targetVersionName: String,
+        installerLabel: String,
+        terminal: CompletableDeferred<HandoffTerminal>,
+    ) {
+        suspend fun landed(): Boolean = withContext(Dispatchers.IO) {
+            val installed = runCatching {
+                deliveryProvider().probeInstalledVersionName()
+            }.getOrNull()
+            installed != null && !XmsfVersionComparator.isNewer(targetVersionName, installed)
+        }
+        val deadline = System.currentTimeMillis() + confirmationTimeoutMs
+        var isLanded = false
+        var failureNote: String? = null
+        while (!isLanded && failureNote == null && System.currentTimeMillis() < deadline) {
+            delay(confirmationPollMs)
+            isLanded = landed()
+            if (!isLanded && terminal.isCompleted) {
+                when (val value = terminal.await()) {
+                    HandoffTerminal.Confirmed -> isLanded = landed()
+                    HandoffTerminal.Cancelled -> failureNote =
+                        "$installerLabel reported the runtime install was cancelled"
+                    is HandoffTerminal.InstallerFailed -> failureNote =
+                        "$installerLabel reported runtime install failure (code ${value.code})"
+                    HandoffTerminal.Unknown -> Unit
                 }
-                landed = installed != null &&
-                    !XmsfVersionComparator.isNewer(targetVersionName, installed)
             }
-            if (landed) {
+        }
+        if (!isLanded && failureNote != null) {
+            // Belt over suspenders for a lying cancel: one last read of the
+            // package before turning the row red.
+            isLanded = landed()
+        }
+        when {
+            isLanded -> {
                 setHint(UpdateTarget.Runtime, VersionRowHint.Installed)
                 pairedOtaJournal.clear()
                 restartManager()
-            } else {
-                setHint(
-                    UpdateTarget.Runtime,
-                    VersionRowHint.Failed(
-                        "$installerLabel did not confirm runtime $targetVersionName " +
-                            "within ${confirmationTimeoutMs / 1000}s",
-                    ),
-                )
             }
+            failureNote != null ->
+                setHint(UpdateTarget.Runtime, VersionRowHint.Failed(failureNote))
+            else -> setHint(
+                UpdateTarget.Runtime,
+                VersionRowHint.Failed(
+                    "$installerLabel did not confirm runtime $targetVersionName " +
+                        "within ${confirmationTimeoutMs / 1000}s",
+                ),
+            )
         }
     }
 
