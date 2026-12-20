@@ -9,7 +9,6 @@ import io.github.magisk317.uikit.update.AppUpdateController
 import io.github.magisk317.uikit.update.UpdateCheckResult
 import io.github.magisk317.uikit.update.UpdateManifest
 import io.github.magisk317.uikit.update.UpdateUiState
-import io.github.magisk317.mipush.manager.xmsfdelivery.XmsfRuntimeManifest
 import io.github.magisk317.mipush.manager.xmsfdelivery.XmsfVersionComparator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** Which update target a [VersionRowHint] belongs to. */
 internal enum class UpdateTarget { Manager, Runtime }
@@ -51,7 +51,11 @@ sealed interface VersionRowHint {
 
     data object Installed : VersionRowHint
 
-    /** The APK went to a third-party installer; verification starts on resume. */
+    /**
+     * The APK went to a third-party installer; a confirmation poll of the
+     * installed package (see [VersionUpdateCoordinator]) settles it, so the
+     * hint persists until the poll or a failure replaces it.
+     */
     data class HandedOffTo(val installerLabel: String) : VersionRowHint
 
     data class Failed(val message: String) : VersionRowHint
@@ -69,12 +73,19 @@ data class VersionCheckReport(
 internal interface PairedOtaJournal {
     data class Pending(
         val managerVersionCode: Long,
-        val managerVersionName: String,
+        /** Null for a runtime-only pair: the manager leg is not owed. */
+        val managerVersionName: String?,
         val runtimeVersionName: String,
     )
 
     fun read(): Pending?
-    fun begin(manager: UpdateManifest, runtime: XmsfRuntimeManifest)
+
+    /**
+     * Record an outstanding transaction. A manager-first pair passes the
+     * manifest values it must reach; a runtime-only pair passes the *current*
+     * manager version so a cold start reads the manager leg as already landed.
+     */
+    fun begin(managerVersionCode: Long, managerVersionName: String?, runtimeVersionName: String)
     fun clear()
 }
 
@@ -84,23 +95,26 @@ internal class SharedPreferencesPairedOtaJournal(context: Context) : PairedOtaJo
 
     override fun read(): PairedOtaJournal.Pending? {
         val managerVersionCode = preferences.getLong(KEY_MANAGER_VERSION_CODE, 0L)
-        val managerVersionName = preferences.getString(KEY_MANAGER_VERSION_NAME, null)
+        val managerVersionName = preferences
+            .getString(KEY_MANAGER_VERSION_NAME, null)
+            ?.takeIf(String::isNotBlank)
         val runtimeVersionName = preferences.getString(KEY_RUNTIME_VERSION_NAME, null)
-        return if (managerVersionCode > 0L &&
-            !managerVersionName.isNullOrBlank() &&
-            !runtimeVersionName.isNullOrBlank()
-        ) {
+        return if (managerVersionCode > 0L && !runtimeVersionName.isNullOrBlank()) {
             PairedOtaJournal.Pending(managerVersionCode, managerVersionName, runtimeVersionName)
         } else {
             null
         }
     }
 
-    override fun begin(manager: UpdateManifest, runtime: XmsfRuntimeManifest) {
+    override fun begin(
+        managerVersionCode: Long,
+        managerVersionName: String?,
+        runtimeVersionName: String,
+    ) {
         preferences.edit()
-            .putLong(KEY_MANAGER_VERSION_CODE, manager.versionCode.toLong())
-            .putString(KEY_MANAGER_VERSION_NAME, manager.versionName)
-            .putString(KEY_RUNTIME_VERSION_NAME, runtime.versionName)
+            .putLong(KEY_MANAGER_VERSION_CODE, managerVersionCode)
+            .putString(KEY_MANAGER_VERSION_NAME, managerVersionName)
+            .putString(KEY_RUNTIME_VERSION_NAME, runtimeVersionName)
             .commit()
     }
 
@@ -174,6 +188,15 @@ internal class AppUpdateCheckerAdapter(
  * target manager can be installed. The journal resumes the runtime step after
  * the manager process restarts.
  *
+ * Every CI transaction is journaled before anything is launched -- including
+ * a runtime-only pair -- and the runtime leg mirrors the manager leg's
+ * lifecycle: a handoff to a third-party installer is followed by a
+ * confirmation poll of the installed package, and a landed runtime ends with
+ * [restartManager] killing this process (wiring schedules the relaunch), so
+ * the pairing with the new runtime is always re-established from a cold
+ * start. That restart is the runtime-leg twin of what replacing the manager
+ * APK already does to this process on its own.
+ *
  * One [Mutex] serializes checks and updates, so tapping both version rows —
  * or tapping again mid-flight — queues behind the running flow instead of
  * racing it.
@@ -183,6 +206,16 @@ internal class VersionUpdateCoordinator(
     private val controller: VersionUpdateController,
     private val pairedOtaJournal: PairedOtaJournal,
     private val deliveryProvider: () -> XmsfDelivery,
+    /**
+     * Kills this process after scheduling a relaunch, called once a runtime
+     * install lands; the ritual itself belongs to the wiring (ManagerSelfRestart),
+     * so tests observe the intent without dying.
+     */
+    private val restartManager: () -> Unit = {},
+    private val confirmationScope: CoroutineScope =
+        CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    private val confirmationPollMs: Long = CONFIRMATION_POLL_MS,
+    private val confirmationTimeoutMs: Long = CONFIRMATION_TIMEOUT_MS,
 ) {
 
     private val mutex = Mutex()
@@ -212,6 +245,11 @@ internal class VersionUpdateCoordinator(
     private val autoClearScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val autoClearJobs = HashMap<UpdateTarget, Job>()
 
+    // One confirmation poll at a time; it runs on [confirmationScope] so the
+    // install mutex is never held across the wait for a third-party installer.
+    @Volatile
+    private var runtimeConfirmationJob: Job? = null
+
     private fun setHint(target: UpdateTarget, hint: VersionRowHint) {
         synchronized(autoClearJobs) { autoClearJobs.remove(target)?.cancel() }
         val flow = when (target) {
@@ -221,9 +259,11 @@ internal class VersionUpdateCoordinator(
         flow.value = hint
         val dwellMillis = when (hint) {
             is VersionRowHint.UpToDate, is VersionRowHint.Unsupported -> 3_000L
-            is VersionRowHint.Installed, is VersionRowHint.WaitingForSystemConfirmation -> 0L
             is VersionRowHint.Failed -> 6_000L
-            is VersionRowHint.HandedOffTo -> 6_000L
+            // Handed-off and system-confirmation states persist: the pending
+            // outcome (poll, retry or restart) replaces them. Auto-clearing
+            // them would drop the paired row back to "Waiting" with nothing
+            // left to act on.
             else -> 0L
         }
         if (dwellMillis > 0L) {
@@ -262,15 +302,32 @@ internal class VersionUpdateCoordinator(
         _pairedVisible.value = true
         _pairedStarted.value = true
         val manager = report.manager as? UpdateCheckResult.Available
-        val runtime = report.runtime
+        val runtime = report.runtime as? XmsfLatestCheck.Available
         if (manager != null) {
-            if (runtime is XmsfLatestCheck.Available) {
-                pairedOtaJournal.begin(manager.manifest, runtime.latest)
+            // Manager-first transaction: the journal carries both legs and the
+            // cold-start resume picks up the runtime after the new manager lands.
+            if (runtime != null) {
+                pairedOtaJournal.begin(
+                    manager.manifest.versionCode.toLong(),
+                    manager.manifest.versionName,
+                    runtime.latest.versionName,
+                )
             }
             controller.download()
         } else {
+            // Runtime-only transaction: journal the debt up front too, so the
+            // confirmation poll, the dialog retry and the cold-start resume
+            // all see the same outstanding target. The current manager version
+            // marks the manager leg as already landed.
+            if (runtime != null) {
+                pairedOtaJournal.begin(
+                    checker.currentVersionCode().toLong(),
+                    null,
+                    runtime.latest.versionName,
+                )
+            }
             _managerCompleted.value = true
-            updateRuntime(runtime)
+            updateRuntime(report.runtime)
         }
     }
 
@@ -367,14 +424,19 @@ internal class VersionUpdateCoordinator(
      * Cold-start entry point. CI builds always reach this method through the
      * shared startup policy; non-CI builds retain their existing
      * channel policy. A pending manager-first transaction is resumed before
-     * probing a new update.
+     * probing a new update. A transaction whose manager leg already landed
+     * only opens the dialog when the runtime step still owes something, so a
+     * transaction that merely missed its journal clear never shows a dead
+     * dialog.
      */
     suspend fun checkOnStartup() = mutex.withLock {
-        if (pairedOtaJournal.read() != null) {
-            val pending = pairedOtaJournal.read() ?: return@withLock
-            _pairedVisible.value = true
+        val pending = pairedOtaJournal.read()
+        if (pending != null) {
             _managerCompleted.value = checker.currentVersionCode().toLong() >= pending.managerVersionCode
             if (!_managerCompleted.value) {
+                // The manager leg is still owed: the dialog is where that
+                // debt gets settled, so it opens before the fresh probe.
+                _pairedVisible.value = true
                 _pairedStarted.value = false
                 _managerInstallStarted.value = false
                 val manager = checker.check()
@@ -387,7 +449,7 @@ internal class VersionUpdateCoordinator(
                     _managerHint.value = when (manager) {
                         is UpdateCheckResult.Failed -> VersionRowHint.Failed(manager.reason)
                         is UpdateCheckResult.UpToDate -> VersionRowHint.Failed(
-                            "paired manager target ${pairedOtaJournal.read()?.managerVersionName} is not installed",
+                            "paired manager target ${pending.managerVersionName} is not installed",
                         )
                         is UpdateCheckResult.Available -> error("unreachable")
                     }
@@ -397,7 +459,7 @@ internal class VersionUpdateCoordinator(
             _pairedStarted.value = true
             _managerInstallStarted.value = false
             _managerHint.value = VersionRowHint.Installed
-            resumePendingRuntime()
+            _pairedVisible.value = resumePendingRuntime()
             return@withLock
         }
         val report = checkBothLocked()
@@ -443,7 +505,11 @@ internal class VersionUpdateCoordinator(
             currentManagerVersionCode != null &&
             runtime.latest.minManagerVersionCode > currentManagerVersionCode
         ) {
-            pairedOtaJournal.begin(manager.manifest, runtime.latest)
+            pairedOtaJournal.begin(
+                manager.manifest.versionCode.toLong(),
+                manager.manifest.versionName,
+                runtime.latest.versionName,
+            )
             updateManager(report.manager)
             return
         }
@@ -506,13 +572,24 @@ internal class VersionUpdateCoordinator(
                 is XmsfInstallResult.Failed -> VersionRowHint.Failed(result.message)
             },
         )
+        when (result) {
+            is XmsfInstallResult.Installed -> runtimeInstallLanded()
+            is XmsfInstallResult.HandedOff ->
+                watchRuntimeConfirmation(available.latest.versionName, result.installerLabel)
+            else -> Unit
+        }
         return result
     }
 
-    private suspend fun resumePendingRuntime() {
-        val pending = pairedOtaJournal.read() ?: return
+    /**
+     * Finish a journaled transaction whose manager leg has already landed.
+     * Returns whether the runtime step still owes the paired dialog: false
+     * means the transaction retired and nothing is left to show.
+     */
+    private suspend fun resumePendingRuntime(): Boolean {
+        val pending = pairedOtaJournal.read() ?: return false
         if (checker.currentVersionCode().toLong() < pending.managerVersionCode) {
-            return
+            return true
         }
         // The journal names the version that was current when the manager leg
         // started. On resume that CI artifact may already be superseded -- the
@@ -523,8 +600,11 @@ internal class VersionUpdateCoordinator(
         val latest = deliveryProvider().checkLatestRuntime()
         setHint(UpdateTarget.Runtime, latest.toHint())
         if (latest !is XmsfLatestCheck.Available) {
-            if (latest is XmsfLatestCheck.UpToDate) pairedOtaJournal.clear()
-            return
+            if (latest is XmsfLatestCheck.UpToDate) {
+                pairedOtaJournal.clear()
+                return false
+            }
+            return true
         }
         val result = deliveryProvider().ensureInstalled(
             targetVersionName = latest.latest.versionName,
@@ -539,17 +619,71 @@ internal class VersionUpdateCoordinator(
             is XmsfInstallResult.Installed -> {
                 pairedOtaJournal.clear()
                 setHint(UpdateTarget.Runtime, VersionRowHint.Installed)
+                restartManager()
+                return false
             }
-            else -> setHint(
-                UpdateTarget.Runtime,
-                when (result) {
-                    is XmsfInstallResult.GuidanceOpened -> VersionRowHint.Unsupported
-                    is XmsfInstallResult.HandedOff ->
-                        VersionRowHint.HandedOffTo(result.installerLabel)
-                    is XmsfInstallResult.Failed -> VersionRowHint.Failed(result.message)
-                    is XmsfInstallResult.Installed -> VersionRowHint.UpToDate
-                },
-            )
+            is XmsfInstallResult.HandedOff -> {
+                setHint(UpdateTarget.Runtime, VersionRowHint.HandedOffTo(result.installerLabel))
+                watchRuntimeConfirmation(latest.latest.versionName, result.installerLabel)
+                return true
+            }
+            is XmsfInstallResult.GuidanceOpened -> {
+                setHint(UpdateTarget.Runtime, VersionRowHint.Unsupported)
+                return true
+            }
+            is XmsfInstallResult.Failed -> {
+                setHint(UpdateTarget.Runtime, VersionRowHint.Failed(result.message))
+                return true
+            }
+        }
+    }
+
+    /**
+     * A paired runtime install landed in-process (root/session path): retire
+     * the journal and restart the manager for a cold-start re-pair with the
+     * new runtime. Only the paired flow journals anything, so the legacy
+     * settings path keeps its in-place behavior.
+     */
+    private fun runtimeInstallLanded() {
+        if (!_pairedStarted.value) return
+        pairedOtaJournal.clear()
+        restartManager()
+    }
+
+    /**
+     * A third-party installer owns the commit and its result is invisible to
+     * this process, so poll the installed package until it reports
+     * [targetVersionName] or the wait times out. Landing retires the journal
+     * and restarts the manager; timing out turns the row red so the dialog's
+     * retry becomes available. Runs on [confirmationScope]; the install mutex
+     * is never held across the wait.
+     */
+    private fun watchRuntimeConfirmation(targetVersionName: String, installerLabel: String) {
+        runtimeConfirmationJob?.cancel()
+        runtimeConfirmationJob = confirmationScope.launch {
+            val deadline = System.currentTimeMillis() + confirmationTimeoutMs
+            var landed = false
+            while (!landed && System.currentTimeMillis() < deadline) {
+                delay(confirmationPollMs)
+                val installed = withContext(Dispatchers.IO) {
+                    runCatching { deliveryProvider().probeInstalledVersionName() }.getOrNull()
+                }
+                landed = installed != null &&
+                    !XmsfVersionComparator.isNewer(targetVersionName, installed)
+            }
+            if (landed) {
+                setHint(UpdateTarget.Runtime, VersionRowHint.Installed)
+                pairedOtaJournal.clear()
+                restartManager()
+            } else {
+                setHint(
+                    UpdateTarget.Runtime,
+                    VersionRowHint.Failed(
+                        "$installerLabel did not confirm runtime $targetVersionName " +
+                            "within ${confirmationTimeoutMs / 1000}s",
+                    ),
+                )
+            }
         }
     }
 
@@ -605,5 +739,10 @@ internal class VersionUpdateCoordinator(
         is XmsfLatestCheck.UpToDate -> VersionRowHint.UpToDate
         is XmsfLatestCheck.Unsupported -> VersionRowHint.Unsupported
         is XmsfLatestCheck.Failed -> VersionRowHint.Failed(message)
+    }
+
+    private companion object {
+        const val CONFIRMATION_POLL_MS = 1_000L
+        const val CONFIRMATION_TIMEOUT_MS = 120_000L
     }
 }

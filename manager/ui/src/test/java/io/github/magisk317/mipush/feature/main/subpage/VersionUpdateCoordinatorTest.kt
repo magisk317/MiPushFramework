@@ -13,9 +13,14 @@ import io.github.magisk317.uikit.update.AppUpdateController
 import io.github.magisk317.uikit.update.UpdateCheckResult
 import io.github.magisk317.uikit.update.UpdateManifest
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -72,7 +77,7 @@ class VersionUpdateCoordinatorTest {
     @Test
     fun `pending pair resumes runtime after manager restart and allows runtime retry`() = runBlocking {
         val journal = InMemoryPairedOtaJournal().apply {
-            begin(managerManifest("2.0.0"), runtimeManifest("1.0.10"))
+            begin(2000L, "2.0.0", "1.0.10")
         }
         var installAttempt = 0
         val delivery = FakeXmsfDelivery(
@@ -110,7 +115,7 @@ class VersionUpdateCoordinatorTest {
     @Test
     fun `pending pair is retired when a fresh probe finds the runtime up to date`() = runBlocking {
         val journal = InMemoryPairedOtaJournal().apply {
-            begin(managerManifest("2.0.0"), runtimeManifest("1.0.9"))
+            begin(2000L, "2.0.0", "1.0.9")
         }
         val delivery = FakeXmsfDelivery(latest = XmsfLatestCheck.UpToDate)
         val coordinator = coordinator(
@@ -273,12 +278,124 @@ class VersionUpdateCoordinatorTest {
         assertTrue(coordinator.runtimeHint.value is VersionRowHint.UpToDate)
     }
 
+    @Test
+    fun `runtime-only pair journals the debt and restarts the manager once installed`() = runBlocking {
+        val journal = InMemoryPairedOtaJournal()
+        val delivery = FakeXmsfDelivery(
+            latest = XmsfLatestCheck.Available(runtimeManifest("1.0.10")),
+        )
+        var restarts = 0
+        val coordinator = coordinator(
+            manager = UpdateCheckResult.UpToDate,
+            controller = mockk(relaxed = true),
+            delivery = delivery,
+            journal = journal,
+            installedVersionCode = 2000,
+            restartManager = { restarts++ },
+        )
+
+        coordinator.checkAndShowPaired()
+        coordinator.startPairedUpdate()
+
+        assertEquals(listOf("1.0.10"), delivery.installCalls)
+        assertEquals(VersionRowHint.Installed, coordinator.runtimeHint.value)
+        // The landed install retired the journal and replaced the process.
+        assertEquals(null, journal.read())
+        assertEquals(1, restarts)
+    }
+
+    @Test
+    fun `runtime handoff is confirmed by polling and restarts the manager`() = runBlocking {
+        val journal = InMemoryPairedOtaJournal()
+        val delivery = FakeXmsfDelivery(
+            latest = XmsfLatestCheck.Available(runtimeManifest("1.0.10")),
+            result = XmsfInstallResult.HandedOff("com.rosan.installer.x.revived", "Revived"),
+        )
+        var restarts = 0
+        val coordinator = coordinator(
+            manager = UpdateCheckResult.UpToDate,
+            controller = mockk(relaxed = true),
+            delivery = delivery,
+            journal = journal,
+            installedVersionCode = 2000,
+            restartManager = { restarts++ },
+        )
+
+        coordinator.checkAndShowPaired()
+        coordinator.startPairedUpdate()
+
+        assertTrue(coordinator.runtimeHint.value is VersionRowHint.HandedOffTo)
+
+        // The installer lands the APK out of process; the poll must notice.
+        delivery.installedVersionName = "1.0.10"
+        withTimeout(5_000) { while (restarts == 0) delay(20L) }
+
+        assertEquals(VersionRowHint.Installed, coordinator.runtimeHint.value)
+        assertEquals(null, journal.read())
+    }
+
+    @Test
+    fun `runtime handoff timeout reports failure and keeps the journal`() = runBlocking {
+        val journal = InMemoryPairedOtaJournal()
+        val delivery = FakeXmsfDelivery(
+            latest = XmsfLatestCheck.Available(runtimeManifest("1.0.10")),
+            result = XmsfInstallResult.HandedOff("com.rosan.installer.x.revived", "Revived"),
+        )
+        var restarts = 0
+        val coordinator = coordinator(
+            manager = UpdateCheckResult.UpToDate,
+            controller = mockk(relaxed = true),
+            delivery = delivery,
+            journal = journal,
+            installedVersionCode = 2000,
+            restartManager = { restarts++ },
+            confirmationPollMs = 5L,
+            confirmationTimeoutMs = 40L,
+        )
+
+        coordinator.checkAndShowPaired()
+        coordinator.startPairedUpdate()
+
+        withTimeout(5_000) {
+            while (coordinator.runtimeHint.value !is VersionRowHint.Failed) delay(10L)
+        }
+
+        // No silent Waiting: the row is red and the journal keeps the pair
+        // retry-eligible instead of trapping the dialog.
+        assertTrue(coordinator.canRetryPairedRuntime)
+        assertTrue(journal.read() != null)
+        assertEquals(0, restarts)
+    }
+
+    @Test
+    fun `retired pair on startup does not open the dialog`() = runBlocking {
+        val journal = InMemoryPairedOtaJournal().apply {
+            begin(2000L, "2.0.0", "1.0.9")
+        }
+        val coordinator = coordinator(
+            manager = UpdateCheckResult.UpToDate,
+            controller = mockk(relaxed = true),
+            delivery = FakeXmsfDelivery(latest = XmsfLatestCheck.UpToDate),
+            journal = journal,
+            installedVersionCode = 2000,
+        )
+
+        coordinator.checkOnStartup()
+
+        assertEquals(null, journal.read())
+        assertFalse(coordinator.pairedVisible.value)
+    }
+
     private fun coordinator(
         manager: UpdateCheckResult,
         controller: VersionUpdateController,
         delivery: FakeXmsfDelivery,
         journal: InMemoryPairedOtaJournal = InMemoryPairedOtaJournal(),
         installedVersionCode: Int = 0,
+        restartManager: () -> Unit = {},
+        confirmationScope: CoroutineScope = CoroutineScope(Dispatchers.Default),
+        confirmationPollMs: Long = 1L,
+        confirmationTimeoutMs: Long = 2_000L,
     ): VersionUpdateCoordinator {
         val checker = object : VersionUpdateChecker {
             override suspend fun check(skippedVersionCode: Int): UpdateCheckResult = manager
@@ -289,17 +406,25 @@ class VersionUpdateCoordinatorTest {
             controller = controller,
             pairedOtaJournal = journal,
             deliveryProvider = { delivery },
+            restartManager = restartManager,
+            confirmationScope = confirmationScope,
+            confirmationPollMs = confirmationPollMs,
+            confirmationTimeoutMs = confirmationTimeoutMs,
         )
     }
 
     private class InMemoryPairedOtaJournal : PairedOtaJournal {
         private var pending: PairedOtaJournal.Pending? = null
         override fun read(): PairedOtaJournal.Pending? = pending
-        override fun begin(manager: UpdateManifest, runtime: XmsfRuntimeManifest) {
+        override fun begin(
+            managerVersionCode: Long,
+            managerVersionName: String?,
+            runtimeVersionName: String,
+        ) {
             pending = PairedOtaJournal.Pending(
-                managerVersionCode = manager.versionCode.toLong(),
-                managerVersionName = manager.versionName,
-                runtimeVersionName = runtime.versionName,
+                managerVersionCode = managerVersionCode,
+                managerVersionName = managerVersionName,
+                runtimeVersionName = runtimeVersionName,
             )
         }
         override fun clear() {
@@ -330,10 +455,13 @@ class VersionUpdateCoordinatorTest {
         private val onEnsureInstalled: suspend (String?, (Int) -> Unit) -> XmsfInstallResult = { _, _ -> result },
     ) : XmsfDelivery {
         val installCalls = mutableListOf<String>()
+        @Volatile
+        var installedVersionName: String? = null
         override val status = MutableStateFlow(XmsfStatus())
         override suspend fun refresh(): XmsfStatus = status.value
         override val canInstallDirectly: Boolean get() = installsDirectly
         override suspend fun checkLatestRuntime(targetManagerVersionCode: Long?): XmsfLatestCheck = latest
+        override fun probeInstalledVersionName(): String? = installedVersionName
         override suspend fun ensureInstalled(
             targetVersionName: String?,
             onProgress: (Int) -> Unit,

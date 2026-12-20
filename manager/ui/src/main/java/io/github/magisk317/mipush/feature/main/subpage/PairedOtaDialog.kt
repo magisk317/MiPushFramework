@@ -111,14 +111,24 @@ internal fun PairedOtaDialog(
     val retryRuntime = failed && coordinator.canRetryPairedRuntime
     val retryManager = failed && started && !managerCompleted &&
         managerState is UpdateUiState.Failed
+    val inFlight = managerRow.state == PairedRowState.Downloading ||
+        managerRow.state == PairedRowState.WaitingForInstall ||
+        managerRow.state == PairedRowState.Installing ||
+        runtimeRow.state == PairedRowState.Downloading ||
+        runtimeRow.state == PairedRowState.WaitingForSystemConfirmation
+    // A dialog with no button to press and no leg in flight has nothing left
+    // to guard: exit (back, outside tap) must always be on so a state the
+    // coordinator can no longer advance never traps the user.
+    val canExit = terminal || failed ||
+        (!canStart && !managerReadyToInstall && !retryRuntime && !retryManager && !inFlight)
 
     AppAlertDialog(
         onDismissRequest = {
-            if (terminal || failed) coordinator.dismissPaired()
+            if (canExit) coordinator.dismissPaired()
         },
         properties = DialogProperties(
-            dismissOnBackPress = terminal || failed,
-            dismissOnClickOutside = false,
+            dismissOnBackPress = canExit,
+            dismissOnClickOutside = canExit,
         ),
         title = {
             AppText(

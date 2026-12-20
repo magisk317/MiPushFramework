@@ -56,6 +56,14 @@ interface XmsfDelivery {
         targetManagerVersionCode: Long? = null,
     ): XmsfInstallResult
 
+    /**
+     * Fresh PackageManager read of the installed runtime's versionName, or
+     * null when none is installed. Unlike [status] this never answers from a
+     * cached snapshot, which is what makes it safe to poll while a
+     * third-party installer applies a handoff. Call off the main thread.
+     */
+    fun probeInstalledVersionName(): String?
+
     /** Open the manual guidance page (release listing) in the browser. */
     fun openGuidance(context: Context)
 }
