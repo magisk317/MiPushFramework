@@ -61,6 +61,19 @@ interface PushShellRegistrationBridge {
     fun hasPendingAppAbsent(context: Context, packageName: String): Boolean
     fun flushAppAbsentBeforeRegister(context: Context, packageName: String): Boolean
     fun markPackageUnregistered(context: Context, packageName: String)
+
+    /**
+     * A server-side dead registration was just observed for [packageName]: the gateway answered
+     * an inbound push with a RegIdExpired error notification. The shell decides whether to drive
+     * an automatic re-registration.
+     */
+    fun reportServerRegistrationExpired(context: Context, packageName: String)
+
+    /**
+     * A confirmed successful registration result landed for [packageName]; the shell clears any
+     * pending expired-registration recovery budget.
+     */
+    fun reportServerRegistrationSucceeded(context: Context, packageName: String)
 }
 
 interface PushShellPolicyBridge {

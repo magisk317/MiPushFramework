@@ -63,6 +63,8 @@ class RegistrationHelper(
 
     companion object : CompanionLogSupport {
         override val logTag = "RegistrationHelper"
+
+        private const val ROOT_FORCE_REGISTER_LAUNCH_TIMEOUT_MS = 5_000L
         @JvmStatic
         fun classifyForceRegisterPlan(
             packageName: String,
@@ -308,6 +310,42 @@ class RegistrationHelper(
             regIdExpiredContainer.metaInfo = metaInfo
             return regIdExpiredContainer
         }
+
+        /**
+         * Root ActivityManager pull-up for force-register. The xmsf process launching activities
+         * itself is subject to Android's background-launch policy, while root's `am start -W` is
+         * not, and it reports whether the launch actually happened. Shared with the Manager
+         * gateway so manual repair and expired-registration auto recovery run one command pair.
+         */
+        @JvmStatic
+        fun rootLaunchForForceRegister(context: Context, packageName: String): Boolean {
+            val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
+            val component = launchIntent.component?.flattenToShortString() ?: return false
+            val userId = Utils.requireValidUserId(Utils.myUserId())
+            val enable = AppRootAccessFacade.runRootCommand(
+                "pm enable --user $userId ${shellQuoteRootArgument(packageName)}",
+                timeoutMs = ROOT_FORCE_REGISTER_LAUNCH_TIMEOUT_MS,
+            )
+            if (!enable.isSuccess) {
+                logW("force register root launch: pm enable failed pkg=$packageName exitCode=${enable.exitCode}")
+            }
+            val result = AppRootAccessFacade.runRootCommand(
+                "am start --user $userId -W -n ${shellQuoteRootArgument(component)}",
+                timeoutMs = ROOT_FORCE_REGISTER_LAUNCH_TIMEOUT_MS,
+            )
+            val output = (result.stdoutText + "\n" + result.stderrText).trim()
+            val failed = output.contains("Error", ignoreCase = true) ||
+                output.contains("Exception", ignoreCase = true)
+            logI(
+                "force register root launch pkg=$packageName component=$component " +
+                    "success=${result.isSuccess && !failed} exitCode=${result.exitCode} " +
+                    "timedOut=${result.timedOut}",
+            )
+            return result.isSuccess && !failed
+        }
+
+        private fun shellQuoteRootArgument(value: String): String =
+            "'" + value.replace("'", "'\"'\"'") + "'"
 
         /**
          * Thaw/pull a target package to the foreground for force-register, aligned with upstream

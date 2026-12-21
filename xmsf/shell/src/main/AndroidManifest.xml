@@ -41,6 +41,9 @@
     <permission
             android:name="com.xiaomi.xmsf.permission.BIND_MANAGER_RUNTIME"
             android:protectionLevel="signature" />
+    <permission
+            android:name="com.xiaomi.xmsf.permission.MANAGER_RELAUNCH"
+            android:protectionLevel="signature" />
     <!-- Stock XMSF 7.4.67-C declares this permission for the USE_INTELLIGENT_HB broadcast so only
          system/signature callers can request a short heartbeat keep window. XMPushService registers
          its receiver with this permission, so the package must both declare and use it. -->
@@ -259,6 +262,22 @@
                 android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!--
+          Post-runtime-OTA Manager relaunch relay. The Manager's own activity-PendingIntent
+          alarm dies against the Android 14 background-launch policy once its process is
+          gone; a broadcast has no such policy, and the root am-start path inside the
+          receiver is BAL-exempt. Signature-guarded (manager and runtime share the release
+          key) and single-target by construction.
+        -->
+        <receiver
+                android:name="io.github.magisk317.mipush.receiver.ManagerRelaunchReceiver"
+                android:exported="true"
+                android:permission="com.xiaomi.xmsf.permission.MANAGER_RELAUNCH">
+            <intent-filter>
+                <action android:name="com.xiaomi.xmsf.action.RELAUNCH_MANAGER" />
             </intent-filter>
         </receiver>
 

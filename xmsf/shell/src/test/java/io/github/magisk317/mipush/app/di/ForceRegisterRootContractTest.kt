@@ -23,7 +23,10 @@ class ForceRegisterRootContractTest {
 
     @Test
     fun `dispatch success is confirmed by a registration result instead of the send itself`() {
-        val source = resolveSource().readText()
+        // The root pull-up command now lives in RegistrationHelper's shared helper
+        // (the manual repair flow and the expired-reg auto-recovery launch the same
+        // way), so this contract spans the adapter and the helper sources.
+        val source = resolveSource().readText() + resolveRegistrationHelperSource().readText()
 
         // The result path must wait for the app to report back, not report the send as success.
         assertTrue(source.contains("private suspend fun awaitForceRegisterResult("))
@@ -43,4 +46,7 @@ class ForceRegisterRootContractTest {
         return candidates.firstOrNull(File::isFile)
             ?: error("ManagerRuntimeAdapters.kt not found from ${File(".").absolutePath}")
     }
+
+    private fun resolveRegistrationHelperSource(): File =
+        File("src/main/java/io/github/magisk317/mipush/utils/RegistrationHelper.kt")
 }

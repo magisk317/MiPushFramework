@@ -12,6 +12,7 @@ import io.github.magisk317.mipush.platform.support.XMPushUtils
 import io.github.magisk317.mipush.push.pipeline.StalePackagePushGuard
 import io.github.magisk317.mipush.push.pipeline.LogoutFenceStore
 import io.github.magisk317.mipush.service.RegisterRecorder
+import io.github.magisk317.mipush.service.runtime.RegistrationExpiredAutoRecovery
 import io.github.magisk317.mipush.runtime.PushRuntimeChannelTracker
 import io.github.magisk317.mipush.runtime.core.ConnectionStatus
 import io.github.magisk317.mipush.runtime.store.kmp.RuntimeRegisteredApplicationRow
@@ -318,6 +319,14 @@ object DefaultPushShellBridge : PushShellBridge {
         if (com.xiaomi.push.service.MIPushNotificationHelper.hasLocalNotifyType(context, packageName)) {
             com.xiaomi.push.service.MIPushNotificationHelper.clearLocalNotifyType(context, packageName)
         }
+    }
+
+    override fun reportServerRegistrationExpired(context: Context, packageName: String) {
+        RegistrationExpiredAutoRecovery.onRegIdExpired(context, packageName)
+    }
+
+    override fun reportServerRegistrationSucceeded(context: Context, packageName: String) {
+        RegistrationExpiredAutoRecovery.onRegistrationSuccess(context, packageName)
     }
 
     override fun applyConfigurations(packageName: String, container: XmPushActionContainer) {

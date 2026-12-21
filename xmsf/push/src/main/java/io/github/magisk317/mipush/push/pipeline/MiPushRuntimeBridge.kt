@@ -20,6 +20,8 @@ import com.xiaomi.xmpush.thrift.ActionType
 import com.xiaomi.xmpush.thrift.XmPushActionRegistrationResult
 import com.xiaomi.xmpush.thrift.XmPushActionUnRegistrationResult
 import com.xiaomi.xmpush.thrift.XmPushActionContainer
+import com.xiaomi.xmpush.thrift.NotificationType
+import com.xiaomi.xmpush.thrift.XmPushActionNotification
 import io.github.magisk317.mipush.runtime.PushRegistrationState
 import io.github.magisk317.mipush.runtime.PushRuntime
 import io.github.magisk317.mipush.runtime.PushRuntimePendingPacketStore
@@ -339,13 +341,20 @@ object MiPushRuntimeBridge {
                 container.packageName?.let { LogoutFenceStore.clearPendingUnregistration(context, it) }
             }
             if (container.action == ActionType.Registration &&
-                resolveRegistrationResultOutcome(container)?.success == true &&
-                LogoutFenceStore.registrationCanOpen(context, container.packageName.orEmpty())
+                resolveRegistrationResultOutcome(container)?.success == true
             ) {
-                // A successful explicit registration is the login-side acknowledgement. Keep the
-                // logout fence until this server result, so an offline logout cannot be reopened
-                // by a local SDK call alone.
-                LogoutFenceStore.clear(context, container.packageName.orEmpty())
+                // A live server-side registration makes any expired-recovery budget moot.
+                container.packageName?.let { pkg ->
+                    runCatching {
+                        PushShellBridgeHolder.registration().reportServerRegistrationSucceeded(context, pkg)
+                    }.onFailure { logE("reportServerRegistrationSucceeded failed pkg=$pkg", it) }
+                }
+                if (LogoutFenceStore.registrationCanOpen(context, container.packageName.orEmpty())) {
+                    // A successful explicit registration is the login-side acknowledgement. Keep the
+                    // logout fence until this server result, so an offline logout cannot be reopened
+                    // by a local SDK call alone.
+                    LogoutFenceStore.clear(context, container.packageName.orEmpty())
+                }
             }
             markNotificationDispatchAllowance(
                 packageName = container.packageName,
@@ -367,6 +376,22 @@ object MiPushRuntimeBridge {
             }
         }.onFailure {
             logE("recordEvent failed source=$source packetBytesLen=$packetBytesLen", it)
+        }
+        if (!isMockReplay && container.action == ActionType.Notification && !container.isRequest) {
+            // The gateway reports a dead registration by answering the push with a notification
+            // whose type is the RegIdExpired error text; hand it to the shell recovery budget.
+            val notificationType = runCatching { decodeMessageBody(container) }
+                .getOrNull()
+                ?.let { it as? XmPushActionNotification }
+                ?.type
+            if (NotificationType.RegIdExpired.value.equals(notificationType, ignoreCase = true)) {
+                runCatching {
+                    PushShellBridgeHolder.registration().reportServerRegistrationExpired(
+                        context,
+                        container.packageName.orEmpty(),
+                    )
+                }.onFailure { logE("reportServerRegistrationExpired failed pkg=${container.packageName}", it) }
+            }
         }
         return true
     }
