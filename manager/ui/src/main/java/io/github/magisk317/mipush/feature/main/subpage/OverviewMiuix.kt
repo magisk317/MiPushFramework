@@ -24,6 +24,7 @@ import io.github.magisk317.uikit.common.AppSnackbarHostState
 import io.github.magisk317.uikit.surface.MiuixActionRow
 import io.github.magisk317.uikit.surface.MiuixStatusCheckCard
 import io.github.magisk317.uikit.surface.OverviewValueState
+import io.github.magisk317.uikit.surface.rememberStatusCardClickHandler
 import io.github.magisk317.uikit.surface.PageScaffoldMiuix
 import io.github.magisk317.uikit.surface.overviewIcon
 import top.yukonga.miuix.kmp.basic.Card
@@ -48,9 +49,11 @@ internal fun OverviewMiuix(
 ) {
     val scrollState = rememberScrollState()
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val unknown = stringResource(UiKitR.string.unknown)
-    val runtimeVersion = state.runtimeVersionName ?: unknown
-    val connected = state.connectionState == ManagerProtocol.CONNECTION_STATE_CONNECTED
+    val connectionState = state.connectionState
+    val connected = connectionState == ManagerProtocol.CONNECTION_STATE_CONNECTED
+    val statusCardClick = rememberStatusCardClickHandler(
+        onDiagnosticsToggle = actions.onStatusCardClick,
+    )
 
     PageScaffoldMiuix(
         title = stringResource(R.string.app_name),
@@ -78,14 +81,16 @@ internal fun OverviewMiuix(
                 passed = connected,
                 title = stringResource(
                     if (connected) {
-                        R.string.overview_status_working
+                        R.string.overview_status_module_activated
                     } else {
-                        R.string.overview_status_not_connected
+                        R.string.overview_status_module_not_activated
                     },
                 ),
-                badge = runtimeVersion,
-                summary = stringResource(state.connectionState.statusBadgeLabel()),
-                onClick = actions.onStatusCardClick,
+                summary = stringResource(
+                    R.string.overview_runtime_summary,
+                    stringResource(connectionState.statusBadgeLabel()),
+                ),
+                onClick = statusCardClick,
             )
 
             Card(modifier = Modifier.fillMaxWidth()) {
