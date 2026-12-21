@@ -62,7 +62,6 @@ import io.github.magisk317.mipush.compat.RegistrationStateStore
 import io.github.magisk317.mipush.push.bridge.PushShellBridgeHolder
 import io.github.magisk317.mipush.notification.NotificationManagerEx
 import io.github.magisk317.mipush.platform.support.Global
-import io.github.magisk317.mipush.platform.support.AppRootAccessFacade
 import io.github.magisk317.mipush.platform.support.PermissionUtils
 import io.github.magisk317.mipush.platform.support.ShellUtils
 import io.github.magisk317.mipush.runtime.android.PackageRegistrationGuard
@@ -103,7 +102,6 @@ import io.github.magisk317.mipush.common.logging.StableLogTag
 @StableLogTag
 private const val FORCE_REGISTER_RESULT_TIMEOUT_MS = 6_000L
 private const val FORCE_REGISTER_RESULT_POLL_MS = 250L
-private const val FORCE_REGISTER_ROOT_LAUNCH_TIMEOUT_MS = 5_000L
 
 class XmsfManagerApplicationGateway : ManagerApplicationGateway {
 
@@ -447,31 +445,8 @@ class XmsfManagerApplicationGateway : ManagerApplicationGateway {
         return forceRegisterWithFeedback(context, packageName, registeredType)
     }
 
-    private fun launchTargetAppViaRoot(context: Context, packageName: String): Boolean {
-        val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
-        val component = launchIntent.component?.flattenToShortString() ?: return false
-        val userId = Utils.requireValidUserId(Utils.myUserId())
-        val enable = AppRootAccessFacade.runRootCommand(
-            "pm enable --user $userId ${shellQuote(packageName)}",
-            timeoutMs = FORCE_REGISTER_ROOT_LAUNCH_TIMEOUT_MS,
-        )
-        if (!enable.isSuccess) {
-            logW("force register: pm enable failed pkg=$packageName exitCode=${enable.exitCode}")
-        }
-        val result = AppRootAccessFacade.runRootCommand(
-            "am start --user $userId -W -n ${shellQuote(component)}",
-            timeoutMs = FORCE_REGISTER_ROOT_LAUNCH_TIMEOUT_MS,
-        )
-        val output = (result.stdoutText + "\n" + result.stderrText).trim()
-        val failed = output.contains("Error", ignoreCase = true) ||
-            output.contains("Exception", ignoreCase = true)
-        logI(
-            "force register root launch pkg=$packageName component=$component " +
-                "success=${result.isSuccess && !failed} exitCode=${result.exitCode} " +
-                "timedOut=${result.timedOut}",
-        )
-        return result.isSuccess && !failed
-    }
+    private fun launchTargetAppViaRoot(context: Context, packageName: String): Boolean =
+        RegistrationHelper.rootLaunchForForceRegister(context, packageName)
 
     private fun recordForceRegisterStage(
         packageName: String,
@@ -581,7 +556,6 @@ class XmsfManagerApplicationGateway : ManagerApplicationGateway {
             event.date >= startedAtMs && event.info.isNullOrBlank()
         }
 
-    private fun shellQuote(value: String): String = "'" + value.replace("'", "'\"'\"'") + "'"
 
 }
 
