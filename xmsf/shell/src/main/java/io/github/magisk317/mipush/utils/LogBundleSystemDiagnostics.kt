@@ -190,6 +190,16 @@ internal object LogBundleSystemDiagnostics {
     }
 
     internal fun copySystemUiHookLogs(stagingDir: File, details: MutableList<String>) {
+        val presence = com.xiaomi.xmsf.utils.HookPresenceStore.snapshotFor(
+            com.xiaomi.xmsf.utils.HookPresenceStore.SYSTEMUI_PROCESS,
+        )
+        details += if (presence == null) {
+            "systemui hook presence: none (no heartbeat since this runtime process started)"
+        } else {
+            val ageMs = (System.currentTimeMillis() - presence.seenAtMs).coerceAtLeast(0L)
+            "systemui hook presence: pid=${presence.pid} age_ms=$ageMs " +
+                "version=${presence.moduleVersion} commit=${presence.gitCommit}"
+        }
         val target = File(stagingDir, "app/log")
         if (!ensureDirectory(target, recreateWhenFile = true)) {
             details += "systemui hook log failed: output dir unavailable"

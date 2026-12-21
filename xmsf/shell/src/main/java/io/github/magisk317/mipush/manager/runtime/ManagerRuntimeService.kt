@@ -461,6 +461,10 @@ internal fun ManagerConnectionSnapshot.toWireDto(): ManagerConnectionSnapshotDto
         lastReconnectToConnectedLatencyMs = lastReconnectToConnectedLatencyMs,
         moduleHooked = moduleHooked,
         identityHooked = identityHooked,
+        systemUiHookSeenAtMs = systemUiHookSeenAtMs,
+        systemUiHookPid = systemUiHookPid,
+        systemUiHookModuleVersion = systemUiHookModuleVersion,
+        systemUiHookGitCommit = systemUiHookGitCommit,
     )
 
 private fun io.github.magisk317.mipush.manager.application.ManagerRuntimeEnvironmentSnapshot.toWireDto():

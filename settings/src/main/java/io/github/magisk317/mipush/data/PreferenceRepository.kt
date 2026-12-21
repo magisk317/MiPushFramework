@@ -6,6 +6,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -34,7 +35,10 @@ import io.github.magisk317.mipush.common.KEY_WIZARD_SEEN_VERSION
 import io.github.magisk317.mipush.common.ISLAND_PREF_TIMEOUT
 import io.github.magisk317.mipush.common.utils.Utils
 import io.github.magisk317.mipush.utils.ConfigDefaults
+import java.io.IOException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
@@ -52,6 +56,18 @@ data class IslandSettingsSnapshot(
     val thirdPartyIconPack: Boolean,
     val systemAppIconPack: Boolean,
     val dualAppEnabled: Boolean,
+)
+
+data class ThemeSettingsSnapshot(
+    val mode: Int,
+    val uiKitStyle: Int,
+    val dynamicColor: Boolean,
+    val accentColorArgb: Int,
+    val monetEnabled: Boolean,
+    val paletteStyle: Int,
+    val colorSpec: Int,
+    val surfaceBlur: Boolean,
+    val layoutScale: Int,
 )
 
 data class KeepAliveSettingsSnapshot(
@@ -196,24 +212,30 @@ class PreferenceRepository constructor(
     val eventGroupByApp: Flow<Boolean> = dataStore.data.map { it[EVENT_GROUP_BY_APP] ?: false }
     val appFilterMode: Flow<Int> = dataStore.data.map { it[APP_FILTER_MODE] ?: 0 }
     val showSystemApps: Flow<Boolean> = dataStore.data.map { it[SHOW_SYSTEM_APPS] ?: false }
-    val themeMode: Flow<Int> = dataStore.data.map { it[THEME_MODE] ?: 0 }
-    val uiKitStyle: Flow<Int> = dataStore.data.map { it[UI_KIT_STYLE] ?: DEFAULT_UI_KIT_STYLE }
-    val themeDynamicColor: Flow<Boolean> = dataStore.data.map { it[THEME_DYNAMIC_COLOR] ?: true }
-    val themeAccentColor: Flow<Int> = dataStore.data.map { it[THEME_ACCENT_COLOR] ?: 0 }
-    val themeMonetEnabled: Flow<Boolean> = dataStore.data.map { it[THEME_MONET_ENABLED] ?: false }
-    val themePaletteStyle: Flow<Int> = dataStore.data.map { preferences ->
-        preferences[THEME_PALETTE_STYLE]?.takeIf { it in 0..8 } ?: 0
+
+    private val appearancePreferences = dataStore.data.catch { error ->
+        if (error !is IOException) throw error
+        emit(emptyPreferences())
     }
-    val themeColorSpec: Flow<Int> = dataStore.data.map { preferences ->
-        preferences[THEME_COLOR_SPEC]?.takeIf { it in 0..1 } ?: 1
-    }
-    val themeSurfaceBlur: Flow<Boolean> = dataStore.data.map { it[THEME_SURFACE_BLUR] ?: false }
-    val uiLayoutScale: Flow<Int> = dataStore.data.map { preferences ->
-        preferences[UI_LAYOUT_SCALE]?.takeIf { it in 0..2 } ?: 1
-    }
-    val navigationFloatingBottomBar: Flow<Boolean> = dataStore.data.map { it[NAV_FLOATING_BOTTOM_BAR] ?: true }
-    val navigationBottomBarBlur: Flow<Boolean> = dataStore.data.map { it[NAV_BOTTOM_BAR_BLUR] ?: false }
-    val navigationBottomBarBackdrop: Flow<Boolean> = dataStore.data.map { it[NAV_BOTTOM_BAR_BACKDROP] ?: false }
+
+    // The first frame must use a single DataStore version for all theme fields.
+    val themeSettings: Flow<ThemeSettingsSnapshot> = appearancePreferences.map { preferences ->
+        ThemeSettingsSnapshot(
+            mode = preferences[THEME_MODE] ?: 0,
+            uiKitStyle = preferences[UI_KIT_STYLE] ?: DEFAULT_UI_KIT_STYLE,
+            dynamicColor = preferences[THEME_DYNAMIC_COLOR] ?: true,
+            accentColorArgb = preferences[THEME_ACCENT_COLOR] ?: 0,
+            monetEnabled = preferences[THEME_MONET_ENABLED] ?: false,
+            paletteStyle = preferences[THEME_PALETTE_STYLE]?.takeIf { it in 0..8 } ?: 0,
+            colorSpec = preferences[THEME_COLOR_SPEC]?.takeIf { it in 0..1 } ?: 1,
+            surfaceBlur = preferences[THEME_SURFACE_BLUR] ?: false,
+            layoutScale = preferences[UI_LAYOUT_SCALE]?.takeIf { it in 0..2 } ?: 1,
+        )
+    }.distinctUntilChanged()
+
+    val navigationFloatingBottomBar: Flow<Boolean> = appearancePreferences.map { it[NAV_FLOATING_BOTTOM_BAR] ?: true }
+    val navigationBottomBarBlur: Flow<Boolean> = appearancePreferences.map { it[NAV_BOTTOM_BAR_BLUR] ?: false }
+    val navigationBottomBarBackdrop: Flow<Boolean> = appearancePreferences.map { it[NAV_BOTTOM_BAR_BACKDROP] ?: false }
     val navigationBadges: Flow<Boolean> = dataStore.data.map { it[NAVIGATION_BADGES] ?: true }
     val runtimeLogRetentionDays: Flow<Int> = dataStore.data.map {
         (it[RUNTIME_LOG_RETENTION_DAYS] ?: 2)

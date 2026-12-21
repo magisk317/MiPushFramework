@@ -123,6 +123,10 @@ private fun ManagerConnectionSnapshotDto.toManagerConnectionSnapshot(): ManagerC
         lastReconnectToConnectedLatencyMs = lastReconnectToConnectedLatencyMs,
         moduleHooked = moduleHooked,
         identityHooked = identityHooked,
+        systemUiHookSeenAtMs = systemUiHookSeenAtMs,
+        systemUiHookPid = systemUiHookPid,
+        systemUiHookModuleVersion = systemUiHookModuleVersion,
+        systemUiHookGitCommit = systemUiHookGitCommit,
     )
 
 private fun ManagerRuntimeAvailability.toConnectionSnapshotSourceStatus(): ConnectionSnapshotSourceStatus =
