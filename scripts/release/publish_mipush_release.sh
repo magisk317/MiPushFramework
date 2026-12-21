@@ -83,53 +83,6 @@ release_tag() {
   fi
 }
 
-append_download_table() {
-  local tag_name="$1"
-  local output_file="$2"
-  local platform="${3:-source}"
-  local base_url abi message label badge_label prefix suffix color badge_url asset_url
-  local -a abis=(arm64-v8a armeabi-v7a universal)
-  local -a abi_short=(arm64 armv7 universal)
-  local -a assets=(
-    "MiPush|MiPush|.apk|1E88E5"
-    "XMSF-normal|normal_xmsf|.apk|2E7D32"
-    "XMSF-vc105|vc105_xmsf|.apk|EF6C00"
-    "Zygisk|MiPushZygisk|.zip|6A1B9A"
-  )
-
-  case "$platform" in
-    github|source)
-      base_url="https://github.com/${GITHUB_REPOSITORY:-magisk317/MiPushFramework}/releases/download/${tag_name}"
-      ;;
-    gitlab)
-      base_url="${CI_PROJECT_URL:-https://gitlab.com/magisk3171/MiPushFramework}/-/releases/${tag_name}/downloads"
-      ;;
-    *)
-      return 0
-      ;;
-  esac
-
-  {
-    printf '\n**Download based on your ABI:**\n\n'
-    printf '| 架构 | MiPush 管理器 | XMSF 运行时 (normal) | XMSF 运行时 (vc105) | MiPushZygisk 模块 |\n'
-    printf '| :--- | :---: | :---: | :---: | :---: |\n'
-    for i in "${!abis[@]}"; do
-      abi="${abis[$i]}"
-      message="${abi_short[$i]}"
-      printf '| %s' "$abi"
-      for spec in "${assets[@]}"; do
-        IFS='|' read -r label prefix suffix color <<< "$spec"
-        badge_label="${label//-/--}"
-        asset_url="${base_url}/${abi}_${prefix}_${tag_name}_release${suffix}"
-        badge_url="https://img.shields.io/badge/${badge_label}-${message}-${color}?logo=android&logoColor=white"
-        printf ' | [![%s-%s](%s)](%s)' "$label" "$message" "$badge_url" "$asset_url"
-      done
-      printf ' |\n'
-    done
-    printf '\n'
-  } >> "$output_file"
-}
-
 generate_release_notes() {
   local tag_name="$1"
   local output_file="$2"
@@ -139,6 +92,8 @@ generate_release_notes() {
   # surface (GitLab, GitHub, Xposed-Modules-Repo) renders the same two-badge
   # channel row (GitHub -> GitLab) followed by the changelog section. Google
   # Play distribution has stopped, so the Play badge is omitted.
+  # The ABI download table moved into the toolkit driver too (2026-12-01):
+  # same generator for all repos, column config stays project-local here.
   local toolkit_dir script
   toolkit_dir="$("$ROOT_DIR/scripts/resolve_ci_toolkit.sh")"
   script="${toolkit_dir}/release/release_notes.sh"
@@ -151,10 +106,13 @@ generate_release_notes() {
     --gitlab-project-url "${CI_PROJECT_URL:-https://gitlab.com/magisk3171/MiPushFramework}"
     --changelog "${MAGISK_RELEASE_CHANGELOG_FILE:-docs/CHANGELOG.md}"
     --output "$output_file"
+    --table-head "架构|MiPush 管理器|XMSF 运行时 (normal)|XMSF 运行时 (vc105)|MiPushZygisk 模块"
+    --table-abis "arm64-v8a=arm64,armeabi-v7a=armv7,universal=universal"
+    --table-columns "MiPush|MiPush|.apk|1E88E5,XMSF-normal|normal_xmsf|.apk|2E7D32,XMSF-vc105|vc105_xmsf|.apk|EF6C00,Zygisk|MiPushZygisk|.zip|6A1B9A"
   )
   case "$platform" in
-    github) args+=(--generate-github-notes) ;;
-    gitlab|source) ;;
+    github) args+=(--generate-github-notes --table-source github) ;;
+    gitlab|source) args+=(--table-source gitlab) ;;
     *)
       echo "ERROR: unsupported release-notes platform: $platform" >&2
       return 2
@@ -162,8 +120,6 @@ generate_release_notes() {
   esac
 
   bash "$script" "${args[@]}"
-
-  append_download_table "$tag_name" "$output_file" "$platform"
 }
 
 find_if_dir() {
@@ -395,8 +351,33 @@ resolve_commit_sha() {
   fi
 }
 
+read_release_version_code() {
+  # The release build resolves its versionCode once (resolve_play_release.sh in
+  # android:release:apk) and carries it downstream in play-release.env. Recording
+  # that number in build-info.json is what keeps the in-app release source on the
+  # allocator axis instead of regressing to the tag pipeline iid.
+  local strict="${1:-strict}"
+  local env_file="$ROOT_DIR/play-release.env"
+  if [[ ! -f "$env_file" ]]; then
+    if [[ "$strict" == "strict" ]]; then
+      echo "ERROR: play-release.env is missing; cannot record the release version axis" >&2
+      return 1
+    fi
+    echo "WARNING: play-release.env not found; build-info.json will carry no versionCode" >&2
+    return 0
+  fi
+  local code
+  code="$(sed -nE 's/^MAGISK_PLAY_VERSION_CODE="?([0-9]+)"?$/\1/p' "$env_file" | head -n 1)"
+  if [[ -z "$code" ]]; then
+    echo "ERROR: play-release.env carries no MAGISK_PLAY_VERSION_CODE" >&2
+    return 1
+  fi
+  printf '%s\n' "$code"
+}
+
 generate_build_info() {
   local output_dir="$1"
+  local version_code="${2:-}"
   local output_file="$output_dir/build-info.json"
   local commit_sha
   commit_sha="$(resolve_commit_sha)"
@@ -405,7 +386,7 @@ generate_build_info() {
     return 1
   fi
 
-  python3 - "$output_dir" "$output_file" "$commit_sha" <<'PY'
+  python3 - "$output_dir" "$output_file" "$commit_sha" "$version_code" <<'PY'
 import hashlib
 import json
 import os
@@ -417,6 +398,7 @@ from pathlib import Path
 output_dir = Path(sys.argv[1])
 output_file = Path(sys.argv[2])
 commit_sha = sys.argv[3]
+version_code = sys.argv[4] if len(sys.argv) > 4 else ""
 assets = []
 for asset_path in sorted(output_dir.iterdir(), key=lambda item: item.name):
     if not asset_path.is_file() or asset_path == output_file:
@@ -473,16 +455,47 @@ payload = {
     "ci": ci,
     "assets": assets,
 }
+if version_code:
+    payload["versionCode"] = int(version_code)
 output_file.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
 PY
+}
+
+generate_zygisk_update_channel() {
+  # The Zygisk module is installed by KernelSU/Magisk, not by our app, so the
+  # only way it learns about a release is the updateJson URL baked into its
+  # module.prop. The manifest must therefore ship with the same release as the
+  # zips: generated from the packaged module.prop, attached as a release asset.
+  local tag_name="$1"
+  local output_dir="$2"
+  local carry_forward="${3:-false}"
+  local notes_file="${MAGISK_RELEASE_NOTES_FILE:-release-notes.md}"
+  local generator="$ROOT_DIR/scripts/release/gen_zygisk_update_json.sh"
+  if [[ ! -f "$generator" ]]; then
+    echo "ERROR: missing $generator" >&2
+    return 1
+  fi
+  local -a args=(--tag "$tag_name" --asset-dir "$output_dir")
+  if [[ -f "$notes_file" ]]; then
+    args+=(--notes "$notes_file")
+  fi
+  if [[ "$carry_forward" == "true" ]]; then
+    args+=(--carry-forward)
+  fi
+  bash "$generator" "${args[@]}"
 }
 
 prepare_release_assets() {
   local tag_name="$1"
   local output_dir="$2"
+  local version_code="${3:-}"
+  local carry_forward="${4:-false}"
   collect_and_validate_release_assets "$tag_name"
   copy_assets "$output_dir" "${release_assets[@]}"
-  generate_build_info "$output_dir"
+  # Must run before build-info.json: the manifest and its changelog are release
+  # assets too and are hashed with the rest of the directory.
+  generate_zygisk_update_channel "$tag_name" "$output_dir" "$carry_forward"
+  generate_build_info "$output_dir" "$version_code"
 }
 
 verify_existing_package_asset() {
@@ -548,15 +561,21 @@ publish_gitlab_release() {
     return 1
   fi
 
-  local tag_name notes_file asset_dir package_name
+  local tag_name notes_file asset_dir package_name release_version_code
   tag_name="$(release_tag)"
   notes_file="${MAGISK_RELEASE_NOTES_FILE:-release-notes.md}"
   asset_dir="${MAGISK_GITLAB_RELEASE_ASSET_DIR:-release-assets}"
   package_name="${MAGISK_GITLAB_RELEASE_PACKAGE_NAME:-mipush-release}"
 
+  # Verify the version axis BEFORE anything is published: a release whose
+  # recorded versionCode sits at or below the beta CI watermark (or the previous
+  # release) is invisible to every client that runs an allocator-scale build.
+  release_version_code="$(read_release_version_code strict)"
+  bash "$ROOT_DIR/scripts/release/verify_release_version_axis.sh" "$release_version_code"
+
   generate_release_notes "$tag_name" "$notes_file" gitlab
 
-  prepare_release_assets "$tag_name" "$asset_dir"
+  prepare_release_assets "$tag_name" "$asset_dir" "$release_version_code" true
 
   MAGISK_RELEASE_NOTES_FILE="$notes_file" \
   MAGISK_RELEASE_NAME="$tag_name" \
@@ -581,7 +600,7 @@ case "$mode" in
     if [[ -z "$validation_asset_dir" ]]; then
       make_tmp_dir validation_asset_dir
     fi
-    prepare_release_assets "$current_tag" "$validation_asset_dir"
+    prepare_release_assets "$current_tag" "$validation_asset_dir" "$(read_release_version_code lenient)"
     echo "Validated release asset set and build metadata: $current_tag"
     ;;
   gitlab-release)
