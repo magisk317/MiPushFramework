@@ -208,15 +208,6 @@ object RegistrationExpiredAutoRecovery {
                 delivered
             }
         }
-        if (dispatched == null) {
-            recordStage(
-                packageName,
-                "auto_re_register_guard_refused",
-                EventRowResultType.DENY_DISABLED,
-                attempt,
-            )
-            return
-        }
         recordStage(
             packageName,
             if (dispatched) "auto_re_register_dispatched" else "auto_re_register_dispatch_failed",
@@ -267,6 +258,7 @@ object RegistrationExpiredAutoRecovery {
         }.getOrDefault(false)
         if (alreadyReported) return
         runCatching { prefs?.edit()?.putLong(EXHAUSTED_PREFIX + pkg, windowStartMs)?.commit() }
+            .onFailure { logW("persist exhausted marker failed for $pkg: ${it.localizedMessage}") }
         logW(
             "auto re-register budget exhausted for $pkg after $MAX_ATTEMPTS attempts in this " +
                 "window; push stays dropped upstream until a manual repair or a fresh " +
@@ -285,7 +277,7 @@ object RegistrationExpiredAutoRecovery {
             runBlocking {
                 EventDb.insertEventAsync(result, RegistrationType(info, packageName, null))
             }
-        }
+        }.onFailure { logW("record stage event failed for $packageName: ${it.localizedMessage}") }
         val attributes = buildMap {
             put("result", if (result == EventRowResultType.OK) "ok" else "skip")
             put("duration_ms", "0")
@@ -322,6 +314,6 @@ object RegistrationExpiredAutoRecovery {
                 ?.putLong(WINDOW_PREFIX + pkg, budget.windowStartMs)
                 ?.putLong(LAST_PREFIX + pkg, budget.lastDispatchMs)
                 ?.commit()
-        }
+        }.onFailure { logW("persist budget failed for $pkg: ${it.localizedMessage}") }
     }
 }
