@@ -54,6 +54,8 @@ import io.github.magisk317.uikit.theme.rememberThemeRevealState
 import io.github.magisk317.uikit.text.AppText
 import io.github.magisk317.uikit.theme.AppColorRole
 import io.github.magisk317.uikit.theme.appColor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private var placeholder by mutableStateOf("Search...")
 
@@ -192,7 +194,12 @@ open class MainActivity : AppCompatActivity() {
     }
 
     private suspend fun showLaunchReportIfNeeded(navController: NavHostController) {
-        val hasOutstanding = WizardRequirementProbe.hasOutstandingRequirement(this, permissionGateway)
+        // 冷启动先用 root 补齐漏掉的权限（典型是电池优化豁免），再决定是否弹授权页；
+        // 补齐失败时 hasOutstanding 仍会报未满足，授权页照常兜底。
+        val hasOutstanding = withContext(Dispatchers.IO) {
+            WizardRequirementProbe.silentGrantUnmetWithRoot(this@MainActivity, permissionGateway)
+            WizardRequirementProbe.hasOutstandingRequirement(this@MainActivity, permissionGateway)
+        }
         if (!WizardSPUtils.consumeLaunchReport(this, preferenceRepository, hasOutstanding)) return
         navController.navigateDetail(AppDestinations.LaunchReport.ROUTE)
     }
