@@ -3,6 +3,7 @@ package io.github.magisk317.mipush.feature.main.subpage
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -27,9 +28,13 @@ import io.github.magisk317.mipush.manager.R
 import io.github.magisk317.uikit.common.AppSnackbarHost
 import io.github.magisk317.uikit.common.AppSnackbarHostState
 import io.github.magisk317.uikit.preference.AppArrowItem
+import io.github.magisk317.uikit.preference.SectionCard
 import io.github.magisk317.uikit.surface.DoubleTapToTopOverlay
+import io.github.magisk317.uikit.surface.PageScaffoldExpressive
 import io.github.magisk317.uikit.surface.PageScaffoldMiuix
 import io.github.magisk317.uikit.surface.SectionColumn
+import io.github.magisk317.uikit.theme.UiKitStyle
+import io.github.magisk317.uikit.theme.currentUiKitStyle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
@@ -71,24 +76,39 @@ internal fun SettingsMiuix(
     }
 }
 
-internal enum class SettingsDetail(@StringRes val title: Int) {
+internal enum class SettingsDetail(@StringRes val title: Int, @StringRes val pageTitle: Int = title) {
     Notifications(R.string.settings_notifications_miuix),
     Integrations(R.string.settings_home_integrations_title),
-    LogsAndUpdates(R.string.settings_log_updates_miuix),
+    // The about-updates entry opens the diagnostics log page: the update rows were
+    // removed by the diagnostics round, and the connection-status row now lives here too.
+    LogsAndUpdates(R.string.diagnostics_title, R.string.diagnostics_title),
     ;
 
     val route = AppDestinations.Settings.ROUTE + "/" + name
 }
 
+/**
+ * Track-adaptive menu card: the raw Miuix card preserves the established Miuix
+ * home look byte-for-byte while the Expressive track gets the kit's section
+ * card, mirroring the ThemeGroup precedent in the theme page.
+ */
 @Composable
-internal fun SettingsMenuMiuix(
+internal fun SettingsMenuCard(content: @Composable ColumnScope.() -> Unit) {
+    if (currentUiKitStyle() == UiKitStyle.Miuix) {
+        Card(modifier = Modifier.fillMaxWidth(), content = content)
+    } else {
+        SectionCard(title = null, content = content)
+    }
+}
+
+@Composable
+internal fun SettingsMenu(
     onNavigateToThemeSettings: () -> Unit,
-    onNavigateToConnectionStatus: () -> Unit,
     onNavigateToConfigurations: () -> Unit,
-    onNavigateToCloudBackup: () -> Unit,
+    onNavigateToBackupRestore: () -> Unit,
     onNavigateToSettingsDetail: (String) -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth()) {
+    SettingsMenuCard {
         ThemeSettingsItem(onNavigateToThemeSettings)
         AppArrowItem(
             title = stringResource(SettingsDetail.Notifications.title),
@@ -97,8 +117,8 @@ internal fun SettingsMenuMiuix(
             onClick = { onNavigateToSettingsDetail(SettingsDetail.Notifications.route) },
         )
     }
-    Card(Modifier.fillMaxWidth()) {
-        ConnectionItems(onNavigateToConnectionStatus) {
+    SettingsMenuCard {
+        PermissionCheckItem {
             onNavigateToSettingsDetail(AppDestinations.PermissionCheck.ROUTE)
         }
         AppArrowItem(
@@ -108,11 +128,12 @@ internal fun SettingsMenuMiuix(
             onClick = { onNavigateToSettingsDetail(SettingsDetail.Integrations.route) },
         )
     }
-    Card(Modifier.fillMaxWidth()) {
+    SettingsMenuCard {
         ConfigurationItem(onNavigateToConfigurations)
-        CloudBackupBlock(onNavigateToCloudBackup)
+        BackupRestoreBlock(onNavigateToBackupRestore)
         AppArrowItem(
             title = stringResource(SettingsDetail.LogsAndUpdates.title),
+            summary = stringResource(R.string.diagnostics_summary),
             miuixIcon = MiuixIcons.Symbol.SystemUpdate,
             onClick = { onNavigateToSettingsDetail(SettingsDetail.LogsAndUpdates.route) },
         )
@@ -120,23 +141,18 @@ internal fun SettingsMenuMiuix(
 }
 
 @Composable
-internal fun SettingsDetailMiuix(
+internal fun SettingsDetailPage(
     detail: SettingsDetail,
     onBack: () -> Unit,
     onNavigateToStatusBarIconSettings: () -> Unit,
+    onNavigateToConnectionStatus: () -> Unit,
     viewModel: SettingsViewModel,
 ) {
     val scroll = rememberScrollState()
     val snackbar = remember { AppSnackbarHostState() }
     val insets = WindowInsets.navigationBars.asPaddingValues()
-    SettingsMiuix(
-        title = stringResource(detail.title),
-        onBack = onBack,
-        contentPadding = insets,
-        scrollState = scroll,
-        scrollScope = rememberCoroutineScope(),
-        snackbarHostState = snackbar,
-    ) { padding, scrollModifier ->
+    val title = stringResource(detail.pageTitle)
+    val body: @Composable (PaddingValues, Modifier) -> Unit = { padding, scrollModifier ->
         SectionColumn(
             modifier = Modifier.fillMaxSize().verticalScroll(scroll).then(scrollModifier),
             contentPadding = PaddingValues(
@@ -148,22 +164,46 @@ internal fun SettingsDetailMiuix(
         ) {
             when (detail) {
                 SettingsDetail.Notifications -> {
-                    Card(Modifier.fillMaxWidth()) { NotificationIconsItem(onNavigateToStatusBarIconSettings) }
-                    Card(Modifier.fillMaxWidth()) { NotificationsBlock(viewModel, snackbar) }
+                    SettingsMenuCard { NotificationIconsItem(onNavigateToStatusBarIconSettings) }
+                    SettingsMenuCard { NotificationsBlock(viewModel, snackbar) }
                 }
                 SettingsDetail.Integrations -> {
                     LaunchedEffect(viewModel) { viewModel.refreshDualAppFromRuntime() }
-                    Card(Modifier.fillMaxWidth()) { SetXMPPServer() }
-                    Card(Modifier.fillMaxWidth()) { KeepAliveBlock(viewModel, snackbar) }
-                    Card(Modifier.fillMaxWidth()) {
+                    SettingsMenuCard { SetXMPPServer() }
+                    SettingsMenuCard { KeepAliveBlock(viewModel, snackbar) }
+                    SettingsMenuCard {
                         FreezeBlock(viewModel, snackbar)
                         DualAppItem(viewModel, snackbar)
                     }
                 }
                 SettingsDetail.LogsAndUpdates -> {
-                    Card(Modifier.fillMaxWidth()) { DiagnosticsBlock(viewModel, snackbar) }
+                    SettingsMenuCard { ConnectionStatusItem(onNavigateToConnectionStatus) }
+                    SettingsMenuCard { DiagnosticsBlock(viewModel, snackbar) }
                 }
             }
         }
+    }
+    if (currentUiKitStyle() == UiKitStyle.Miuix) {
+        SettingsMiuix(
+            title = title,
+            onBack = onBack,
+            contentPadding = insets,
+            scrollState = scroll,
+            scrollScope = rememberCoroutineScope(),
+            snackbarHostState = snackbar,
+            body = body,
+        )
+    } else {
+        PageScaffoldExpressive(
+            title = title,
+            onBack = onBack,
+            snackbarHost = {
+                AppSnackbarHost(
+                    hostState = snackbar,
+                    bottomPadding = insets.calculateBottomPadding() + 16.dp,
+                )
+            },
+            content = body,
+        )
     }
 }

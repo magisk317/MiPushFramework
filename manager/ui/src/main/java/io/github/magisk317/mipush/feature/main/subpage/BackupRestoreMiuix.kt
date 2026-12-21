@@ -11,17 +11,17 @@ import androidx.compose.ui.unit.dp
 import io.github.magisk317.mipush.manager.R
 import io.github.magisk317.uikit.common.AppSnackbarHost
 import io.github.magisk317.uikit.common.AppSnackbarHostState
-import io.github.magisk317.uikit.surface.PageScaffoldExpressive
+import io.github.magisk317.uikit.surface.PageScaffoldMiuix
 
-/** Expressive/Material chrome for [CloudBackupPage]. */
+/** Miuix chrome for [BackupRestorePage]. */
 @Composable
-internal fun CloudBackupMaterial(
+internal fun BackupRestoreMiuix(
     onBack: () -> Unit,
     snackbarHostState: AppSnackbarHostState,
     body: @Composable (PaddingValues, Modifier) -> Unit,
 ) {
-    PageScaffoldExpressive(
-        title = stringResource(R.string.cloud_backup_title),
+    PageScaffoldMiuix(
+        title = stringResource(R.string.backup_restore_title),
         onBack = onBack,
         snackbarHost = {
             AppSnackbarHost(

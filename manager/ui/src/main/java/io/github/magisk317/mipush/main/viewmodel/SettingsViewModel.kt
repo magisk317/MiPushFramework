@@ -559,43 +559,4 @@ class SettingsViewModel constructor(
     // AnimatedContent("pager"/"detail") destroys the entire pager tree; rememberSaveable
     // inside a pager page cannot persist across that boundary because the pager's
     // SavedStateRegistry entry is discarded with the composition.
-    private val _sectionExpanded = MutableStateFlow(SectionExpandState())
-    val sectionExpanded: StateFlow<SectionExpandState> = _sectionExpanded.asStateFlow()
-
-    fun toggleSection(section: SectionId) {
-        val newState = _sectionExpanded.value.toggle(section)
-        this.logD { "toggleSection: $section -> ${newState[section]}" }
-        _sectionExpanded.value = newState
-    }
-
-    data class SectionExpandState(
-        val service: Boolean = false,
-        val notifications: Boolean = false,
-        val appearance: Boolean = false,
-        val integrations: Boolean = false,
-        val diagnostics: Boolean = false,
-        val backup: Boolean = false,
-    ) {
-        fun toggle(id: SectionId): SectionExpandState = when (id) {
-            SectionId.SERVICE -> copy(service = !service)
-            SectionId.NOTIFICATIONS -> copy(notifications = !notifications)
-            SectionId.APPEARANCE -> copy(appearance = !appearance)
-            SectionId.INTEGRATIONS -> copy(integrations = !integrations)
-            SectionId.DIAGNOSTICS -> copy(diagnostics = !diagnostics)
-            SectionId.BACKUP -> copy(backup = !backup)
-        }
-
-        operator fun get(id: SectionId): Boolean = when (id) {
-            SectionId.SERVICE -> service
-            SectionId.NOTIFICATIONS -> notifications
-            SectionId.APPEARANCE -> appearance
-            SectionId.INTEGRATIONS -> integrations
-            SectionId.DIAGNOSTICS -> diagnostics
-            SectionId.BACKUP -> backup
-        }
-    }
-
-    enum class SectionId {
-        SERVICE, NOTIFICATIONS, APPEARANCE, INTEGRATIONS, DIAGNOSTICS, BACKUP,
-    }
 }

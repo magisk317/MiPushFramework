@@ -6,9 +6,7 @@ package io.github.magisk317.mipush.feature.main.subpage
 import android.content.ComponentName
 import android.content.Context
 import android.provider.Settings
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
@@ -16,24 +14,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.magisk317.mipush.common.Constants
 import io.github.magisk317.mipush.common.utils.Utils
 import io.github.magisk317.mipush.feature.navigation.AppDestinations
 import io.github.magisk317.mipush.feature.ui.theme.Theme
 import io.github.magisk317.mipush.main.viewmodel.SettingsViewModel
-import io.github.magisk317.mipush.main.viewmodel.SettingsViewModel.SectionId
 import io.github.magisk317.mipush.manager.R
 import io.github.magisk317.uikit.common.AppSnackbarHostState
 import io.github.magisk317.uikit.scroll.ScrollChromeState
@@ -55,13 +46,11 @@ fun Settings(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     viewModel: SettingsViewModel = koinViewModel(),
     onSectionChanged: (String?) -> Unit = {},
-    onNavigateToConnectionStatus: () -> Unit = {},
     onNavigateToStatusBarIconSettings: () -> Unit = {},
     onNavigateToThemeSettings: () -> Unit = {},
     onNavigateToConfigurations: () -> Unit = {},
-    onNavigateToCloudBackup: () -> Unit = {},
+    onNavigateToBackupRestore: () -> Unit = {},
     onNavigateToSettingsDetail: (String) -> Unit = {},
-    isActive: Boolean = true,
     scrollChromeState: ScrollChromeState? = null,
 ) {
     val snackbarHostState = remember { AppSnackbarHostState() }
@@ -76,13 +65,11 @@ fun Settings(
             contentPadding = contentPadding,
             viewModel = viewModel,
             onSectionChanged = onSectionChanged,
-            onNavigateToConnectionStatus = onNavigateToConnectionStatus,
             onNavigateToStatusBarIconSettings = onNavigateToStatusBarIconSettings,
             onNavigateToThemeSettings = onNavigateToThemeSettings,
             onNavigateToConfigurations = onNavigateToConfigurations,
-            onNavigateToCloudBackup = onNavigateToCloudBackup,
+            onNavigateToBackupRestore = onNavigateToBackupRestore,
             onNavigateToSettingsDetail = onNavigateToSettingsDetail,
-            isActive = isActive,
             snackbarHostState = snackbarHostState,
         )
     }
@@ -115,28 +102,18 @@ private fun SettingsBody(
     contentPadding: PaddingValues,
     viewModel: SettingsViewModel,
     onSectionChanged: (String?) -> Unit,
-    onNavigateToConnectionStatus: () -> Unit,
     onNavigateToStatusBarIconSettings: () -> Unit,
     onNavigateToThemeSettings: () -> Unit,
     onNavigateToConfigurations: () -> Unit,
-    onNavigateToCloudBackup: () -> Unit,
+    onNavigateToBackupRestore: () -> Unit,
     onNavigateToSettingsDetail: (String) -> Unit,
-    isActive: Boolean,
     snackbarHostState: AppSnackbarHostState,
 ) {
     val title = stringResource(R.string.main_settings)
     val miuix = currentUiKitStyle() == UiKitStyle.Miuix
-    var hasLoadedRuntimeState by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(title) {
         onSectionChanged(title)
-    }
-    LaunchedEffect(isActive) {
-        if (miuix || !isActive || hasLoadedRuntimeState) return@LaunchedEffect
-        // Settings state is not part of the tab transition; defer the runtime binder read.
-        withFrameNanos { }
-        viewModel.refreshDualAppFromRuntime()
-        hasLoadedRuntimeState = true
     }
 
     SectionColumn(
@@ -158,63 +135,12 @@ private fun SettingsBody(
         ),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
     ) {
-        if (miuix) {
-            SettingsMenuMiuix(
-                onNavigateToThemeSettings = onNavigateToThemeSettings,
-                onNavigateToConnectionStatus = onNavigateToConnectionStatus,
-                onNavigateToConfigurations = onNavigateToConfigurations,
-                onNavigateToCloudBackup = onNavigateToCloudBackup,
-                onNavigateToSettingsDetail = onNavigateToSettingsDetail,
-            )
-            return@SectionColumn
-        }
-        val expanded by viewModel.sectionExpanded.collectAsStateWithLifecycle()
-        @Composable
-        fun Group(
-            id: SectionId,
-            @StringRes title: Int,
-            @StringRes summary: Int,
-            content: @Composable ColumnScope.() -> Unit,
-        ) {
-            SettingsSectionCard(
-                title = stringResource(title),
-                summary = stringResource(summary),
-                expanded = expanded[id],
-                onExpandedChange = { viewModel.toggleSection(id) },
-                content = content,
-            )
-        }
-
-        Group(SectionId.APPEARANCE, R.string.settings_home_appearance_title, R.string.settings_home_appearance_summary) {
-            ThemeSettingsItem(onNavigateToThemeSettings)
-            NotificationIconsItem(onNavigateToStatusBarIconSettings)
-        }
-
-        Group(SectionId.SERVICE, R.string.settings_home_service_title, R.string.settings_home_service_summary) {
-            SetXMPPServer()
-            ConnectionItems(onNavigateToConnectionStatus) {
-                onNavigateToSettingsDetail(AppDestinations.PermissionCheck.ROUTE)
-            }
-        }
-
-        Group(SectionId.NOTIFICATIONS, R.string.settings_home_notifications_title, R.string.settings_home_notifications_summary) {
-            NotificationsBlock(viewModel, snackbarHostState)
-        }
-
-        Group(SectionId.INTEGRATIONS, R.string.settings_home_integrations_title, R.string.settings_home_integrations_summary) {
-            KeepAliveBlock(viewModel, snackbarHostState)
-            FreezeBlock(viewModel, snackbarHostState)
-            DualAppItem(viewModel, snackbarHostState)
-            ConfigurationItem(onNavigateToConfigurations)
-        }
-
-        Group(SectionId.DIAGNOSTICS, R.string.settings_home_services_title, R.string.settings_home_services_summary) {
-            DiagnosticsBlock(viewModel, snackbarHostState)
-        }
-
-        Group(SectionId.BACKUP, R.string.settings_home_backup_title, R.string.settings_home_backup_summary) {
-            CloudBackupBlock(onNavigateToCloudBackup)
-        }
+        SettingsMenu(
+            onNavigateToThemeSettings = onNavigateToThemeSettings,
+            onNavigateToConfigurations = onNavigateToConfigurations,
+            onNavigateToBackupRestore = onNavigateToBackupRestore,
+            onNavigateToSettingsDetail = onNavigateToSettingsDetail,
+        )
     }
 }
 

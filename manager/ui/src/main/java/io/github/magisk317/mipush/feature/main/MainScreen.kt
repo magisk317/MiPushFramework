@@ -382,7 +382,6 @@ fun MainScreen(
                     contentPadding = contentPadding,
                     viewModel = settingsViewModel,
                     onSectionChanged = {},
-                    onNavigateToConnectionStatus = openConnectionStatus,
                     onNavigateToStatusBarIconSettings = {
                         navController.navigateDetail(AppDestinations.StatusBarIconSettings.ROUTE)
                     },
@@ -393,10 +392,9 @@ fun MainScreen(
                         navController.navigateDetail(AppDestinations.Configurations.ROUTE)
                     },
                     onNavigateToSettingsDetail = navController::navigateDetail,
-                    onNavigateToCloudBackup = {
-                        navController.navigateDetail(AppDestinations.CloudBackup.ROUTE)
+                    onNavigateToBackupRestore = {
+                        navController.navigateDetail(AppDestinations.BackupRestore.ROUTE)
                     },
-                    isActive = pageIsSettled,
                     scrollChromeState = activePageScrollChromeState,
                 )
             }

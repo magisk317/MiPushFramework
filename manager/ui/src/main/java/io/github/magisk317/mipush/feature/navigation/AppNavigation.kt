@@ -137,11 +137,11 @@ object AppDestinations {
     }
 
     /**
-     * 云备份设置页
+     * 备份与恢复设置页（本地备份 + WebDAV 云备份）
      */
     @Serializable
-    data object CloudBackup {
-        const val ROUTE = "cloud_backup"
+    data object BackupRestore {
+        const val ROUTE = "backup_restore"
     }
 
     private fun encodeRouteArg(value: String): String {

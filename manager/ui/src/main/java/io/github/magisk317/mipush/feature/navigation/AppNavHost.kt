@@ -5,12 +5,12 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import io.github.magisk317.mipush.feature.main.ApplicationInfoContent
 import io.github.magisk317.mipush.feature.main.RecentEventPage
-import io.github.magisk317.mipush.feature.main.subpage.CloudBackupPage
+import io.github.magisk317.mipush.feature.main.subpage.BackupRestorePage
 import io.github.magisk317.mipush.feature.main.subpage.ConfigurationEditor
 import io.github.magisk317.mipush.feature.main.subpage.Configurations
 import io.github.magisk317.mipush.feature.main.subpage.ConnectionStatusContent
 import io.github.magisk317.mipush.feature.main.subpage.SettingsDetail
-import io.github.magisk317.mipush.feature.main.subpage.SettingsDetailMiuix
+import io.github.magisk317.mipush.feature.main.subpage.SettingsDetailPage
 import io.github.magisk317.mipush.feature.main.subpage.StatusBarIconSettingsPage
 import io.github.magisk317.mipush.feature.main.subpage.ThemeSettingsPage
 import io.github.magisk317.mipush.feature.wizard.PermissionMainActivity
@@ -30,7 +30,7 @@ internal val detailDestinations = listOf(
     AppDestination(AppDestinations.ConnectionStatus.ROUTE),
     AppDestination(AppDestinations.ThemeSettings.ROUTE),
     AppDestination(AppDestinations.StatusBarIconSettings.ROUTE),
-    AppDestination(AppDestinations.CloudBackup.ROUTE),
+    AppDestination(AppDestinations.BackupRestore.ROUTE),
     AppDestination(AppDestinations.PermissionCheck.ROUTE),
     AppDestination(AppDestinations.Configurations.ROUTE),
     AppDestination(AppDestinations.ConfigurationEditor.ROUTE_PATTERN, listOf(NavigationArguments.pathArgument)),
@@ -60,7 +60,7 @@ internal fun DetailPage(
         AppDestinations.ConnectionStatus.ROUTE -> ConnectionStatusContent(viewModel = koinViewModel(), onBack = onBack)
         AppDestinations.ThemeSettings.ROUTE -> ThemeSettingsPage(settings, onBack)
         AppDestinations.StatusBarIconSettings.ROUTE -> StatusBarIconSettingsPage(settings, onBack)
-        AppDestinations.CloudBackup.ROUTE -> CloudBackupPage(viewModel = koinViewModel(), onBack = onBack)
+        AppDestinations.BackupRestore.ROUTE -> BackupRestorePage(viewModel = koinViewModel(), onBack = onBack)
         AppDestinations.PermissionCheck.ROUTE -> PermissionMainActivity(recheckOnly = true, onFinishWizard = onBack)
         AppDestinations.Configurations.ROUTE -> Configurations(
             onOpenEditor = { navController.navigateDetail(AppDestinations.ConfigurationEditor.route(it)) },
@@ -71,12 +71,15 @@ internal fun DetailPage(
             onBack,
         )
         else -> SettingsDetail.entries.firstOrNull { it.route == route }?.let { detail ->
-            SettingsDetailMiuix(
+            SettingsDetailPage(
                 detail = detail,
                 viewModel = settings,
                 onBack = onBack,
                 onNavigateToStatusBarIconSettings = {
                     navController.navigateDetail(AppDestinations.StatusBarIconSettings.ROUTE)
+                },
+                onNavigateToConnectionStatus = {
+                    navController.navigateDetail(AppDestinations.ConnectionStatus.ROUTE)
                 },
             )
         }

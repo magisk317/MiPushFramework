@@ -30,9 +30,7 @@ import io.github.magisk317.mipush.common.BuildConfig
 import io.github.magisk317.mipush.feature.ui.theme.Theme
 import io.github.magisk317.mipush.main.viewmodel.SettingsViewModel
 import io.github.magisk317.mipush.manager.R
-import io.github.magisk317.mipush.manager.di.ManagerUpdateSources
 import io.github.magisk317.mipush.manager.remote.RUNTIME_UNAVAILABLE_MARKER
-import io.github.magisk317.mipush.manager.xmsfdelivery.XmsfLatestCheck
 import io.github.magisk317.uikit.common.AppSnackbarDuration
 import io.github.magisk317.uikit.common.AppSnackbarHostState
 import io.github.magisk317.uikit.preference.NonNegativeIntegerInputDialog
@@ -44,7 +42,6 @@ import io.github.magisk317.uikit.preference.RuntimeLogDiagnosticsLayout
 import io.github.magisk317.uikit.preference.RuntimeLogDiagnosticsState
 import io.github.magisk317.uikit.preference.RuntimeLogShareEntryMode
 import io.github.magisk317.uikit.preference.SectionCard
-import io.github.magisk317.uikit.preference.SettingsChoiceRow
 import io.github.magisk317.uikit.surface.AppAlertDialog
 import io.github.magisk317.uikit.surface.AppDialogTitle
 import io.github.magisk317.uikit.surface.AppTextButton
@@ -57,14 +54,11 @@ import io.github.magisk317.uikit.text.AppText
 import io.github.magisk317.uikit.theme.UiKitStyle
 import io.github.magisk317.uikit.theme.currentUiKitStyle
 import io.github.magisk317.uikit.theme.spacing
-import io.github.magisk317.uikit.update.UpdateCheckResult
 import io.github.magisk317.xposed.logging.MagiskLogPolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.koin.compose.koinInject
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.AppRecording
 import top.yukonga.miuix.kmp.icon.symbol.BackupData
 import top.yukonga.miuix.kmp.icon.symbol.ConnectionSpeed
 import top.yukonga.miuix.kmp.icon.symbol.ControlCenter
@@ -78,12 +72,8 @@ import top.yukonga.miuix.kmp.icon.symbol.Notifications
 import top.yukonga.miuix.kmp.icon.symbol.NotificationsStatusBar
 import top.yukonga.miuix.kmp.icon.symbol.PrivacySecurity
 import top.yukonga.miuix.kmp.icon.symbol.SmallWindow
-import top.yukonga.miuix.kmp.icon.symbol.SystemUpdate
 import top.yukonga.miuix.kmp.icon.symbol.Theme
-import top.yukonga.miuix.kmp.icon.symbol.ThemeCategories
 import top.yukonga.miuix.kmp.icon.symbol.Timer
-import top.yukonga.miuix.kmp.icon.symbol.Update
-import top.yukonga.miuix.kmp.icon.symbol.Wifi63Bars
 import java.util.Locale
 import io.github.magisk317.mipush.manager.BuildConfig as ManagerBuildConfig
 import io.github.magisk317.uikit.preference.AppArrowItem as SettingsItem
@@ -141,39 +131,23 @@ internal fun rememberSwitchFeedback(snackbarHostState: AppSnackbarHostState): (S
 }
 
 @Composable
-internal fun ConnectionItems(
-    onNavigateToConnectionStatus: () -> Unit,
-    onCheckPermissions: () -> Unit,
-) {
-    val miuix = currentUiKitStyle() == UiKitStyle.Miuix
-
+internal fun ConnectionStatusItem(onNavigateToConnectionStatus: () -> Unit) {
     SettingsItem(
         miuixIcon = MiuixIcons.Symbol.ConnectionSpeed,
         title = stringResource(R.string.settings_connection_status),
-        summary = if (miuix) "" else stringResource(R.string.settings_connection_status_summary),
+        summary = stringResource(R.string.settings_connection_status_summary),
     ) {
         onNavigateToConnectionStatus()
     }
-
-    SettingsItem(
-        miuixIcon = MiuixIcons.Symbol.PrivacySecurity,
-        title = stringResource(R.string.settings_permission_check),
-        summary = if (miuix) "" else stringResource(R.string.settings_permission_check_summary),
-        onClick = onCheckPermissions,
-    )
 }
 
 @Composable
-internal fun UiKitStylePreference(viewModel: SettingsViewModel) {
-    val style = currentUiKitStyle()
-    val options = listOf(stringResource(R.string.ui_kit_style_expressive), stringResource(R.string.ui_kit_style_miuix))
-    SettingsChoiceRow(
-        title = stringResource(R.string.pref_ui_kit_style_title),
-        summary = if (style == UiKitStyle.Miuix) stringResource(R.string.pref_ui_kit_style_summary) else options[style.value],
-        miuixIcon = MiuixIcons.Symbol.ThemeCategories,
-        options = options,
-        selectedIndex = style.value,
-        onSelect = viewModel::setUiKitStyle,
+internal fun PermissionCheckItem(onCheckPermissions: () -> Unit) {
+    SettingsItem(
+        miuixIcon = MiuixIcons.Symbol.PrivacySecurity,
+        title = stringResource(R.string.settings_permission_check),
+        summary = stringResource(R.string.settings_permission_check_summary),
+        onClick = onCheckPermissions,
     )
 }
 
@@ -200,14 +174,14 @@ internal fun NotificationIconsItem(onNavigateToStatusBarIconSettings: () -> Unit
 }
 
 @Composable
-internal fun CloudBackupBlock(
-    onNavigateToCloudBackup: () -> Unit,
+internal fun BackupRestoreBlock(
+    onNavigateToBackupRestore: () -> Unit,
 ) {
     SettingsItem(
         miuixIcon = MiuixIcons.Symbol.BackupData,
-        title = stringResource(R.string.cloud_backup_title),
-        summary = if (currentUiKitStyle() == UiKitStyle.Miuix) "" else stringResource(R.string.cloud_backup_summary),
-        onClick = { onNavigateToCloudBackup() },
+        title = stringResource(R.string.backup_restore_title),
+        summary = stringResource(R.string.backup_restore_summary),
+        onClick = { onNavigateToBackupRestore() },
     )
 }
 
@@ -243,7 +217,7 @@ internal fun ConfigurationItem(onNavigateToConfigurations: () -> Unit) {
     SettingsItem(
         miuixIcon = MiuixIcons.Symbol.Folder,
         title = stringResource(R.string.settings_configurations_management_title),
-        summary = if (currentUiKitStyle() == UiKitStyle.Miuix) "" else stringResource(R.string.settings_configurations_entry_summary),
+        summary = stringResource(R.string.settings_configurations_entry_summary),
         onClick = onNavigateToConfigurations,
     )
 }
@@ -557,12 +531,12 @@ internal fun DiagnosticsBlock(viewModel: SettingsViewModel, snackbarHostState: A
             },
         ),
         enabled = allowsLogExport,
+        showDetailIcons = false,
     )
 
     if (!BuildConfig.DEBUG && !BuildConfig.IS_CI_BUILD && !ManagerBuildConfig.HAS_BILLING) {
         val autoUpdateOnStartTitle = stringResource(UiKitUpdateR.string.uikit_update_auto_check_on_start)
         SettingsSwitchItem(
-            miuixIcon = MiuixIcons.Symbol.Update,
             title = autoUpdateOnStartTitle,
             summary = stringResource(R.string.pref_auto_update_on_start_summary),
             checked = autoUpdateOnStart,
@@ -575,7 +549,6 @@ internal fun DiagnosticsBlock(viewModel: SettingsViewModel, snackbarHostState: A
 
         val autoUpdateWifiOnlyTitle = stringResource(UiKitUpdateR.string.uikit_update_auto_check_wifi_only)
         SettingsSwitchItem(
-            miuixIcon = MiuixIcons.Symbol.Wifi63Bars,
             title = autoUpdateWifiOnlyTitle,
             summary = stringResource(R.string.pref_auto_update_wifi_only_summary),
             checked = autoUpdateWifiOnly,
@@ -588,11 +561,9 @@ internal fun DiagnosticsBlock(viewModel: SettingsViewModel, snackbarHostState: A
         }
     }
 
-    val updateCoordinator = koinInject<VersionUpdateCoordinator>()
     if (!BuildConfig.DEBUG && !BuildConfig.IS_CI_BUILD) {
         val trackCiTitle = stringResource(R.string.settings_track_ci_builds_title)
         SettingsSwitchItem(
-            miuixIcon = MiuixIcons.Symbol.AppRecording,
             title = trackCiTitle,
             summary = stringResource(R.string.settings_track_ci_builds_summary),
             checked = trackCiBuilds,
@@ -601,48 +572,6 @@ internal fun DiagnosticsBlock(viewModel: SettingsViewModel, snackbarHostState: A
                 if (success) notifyPrefChanged(context)
                 showSwitchFeedback(trackCiTitle, enabled, success)
             }
-        }
-    }
-    val checkReportChecking = stringResource(R.string.settings_check_report_checking)
-    val checkReportManagerUpToDate = stringResource(R.string.settings_check_report_manager_up_to_date)
-    val checkReportManagerAvailable = stringResource(R.string.settings_check_report_manager_available)
-    val checkReportManagerFailed = stringResource(R.string.settings_check_report_manager_failed)
-    val checkReportRuntimeUpToDate = stringResource(R.string.settings_check_report_runtime_up_to_date)
-    val checkReportRuntimeAvailable = stringResource(R.string.settings_check_report_runtime_available)
-    val checkReportRuntimeUnsupported = stringResource(R.string.settings_check_report_runtime_unsupported)
-    val checkReportRuntimeFailed = stringResource(R.string.settings_check_report_runtime_failed)
-    SettingsItem(
-        miuixIcon = MiuixIcons.Symbol.SystemUpdate,
-        title = stringResource(R.string.check_update_title),
-        summary = stringResource(R.string.check_update_summary),
-    ) {
-        scope.launch {
-            // Probe both targets; CI/debug builds surface the one paired OTA
-            // dialog, while release builds retain the existing report path.
-            snackbarHostState.showSnackbar(checkReportChecking)
-            val report = if (!ManagerBuildConfig.HAS_BILLING && ManagerUpdateSources.isCiOrDebugBuild) {
-                updateCoordinator.checkAndShowPaired()
-            } else {
-                val legacyReport = updateCoordinator.checkBoth()
-                launch { updateCoordinator.installAvailable(legacyReport) }
-                legacyReport
-            }
-            if (report == null) {
-                snackbarHostState.showSnackbar("No update available")
-                return@launch
-            }
-            val managerLine = when (val manager = report.manager) {
-                is UpdateCheckResult.Available -> checkReportManagerAvailable.format(manager.manifest.versionName)
-                is UpdateCheckResult.UpToDate -> checkReportManagerUpToDate
-                is UpdateCheckResult.Failed -> checkReportManagerFailed
-            }
-            val runtimeLine = when (val runtime = report.runtime) {
-                is XmsfLatestCheck.Available -> checkReportRuntimeAvailable.format(runtime.latest.versionName)
-                is XmsfLatestCheck.UpToDate -> checkReportRuntimeUpToDate
-                is XmsfLatestCheck.Unsupported -> checkReportRuntimeUnsupported
-                is XmsfLatestCheck.Failed -> checkReportRuntimeFailed
-            }
-            snackbarHostState.showSnackbar("$managerLine\n$runtimeLine")
         }
     }
 
