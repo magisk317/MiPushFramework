@@ -127,12 +127,12 @@ internal class LogFilter {
     fun filter(context: Context, startDate: Date, endDate: Date, outputDir: File): File? {
         val basePath: File
         if ("com.xiaomi.xmsf".equals(context.packageName, ignoreCase = true)) {
-            val filesDir = File(context.getExternalFilesDir(null), "dump")
+            val filesDir = File(context.filesDir, "dump")
             basePath = if (filesDir.exists()) filesDir else context.filesDir
             addFile(File(basePath, "xmsf.log.1"))
             addFile(File(basePath, "xmsf.log"))
         } else {
-            basePath = File(context.getExternalFilesDir(null).toString() + MIPUSH_LOG_PATH)
+            basePath = File(context.filesDir.absolutePath + MIPUSH_LOG_PATH)
             addFile(File(basePath, "log0.txt"))
             addFile(File(basePath, "log1.txt"))
         }

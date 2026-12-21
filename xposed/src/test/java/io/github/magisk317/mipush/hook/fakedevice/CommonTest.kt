@@ -1,13 +1,7 @@
 package io.github.magisk317.mipush.hook.fakedevice
 
-import io.github.magisk317.xposed.logging.XLog
 import io.github.magisk317.xposed.LoadParam
-import io.mockk.Runs
-import io.mockk.every
-import io.mockk.just
-import io.mockk.mockkStatic
-import io.mockk.unmockkStatic
-import io.mockk.verify
+import io.github.magisk317.xposed.logging.XLog
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -16,17 +10,19 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
 class CommonTest {
+    private val logMessages = mutableListOf<String>()
+
     @BeforeEach
     fun setUpLogging() {
-        mockkStatic(XLog::class)
-        every { XLog.d(any(), any(), *anyVararg()) } just Runs
-        every { XLog.i(any(), any(), *anyVararg()) } just Runs
-        every { XLog.w(any(), any(), *anyVararg()) } just Runs
+        logMessages.clear()
+        XLog.resetForTest()
+        XLog.setLogLevel(0)
+        XLog.setTestSink { _, message -> logMessages += message }
     }
 
     @AfterEach
     fun tearDownLogging() {
-        unmockkStatic(XLog::class)
+        XLog.resetForTest()
     }
 
     @Test
@@ -38,13 +34,10 @@ class CommonTest {
 
         assertTrue(result)
         assertEquals(listOf("properties", "ali_bridge", "class_bridge"), steps)
-        verify(exactly = 1) {
-            XLog.w(
-                "Common",
-                "build properties failed: IllegalStateException: forced failure: properties",
-                *anyVararg(),
-            )
-        }
+        assertEquals(
+            listOf("build properties failed: IllegalStateException: forced failure: properties"),
+            warningMessages(),
+        )
     }
 
     @Test
@@ -59,9 +52,11 @@ class CommonTest {
 
         assertFalse(result)
         assertEquals(listOf("properties", "ali_bridge", "class_bridge"), steps)
-        verify(exactly = 1) { XLog.w("Common", match { it.startsWith("build properties failed:") }, *anyVararg()) }
-        verify(exactly = 1) { XLog.w("Common", match { it.startsWith("Ali MiPush bridge failed:") }, *anyVararg()) }
-        verify(exactly = 1) { XLog.w("Common", match { it.startsWith("MIUI class bridge failed:") }, *anyVararg()) }
+        val warnings = warningMessages()
+        assertEquals(3, warnings.size)
+        assertTrue(warnings[0].startsWith("build properties failed:"))
+        assertTrue(warnings[1].startsWith("Ali MiPush bridge failed:"))
+        assertTrue(warnings[2].startsWith("MIUI class bridge failed:"))
     }
 
     @Test
@@ -101,6 +96,10 @@ class CommonTest {
 
         assertTrue(result)
         assertEquals(listOf("properties", "ali_bridge", "class_bridge"), steps)
+    }
+
+    private fun warningMessages(): List<String> = logMessages.filter {
+        it.contains(" failed: ")
     }
 
     private fun loadParam(): LoadParam {

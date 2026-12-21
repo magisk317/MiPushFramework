@@ -272,7 +272,7 @@ object LogBundleExporter {
             .filter { it.exists() }
 
     internal fun getMiPushSdkLogDir(context: Context): File? =
-        context.getExternalFilesDir(null)?.let { File(it, MI_PUSH_LOG_DIR_NAME) }
+        File(context.filesDir, MI_PUSH_LOG_DIR_NAME)
 
     private val exportZipDateRegex = Regex("""^mipush_logs_(\d{4}-\d{2}-\d{2})_\d{2}-\d{2}-\d{2}\.zip$""")
     private val exportStagingDateRegex = Regex("""^\.tmp_mipush_logs_(\d{4}-\d{2}-\d{2})_\d{2}-\d{2}-\d{2}$""")

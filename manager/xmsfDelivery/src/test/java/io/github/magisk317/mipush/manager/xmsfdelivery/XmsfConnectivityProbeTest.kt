@@ -2,16 +2,13 @@ package io.github.magisk317.mipush.manager.xmsfdelivery
 
 import android.content.Context
 import io.github.magisk317.mipush.manager.client.ManagerRuntimeAvailability
-import io.github.magisk317.mipush.manager.client.ManagerRuntimeClient
 import io.github.magisk317.mipush.manager.client.DisconnectReason
 import io.github.magisk317.mipush.manager.xmsfdelivery.XmsfConnectivityProbe.Companion.isTerminal
 import io.github.magisk317.mipush.manager.xmsfdelivery.XmsfConnectivityProbe.Companion.toConnectivity
+import io.mockk.Runs
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
-import io.mockk.mockkConstructor
-import io.mockk.Runs
-import io.mockk.unmockkConstructor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -27,18 +24,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
 class XmsfConnectivityProbeTest {
-
-    @BeforeEach
-    fun setUp() {
-        mockkConstructor(ManagerRuntimeClient::class)
-        every { anyConstructed<ManagerRuntimeClient>().connect() } just Runs
-        every { anyConstructed<ManagerRuntimeClient>().close() } just Runs
-    }
-
-    @AfterEach
-    fun tearDown() {
-        unmockkConstructor(ManagerRuntimeClient::class)
-    }
 
     @Test
     fun `terminal availability maps to connectivity outcomes`() {
@@ -91,11 +76,17 @@ class XmsfConnectivityProbeTest {
 
     @Test
     fun `cancellation propagates out of probe instead of becoming FAILED`() = runBlocking {
-        every { anyConstructed<ManagerRuntimeClient>().availability } returns
-            MutableStateFlow(ManagerRuntimeAvailability.Disconnected)
+        val client = mockk<XmsfProbeRuntimeClient>()
+        every { client.availability } returns MutableStateFlow(ManagerRuntimeAvailability.Disconnected)
+        every { client.connect() } just Runs
+        every { client.close() } just Runs
 
         val scope = CoroutineScope(Dispatchers.Default)
-        val probe = XmsfConnectivityProbe(mockk(relaxed = true), scope)
+        val probe = XmsfConnectivityProbe(
+            context = mockk(relaxed = true),
+            timeoutMillis = XmsfConnectivityProbe.DEFAULT_PROBE_TIMEOUT_MS,
+            clientFactory = { client },
+        )
         val job = scope.launch { probe.probe() }
 
         // Give the probe time to reach the availability wait, then cancel the

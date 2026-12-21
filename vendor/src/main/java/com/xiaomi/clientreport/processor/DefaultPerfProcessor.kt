@@ -31,11 +31,7 @@ open class DefaultPerfProcessor(context: Context) : IPerfProcessor {
         if (i <= 0 || str.isNullOrEmpty()) {
             return ""
         }
-        val externalFilesDir = mContext.getExternalFilesDir(FOLDER)
-        if (externalFilesDir == null) {
-            XLog.e("cannot get folder when to write perf")
-            return null
-        }
+        val externalFilesDir = File(mContext.filesDir, FOLDER)
         if (!externalFilesDir.exists()) {
             externalFilesDir.mkdirs()
         }

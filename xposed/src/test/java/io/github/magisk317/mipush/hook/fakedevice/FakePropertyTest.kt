@@ -2,11 +2,6 @@ package io.github.magisk317.mipush.hook.fakedevice
 
 import android.os.Build
 import io.github.magisk317.xposed.logging.XLog
-import io.mockk.Runs
-import io.mockk.every
-import io.mockk.just
-import io.mockk.mockkStatic
-import io.mockk.unmockkStatic
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertDoesNotThrow
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -18,15 +13,14 @@ import org.junit.jupiter.api.Test
 class FakePropertyTest {
     @BeforeEach
     fun setUpLogging() {
-        mockkStatic(XLog::class)
-        every { XLog.d(any(), any(), *anyVararg()) } just Runs
-        every { XLog.i(any(), any(), *anyVararg()) } just Runs
-        every { XLog.w(any(), any(), *anyVararg()) } just Runs
+        XLog.resetForTest()
+        XLog.setLogLevel(0)
+        XLog.setTestSink { _, _ -> }
     }
 
     @AfterEach
     fun tearDownLogging() {
-        unmockkStatic(XLog::class)
+        XLog.resetForTest()
     }
 
     @Test

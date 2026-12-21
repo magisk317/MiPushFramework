@@ -49,7 +49,7 @@ enum class NotificationChannelReadStatus {
     FAILED,
 }
 
-class RemoteNotificationChannelSource internal constructor(
+open class RemoteNotificationChannelSource internal constructor(
     private val pageLoader: suspend (ManagerNotificationChannelQueryDto) ->
     ManagerRuntimeResult<ManagerNotificationChannelPageDto>,
     private val pageSizeProvider: () -> Int,
@@ -66,7 +66,7 @@ class RemoteNotificationChannelSource internal constructor(
         },
     )
 
-    suspend fun load(packageName: String): NotificationChannelReadResult<NotificationChannelSnapshot> = try {
+    open suspend fun load(packageName: String): NotificationChannelReadResult<NotificationChannelSnapshot> = try {
         val pageSize = pageSizeProvider().coerceAtLeast(1)
         val userId = Utils.requireValidUserId(userIdProvider())
         val items = mutableListOf<NotificationChannelSummary>()

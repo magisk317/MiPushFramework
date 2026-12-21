@@ -2,7 +2,6 @@ package com.xiaomi.push.log
 
 import android.content.Context
 import android.content.SharedPreferences
-import com.xiaomi.channel.commonutils.file.SDCardUtils
 import com.xiaomi.channel.commonutils.misc.SerializedAsyncTaskProcessor
 import com.xiaomi.channel.commonutils.network.Network
 import com.xiaomi.miui.pushads.sdk.NotifyAdsDef
@@ -130,9 +129,8 @@ class LogUploader private constructor(context: Context) {
     }
 
     private fun cleanUp() {
-        if (SDCardUtils.isSDCardBusy() || SDCardUtils.isSDCardUnavailable()) return
         try {
-            val dir = File(mContext.getExternalFilesDir(null).toString() + ZIPPED_LOG_PATH)
+            val dir = File(mContext.filesDir.absolutePath + ZIPPED_LOG_PATH)
             if (dir.exists() && dir.isDirectory) {
                 dir.listFiles()?.forEach { it.delete() }
             }
@@ -179,17 +177,15 @@ class LogUploader private constructor(context: Context) {
                 this@LogUploader.uploadIfNeed(0L)
             }
             override fun process() {
-                if (SDCardUtils.isSDCardUseful()) {
-                    try {
-                        val dir = File(mContext.getExternalFilesDir(null).toString() + ZIPPED_LOG_PATH)
+                try {
+                        val dir = File(mContext.filesDir.absolutePath + ZIPPED_LOG_PATH)
                         dir.mkdirs()
                         if (dir.isDirectory) {
                             val filter = LogFilter()
                             filter.setMaxLen(maxLen)
                             file = filter.filter(mContext, startDate, endDate, dir)
                         }
-                    } catch (e: NullPointerException) {
-                    }
+                } catch (e: NullPointerException) {
                 }
             }
         }

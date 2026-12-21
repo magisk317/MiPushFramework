@@ -103,12 +103,12 @@ abstract class CollectionJob(
                 var fileLock: FileLock? = null
                 var bufferedOutputStream: BufferedOutputStream? = null
                 try {
-                    val lockFile = File(context.getExternalFilesDir(null), Constants.COLLECTED_DATA_LOCK)
+                    val lockFile = File(context.filesDir, Constants.COLLECTED_DATA_LOCK)
                     IOUtils.createFileQuietly(lockFile)
                     randomAccessFile = RandomAccessFile(lockFile, "rw")
                     fileLock = randomAccessFile.channel.lock()
                     bufferedOutputStream = BufferedOutputStream(
-                        FileOutputStream(File(context.getExternalFilesDir(null), Constants.COLLECTED_DATA_FILENAME), true)
+                        FileOutputStream(File(context.filesDir, Constants.COLLECTED_DATA_FILENAME), true)
                     )
                     bufferedOutputStream.write(ByteUtils.parseInt(encryptedData.size))
                     bufferedOutputStream.write(encryptedData)

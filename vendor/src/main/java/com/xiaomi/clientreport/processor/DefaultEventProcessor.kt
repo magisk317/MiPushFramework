@@ -51,9 +51,8 @@ open class DefaultEventProcessor(context: Context) : IEventProcessor {
     }
 
     private fun getWriteFileName(baseClientReport: BaseClientReport): String? {
-        val externalFilesDir = mContext.getExternalFilesDir(FOLDER)
+        val externalFilesDir = File(mContext.filesDir, FOLDER)
         val firstEventFileName = getFirstEventFileName(baseClientReport)
-        if (externalFilesDir == null) return null
         val str2 = "${externalFilesDir.absolutePath}${File.separator}$firstEventFileName"
         var i = 0
         while (i < MAX_SAME_PRODUCTION_FILE_NUM) {

@@ -2,6 +2,7 @@ package io.github.magisk317.mipush.hook.fakedevice
 
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
+import android.os.storage.StorageManager
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertSame
@@ -77,6 +78,8 @@ class MiPushComponentVisibilityModelFactoryTest {
         assertEquals(0, application.flags)
         assertTrue(application.enabled)
         assertEquals("example.app", application.processName)
+        // Null storageUuid NPEs StorageStatsManager consumers of the patched list (issue #159).
+        assertEquals(StorageManager.UUID_DEFAULT, application.storageUuid)
         assertEquals("example.PERMISSION", service.permission)
         assertFalse(service.exported)
         assertEquals("example.Service", service.name)

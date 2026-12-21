@@ -38,13 +38,10 @@ object ClientReportUtil {
         get() = "${android.os.Build.VERSION.RELEASE}-${android.os.Build.VERSION.INCREMENTAL}"
 
     fun getReadFileName(context: Context, str: String): Array<File>? {
-        val externalFilesDir = context.getExternalFilesDir(str)
-        if (externalFilesDir != null) {
-            return externalFilesDir.listFiles { _, str2 ->
-                str2.isNotEmpty() && !str2.lowercase(Locale.getDefault()).endsWith(".lock")
-            }
+        val filesDir = File(context.filesDir, str)
+        return filesDir.listFiles { _, str2 ->
+            str2.isNotEmpty() && !str2.lowercase(Locale.getDefault()).endsWith(".lock")
         }
-        return null
     }
 
     fun isFileCanBeUse(context: Context, str: String): Boolean {
@@ -75,15 +72,15 @@ object ClientReportUtil {
     }
 
     fun moveFiles(context: Context, str: String, str2: String) {
-        val externalFilesDir = context.getExternalFilesDir(str)
-        val externalFilesDir2 = context.getExternalFilesDir(str2)
-        if (externalFilesDir == null || externalFilesDir2 == null || !externalFilesDir.exists()) {
+        val filesDir = File(context.filesDir, str)
+        val filesDir2 = File(context.filesDir, str2)
+        if (!filesDir.exists()) {
             return
         }
-        if (!externalFilesDir2.exists()) {
-            externalFilesDir2.mkdirs()
+        if (!filesDir2.exists()) {
+            filesDir2.mkdirs()
         }
-        val listFiles = externalFilesDir.listFiles { _, str3 ->
+        val listFiles = filesDir.listFiles { _, str3 ->
             str3.isNotEmpty() && !str3.lowercase(Locale.getDefault()).endsWith(".lock")
         }
         if (listFiles.isNullOrEmpty()) return
@@ -96,10 +93,10 @@ object ClientReportUtil {
                     IOUtils.createFileQuietly(file2)
                     randomAccessFile = RandomAccessFile(file2, "rw")
                     fileLock = randomAccessFile.channel.lock()
-                    var file3 = File(externalFilesDir2, file.name)
+                    var file3 = File(filesDir2, file.name)
                     var i = 0
                     while (file3.exists()) {
-                        file3 = File(externalFilesDir2, "${file.name}_$i")
+                        file3 = File(filesDir2, "${file.name}_$i")
                         i++
                     }
                     if (!file.renameTo(file3)) {

@@ -1,14 +1,13 @@
 package com.xiaomi.smack
 
 import android.content.Context
+import com.xiaomi.test.TestNetworkContext
 import com.xiaomi.push.service.IPushServiceAction
 import com.xiaomi.push.service.PushClientsManager
 import com.xiaomi.smack.packet.Packet
 import com.xiaomi.slim.Blob
-import com.xiaomi.channel.commonutils.network.Network
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.mockkStatic
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
@@ -73,11 +72,8 @@ class ConnectionStateMachineTest {
     }
 
     private fun fixture(): Fixture {
-        mockkStatic(Network::class)
-        every { Network.hasNetwork(any()) } returns true
-
         val action = mockk<IPushServiceAction>(relaxed = true)
-        val context = mockk<Context>(relaxed = true)
+        val context: Context = TestNetworkContext(networkAvailable = true)
         val connection = TestConnection(
             action,
             context,

@@ -14,8 +14,8 @@ package io.github.magisk317.mipush.manager.xmsfdelivery
  * device.
  */
 internal class XmsfLatestProbeChain(
-    private val ciArtifacts: XmsfCiArtifactProbe?,
-    private val registry: XmsfRuntimeLatestProbe,
+    private val ciArtifacts: (suspend (Long, Long?) -> XmsfRuntimeManifest)?,
+    private val registry: suspend (Long, Long?) -> XmsfRuntimeManifest,
 ) {
 
     data class Result(val manifest: XmsfRuntimeManifest, val fromCiArtifacts: Boolean)
@@ -31,12 +31,12 @@ internal class XmsfLatestProbeChain(
     ): Result {
         val ciManifest = ciArtifacts?.let { probe ->
             runCatching {
-                probe.fetchLatestCompatible(hostVersionCode, targetManagerVersionCode)
+                probe(hostVersionCode, targetManagerVersionCode)
             }.getOrNull()
         }
         if (ciManifest != null) return Result(ciManifest, fromCiArtifacts = true)
         return Result(
-            manifest = registry.fetchLatestCompatible(hostVersionCode, targetManagerVersionCode),
+            manifest = registry(hostVersionCode, targetManagerVersionCode),
             fromCiArtifacts = false,
         )
     }

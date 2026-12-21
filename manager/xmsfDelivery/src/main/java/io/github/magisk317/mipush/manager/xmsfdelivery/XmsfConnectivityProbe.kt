@@ -17,16 +17,43 @@ import kotlinx.coroutines.withTimeoutOrNull
  * reconnect loop the moment it is constructed, so reusing a probe client for
  * anything else would keep that loop alive after the probe is done.
  */
-class XmsfConnectivityProbe(
-    context: Context,
-    private val scope: CoroutineScope,
-    private val timeoutMillis: Long = DEFAULT_PROBE_TIMEOUT_MS,
-) {
+internal interface XmsfProbeRuntimeClient {
+    val availability: kotlinx.coroutines.flow.StateFlow<ManagerRuntimeAvailability>
 
-    private val appContext = context.applicationContext ?: context
+    fun connect()
+
+    fun close()
+}
+
+private class ManagerRuntimeProbeClient(
+    private val client: ManagerRuntimeClient,
+) : XmsfProbeRuntimeClient {
+    override val availability = client.availability
+
+    override fun connect() = client.connect()
+
+    override fun close() = client.close()
+}
+
+class XmsfConnectivityProbe internal constructor(
+    context: Context,
+    private val timeoutMillis: Long,
+    private val clientFactory: () -> XmsfProbeRuntimeClient,
+) {
+    constructor(
+        context: Context,
+        scope: CoroutineScope,
+        timeoutMillis: Long = DEFAULT_PROBE_TIMEOUT_MS,
+    ) : this(
+        context = context,
+        timeoutMillis = timeoutMillis,
+        clientFactory = {
+            ManagerRuntimeProbeClient(ManagerRuntimeClient(context.applicationContext ?: context, scope))
+        },
+    )
 
     suspend fun probe(): XmsfConnectivity {
-        val client = ManagerRuntimeClient(appContext, scope)
+        val client = clientFactory()
         return try {
             client.connect()
             val availability = withTimeoutOrNull(timeoutMillis) {

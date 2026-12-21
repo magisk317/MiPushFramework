@@ -1,10 +1,7 @@
 package com.xiaomi.channel.commonutils.misc
 
 import android.content.Context
-import android.os.Build
-import android.os.Environment
 import android.text.TextUtils
-import com.xiaomi.channel.commonutils.android.AppInfoUtils
 import com.xiaomi.channel.commonutils.android.DeviceInfo
 import com.xiaomi.channel.commonutils.file.IOUtils
 import com.xiaomi.channel.commonutils.logger.MyLog
@@ -21,17 +18,13 @@ object JobMutualExclusor {
     private const val INFO_SEPARATOR = ","
     private const val LAST_COLLECT_FILE_PATH = "lcfp"
     private const val LAST_COLLECT_FILE_PATH_LOCK = "lcfp.lock"
-    private const val WRITE_FILE_PERMISSION = "android.permission.WRITE_EXTERNAL_STORAGE"
 
     @JvmStatic
     fun checkPeriodAndRecordWithFileLock(context: Context, str: String?, period: Long): Boolean {
-        if (Build.VERSION.SDK_INT >= 23 && !AppInfoUtils.checkSelfPermission(context, WRITE_FILE_PERMISSION)) {
-            return true
-        }
         var randomAccessFile: RandomAccessFile? = null
         var fileLock: FileLock? = null
         return try {
-            val file = File(File(Environment.getExternalStorageDirectory(), DeviceInfo.VIRTUAL_DEVICE_DIR), LAST_COLLECT_FILE_PATH_LOCK)
+            val file = File(File(context.filesDir, DeviceInfo.VIRTUAL_DEVICE_DIR), LAST_COLLECT_FILE_PATH_LOCK)
             IOUtils.createFileQuietly(file)
             randomAccessFile = RandomAccessFile(file, "rw")
             fileLock = randomAccessFile.channel.lock()
@@ -55,7 +48,7 @@ object JobMutualExclusor {
         if (TextUtils.isEmpty(str) || period <= 0) {
             return true
         }
-        val file = File(File(Environment.getExternalStorageDirectory(), DeviceInfo.VIRTUAL_DEVICE_DIR), LAST_COLLECT_FILE_PATH)
+        val file = File(File(context.filesDir, DeviceInfo.VIRTUAL_DEVICE_DIR), LAST_COLLECT_FILE_PATH)
         IOUtils.createFileQuietly(file)
         val existing = IOUtils.fileToStr(file)
         val now = System.currentTimeMillis()

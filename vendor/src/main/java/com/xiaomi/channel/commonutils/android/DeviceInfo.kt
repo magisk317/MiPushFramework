@@ -35,9 +35,29 @@ object DeviceInfo {
     private const val RULE_5_ANDROIDID = 5
     private const val STR_NULL = "null"
     private const val STR_UNKNOWN = "unknown"
-    const val VIRTUAL_DEVICE_DIR = "/.vdevdir/"
+    const val VIRTUAL_DEVICE_DIR = ".vdevdir"
     private const val VIRTUAL_DEVICE_FILE = ".vdevid"
     private const val VIRTUAL_DEVICE_LOCAL_FILE = ".vdevidlocal"
+    private fun virtualDeviceDir(context: Context): File = File(context.filesDir, VIRTUAL_DEVICE_DIR)
+
+    private fun migrateLegacyVirtualDeviceDir(context: Context) {
+        val target = virtualDeviceDir(context)
+        val legacy = File(Environment.getExternalStorageDirectory(), VIRTUAL_DEVICE_DIR)
+        if (!legacy.isDirectory || legacy.canonicalFile == target.canonicalFile) return
+        runCatching {
+            if (!target.exists()) target.mkdirs()
+            listOf(VIRTUAL_DEVICE_FILE, VIRTUAL_DEVICE_LOCAL_FILE).forEach { name ->
+                val source = File(legacy, name)
+                val destination = File(target, name)
+                if (!source.isFile) return@forEach
+                if (!destination.exists()) source.copyTo(destination)
+                require(destination.isFile && source.length() == destination.length())
+                require(source.readBytes().contentEquals(destination.readBytes()))
+                source.delete()
+            }
+            if (legacy.listFiles().orEmpty().isEmpty()) legacy.delete()
+        }
+    }
     @Volatile private var sCachedIMEI: String? = null
     @Volatile private var sCachedSubIMEIS = ""
     @Volatile private var sCachedDeviceId: String? = null
@@ -146,6 +166,7 @@ object DeviceInfo {
 
     @JvmStatic
     fun checkVirtDevId(context: Context): String? {
+        migrateLegacyVirtualDeviceDir(context)
         if (!isSupportVDevid(context) || sVirtDevIDChecked) {
             return null
         }
@@ -155,7 +176,7 @@ object DeviceInfo {
         var externalValue: String? = null
         try {
             try {
-                val file = File(File(Environment.getExternalStorageDirectory(), VIRTUAL_DEVICE_DIR), VIRTUAL_DEVICE_FILE)
+                val file = File(virtualDeviceDir(context), VIRTUAL_DEVICE_FILE)
                 locker = FileLocker.lock(context, file)
                 externalValue = IOUtils.fileToStr(file)
             } catch (_: IOException) {
@@ -442,6 +463,7 @@ object DeviceInfo {
 
     @JvmStatic
     fun getVirtDevId(context: Context): String? {
+        migrateLegacyVirtualDeviceDir(context)
         if (!isSupportVDevid(context)) {
             return null
         }
@@ -455,7 +477,7 @@ object DeviceInfo {
         var locker: FileLocker? = null
         return try {
             try {
-                val file = File(File(Environment.getExternalStorageDirectory(), VIRTUAL_DEVICE_DIR), VIRTUAL_DEVICE_FILE)
+                val file = File(virtualDeviceDir(context), VIRTUAL_DEVICE_FILE)
                 locker = FileLocker.lock(context, file)
                 sVirtDevId = IOUtils.fileToStr(file) ?: ""
                 sVirtDevId
@@ -503,11 +525,7 @@ object DeviceInfo {
     }
 
     private fun isSupportVDevid(context: Context): Boolean {
-        return !(
-            (Build.VERSION.SDK_INT >= 29 && context.applicationInfo.targetSdkVersion >= 29) ||
-                !PermissionUtils.checkSelfPermission(context, PermissionUtils.writeExternalStorage) ||
-                MIUIUtils.isMIUI()
-            )
+        return !MIUIUtils.isMIUI()
     }
 
     @JvmStatic
@@ -630,13 +648,14 @@ object DeviceInfo {
     }
 
     private fun readLocalVirtDevId(context: Context): String? {
+        migrateLegacyVirtualDeviceDir(context)
         if (!isSupportVDevid(context)) {
             MyLog.w("not support read lvdd.")
             return null
         }
         var locker: FileLocker? = null
         return try {
-            val file = File(File(Environment.getExternalStorageDirectory(), VIRTUAL_DEVICE_DIR), VIRTUAL_DEVICE_LOCAL_FILE)
+            val file = File(virtualDeviceDir(context), VIRTUAL_DEVICE_LOCAL_FILE)
             val value = if (file.exists() && file.isFile) {
                 locker = FileLocker.lock(context, file)
                 val content = IOUtils.fileToStr(file)
@@ -688,7 +707,7 @@ object DeviceInfo {
         var locker: FileLocker? = null
         try {
             if (isSupportVDevid(context)) {
-                val dir = File(Environment.getExternalStorageDirectory(), VIRTUAL_DEVICE_DIR)
+                val dir = virtualDeviceDir(context)
                 if (dir.exists() && dir.isFile) {
                     dir.delete()
                 }
@@ -740,7 +759,7 @@ object DeviceInfo {
         var locker: FileLocker? = null
         try {
             if (isSupportVDevid(context)) {
-                val dir = File(Environment.getExternalStorageDirectory(), VIRTUAL_DEVICE_DIR)
+                val dir = virtualDeviceDir(context)
                 if (dir.exists() && dir.isFile) {
                     dir.delete()
                 }

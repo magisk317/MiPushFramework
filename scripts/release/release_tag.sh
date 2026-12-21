@@ -36,12 +36,11 @@ run_pre_push_checks() {
     cd "$ROOT_DIR"
     bash "$TOOLKIT_DIR/gradle/run_gradle_with_retry.sh" "${gradle_args[@]}"
     bash "$ROOT_DIR/scripts/ci/tests/test_run_test_shards.sh"
-    mapfile -t selected_shards < <(
-      python3 "$TOOLKIT_DIR/ci/select_gradle_tasks.py" \
-        --root "$ROOT_DIR" \
-        --toolkit "$TOOLKIT_DIR" \
-        --config "$ROOT_DIR/scripts/config/android-test-tasks.json"
-    )
+    selected_file="$(mktemp)"
+    trap 'rm -f "$selected_file"' EXIT
+    python3 "$TOOLKIT_DIR/ci/select_gradle_tasks.py"       --root "$ROOT_DIR"       --toolkit "$TOOLKIT_DIR"       --config "$ROOT_DIR/scripts/config/android-test-tasks.json" > "$selected_file"
+    python3 "$TOOLKIT_DIR/ci/verify_test_task_mapping.py"       --root "$ROOT_DIR"       --toolkit "$TOOLKIT_DIR"       --config "$ROOT_DIR/scripts/config/android-test-tasks.json"       --tasks-file "$selected_file"
+    mapfile -t selected_shards < "$selected_file"
     MAGISK_CI_TOOLKIT_DIR="$TOOLKIT_DIR" bash "$ROOT_DIR/scripts/ci/run_test_shards.sh" \
       "${selected_shards[@]}"
   )
