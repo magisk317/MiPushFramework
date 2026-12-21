@@ -10,6 +10,7 @@ import com.xiaomi.channel.commonutils.android.SystemUtils
 import com.xiaomi.channel.commonutils.logger.MyLog
 import com.xiaomi.push.service.PushConstants
 import com.xiaomi.push.service.PushServiceConstants
+import com.xiaomi.push.service.XMPushServiceCore
 import com.xiaomi.push.service.clientReport.PushClientReportManager
 import com.xiaomi.push.service.xmpush.Command
 import com.xiaomi.xmpush.thrift.ClientUploadDataItem
@@ -17,7 +18,6 @@ import com.xiaomi.xmpush.thrift.XmPushThriftSerializeUtils
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 /*
  * Stock reference: com.xiaomi.xmsf 7.4.67-C (versionCode 70004067),
@@ -101,7 +101,7 @@ class PushMessageHandler : BaseService() {
                     "target_package" to context.packageName.orEmpty().ifBlank { "unknown" },
                 )
                 if (errorClass != null) attrs["error_class"] = errorClass
-                MagiskOtel.event(
+                XMPushServiceCore.observer?.onDiagnosticEvent(
                     name = "push.receive",
                     attributes = attrs,
                     statusOk = statusOk,

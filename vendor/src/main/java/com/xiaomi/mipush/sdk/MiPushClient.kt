@@ -2,6 +2,7 @@ package com.xiaomi.mipush.sdk
 
 import android.content.Context
 import android.content.Intent
+import com.xiaomi.push.service.XMPushServiceCore
 import java.util.Locale
 import android.content.IntentFilter
 import android.content.pm.PackageInfo
@@ -44,7 +45,6 @@ import com.xiaomi.xmpush.thrift.XmPushActionSubscription
 import com.xiaomi.xmpush.thrift.XmPushActionUnRegistration
 import com.xiaomi.xmpush.thrift.XmPushActionUnSubscription
 import java.util.TimeZone
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 /*
  * No stock 7.4.67-C same-path source was found in the split source tree.
@@ -645,7 +645,7 @@ abstract class MiPushClient {
             ScheduledJobManager.getInstance(actualContext).addOneShootJob {
                 initialize(sContext, appId, appToken, null, alias, callbackResult)
             }
-            MagiskOtel.event(
+            XMPushServiceCore.observer?.onDiagnosticEvent(
                 name = "push.register",
                 attributes = mapOf(
                     "result" to "ok",
@@ -1064,7 +1064,7 @@ abstract class MiPushClient {
                 clearNotification(context)
                 clearExtras(context)
             }
-            MagiskOtel.event(
+            XMPushServiceCore.observer?.onDiagnosticEvent(
                 name = "push.register",
                 attributes = mapOf(
                     "result" to if (appInfoReady) "ok" else "skip",

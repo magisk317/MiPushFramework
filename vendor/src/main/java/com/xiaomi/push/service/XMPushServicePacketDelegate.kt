@@ -20,7 +20,6 @@ import org.apache.thrift.TException
 import com.xiaomi.push.service.PushRegistrationState
 import com.xiaomi.push.service.PushServiceMiPushPayloadDispatchAction
 import com.xiaomi.push.service.PushServiceMiPushPayloadDispatchPlan
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 internal class XMPushServicePacketDelegate(
     private val service: XMPushServiceCore,
@@ -52,7 +51,7 @@ internal class XMPushServicePacketDelegate(
         if (payloadSize != null) {
             attrs["payload_size"] = payloadSize.toString()
         }
-        MagiskOtel.event(
+        XMPushServiceCore.observer?.onDiagnosticEvent(
             name = "push.register",
             attributes = attrs,
             statusOk = statusOk,

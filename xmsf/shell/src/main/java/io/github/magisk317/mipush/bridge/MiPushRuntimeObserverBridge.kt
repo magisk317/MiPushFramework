@@ -66,6 +66,10 @@ import io.github.magisk317.xposed.logging.MagiskOtel
 import java.lang.ref.WeakReference
 
 class MiPushRuntimeObserverBridge(private val context: Context) : IPushRuntimeObserver {
+    override fun onDiagnosticEvent(name: String, attributes: Map<String, String>, statusOk: Boolean) {
+        MagiskOtel.event(name = name, attributes = attributes, statusOk = statusOk)
+    }
+
     private val appContext: Context = context.applicationContext ?: context
     private val runtimeObservationSink: PushRuntimeObservationSink = AndroidPushRuntimeObservationAdapter
     private val runtimeRegistrationChannelObservationSink: PushRuntimeRegistrationChannelObservationSink =

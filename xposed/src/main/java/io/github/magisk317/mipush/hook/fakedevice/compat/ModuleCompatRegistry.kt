@@ -31,7 +31,7 @@ object ModuleCompatRegistry {
 
     private val pushRuntimePipelines = listOf(HookPipelineId.COMMON)
 
-    private val autoForceRegisterCandidates = setOf(
+    private val genericProviderGateCandidates = setOf(
         "com.xiaomi.mipush.sdk.MiPushClient",
         "com.xiaomi.mipush.sdk.MessageHandleService",
         "com.xiaomi.mipush.sdk.PushMessageHandler",
@@ -41,6 +41,9 @@ object ModuleCompatRegistry {
         "com.xiaomi.push.service.receivers.MIPushMessageHandler",
         "com.xiaomi.push.service.receivers.SmpMIPushMessageHandler",
         "com.xiaomi.push.service.receivers.WidgetProviderMIPushMessageHandler",
+    )
+
+    private val autoForceRegisterCandidates = genericProviderGateCandidates + setOf(
         "org.android.agoo.xiaomi.MiPushBroadcastReceiver",
         "org.android.agoo.xiaomi.MiPushRegistar",
         "com.umeng.message.XiaomiIntentService",
@@ -74,6 +77,24 @@ object ModuleCompatRegistry {
         return getProfile(packageName)?.credentialOverride
     }
 
+    /**
+     * Generic provider gates are capability-driven. A package profile may add credentials or
+     * vendor-specific pipelines, but it must not be required before a loaded MiPush SDK can use
+     * the shared provider compatibility hook.
+     */
+    internal fun shouldInstallGenericProviderGate(classLoader: ClassLoader?): Boolean =
+        classLoader != null && hasGenericMiPushSdk(classLoader)
+
+    private fun hasGenericMiPushSdk(classLoader: ClassLoader): Boolean =
+        genericProviderGateCandidates.any { className ->
+            runCatching { classLoader.loadClass(className) }.isSuccess
+        }
+
+    private fun hasAnyMiPushCandidate(classLoader: ClassLoader): Boolean =
+        autoForceRegisterCandidates.any { className ->
+            runCatching { classLoader.loadClass(className) }.isSuccess
+        }
+
     internal fun buildAutoForceRegisterProfile(
         packageName: String,
         processName: String,
@@ -82,10 +103,7 @@ object ModuleCompatRegistry {
         if (classLoader == null) return null
         if (processName.isBlank()) return null
         if (!ZygiskPackagePolicy.isManagedPackage(packageName)) return null
-        val hasMiPushSdk = autoForceRegisterCandidates.any { className ->
-            runCatching { classLoader.loadClass(className) }.isSuccess
-        }
-        if (!hasMiPushSdk) return null
+        if (!hasAnyMiPushCandidate(classLoader)) return null
         if (packageName in pushRuntimeHosts) {
             return ModuleCompatProfile(
                 packageName = packageName,

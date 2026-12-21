@@ -8,11 +8,15 @@
 
 ## Audit Scope
 
-All `io.github.magisk317.` references under `vendor/src/main/java/` (currently 82 entries: 17 imports and 65 inline fully-qualified references / typealias tables / documentation comment lines), maintained by `scripts/config/vendor_boundary_baseline.txt` and required to stay at zero net additions. Since 2026-09-12 the scanner matches FQCNs anywhere on a line (no longer only `^import`); inline plan delegations and typealias bridges are therefore visible to the "no new additions" check. See the D1 section below.
+All `io.github.magisk317.` references under `vendor/src/main/java/` (currently 107 entries: 17 imports and 90 inline fully-qualified references / typealias tables / documentation comment lines (the earlier 82 figure was a 2026-09-12 snapshot)), maintained by `scripts/config/vendor_boundary_baseline.txt` and required to stay at zero net additions. Since 2026-09-12 the scanner matches FQCNs anywhere on a line (no longer only `^import`); inline plan delegations and typealias bridges are therefore visible to the "no new additions" check. See the D1 section below.
 
 ## Category Summary
 
-### Category 1: MagiskOtel Structured Telemetry (10 entries)
+### Category 1: MagiskOtel Structured Telemetry (0 entries — migrated 2026-12-09)
+
+> Migrated to the product layer through `IPushRuntimeDiagnosticsObserver`:
+> vendor no longer imports `MagiskOtel`, `MiPushRuntimeObserverBridge` forwards the
+> events. 10 imports / 32 call sites rewired, baseline 82 -> 72.
 
 | File | Behavior | Impact |
 | :--- | :--- | :--- |
@@ -31,7 +35,12 @@ All `io.github.magisk317.` references under `vendor/src/main/java/` (currently 8
 **Impact**: replaced with `MagiskOtel.event()` structured events supporting JSONL, Sink, and Xposed transport; no business-logic change.
 **Verification status**: runtime JSONL output verification in `:xmsf:shell:testNormalDebugUnitTest` and `PushPacketRuntimeTest` reason-code verification.
 
-### Category 2: LoggerExtensions Structured Logging (5 entries)
+### Category 2: LoggerExtensions Structured Logging (40 entries — kept 2026-12-09)
+
+> Count corrected from the earlier 5: the baseline carries 35 `XLog` imports across
+> vendor plus 5 `logX` imports in `NotificationIdentityBridge`. **Not unwound** — reverting to
+> stock `MyLog` would drop `DefaultLogSanitizer`'s redaction *and* the
+> `public releases emit no logs` gate, so release builds would print phone/OTP/message fields.
 
 | File | Behavior |
 | :--- | :--- |
@@ -41,7 +50,11 @@ All `io.github.magisk317.` references under `vendor/src/main/java/` (currently 8
 **Impact**: replaced with the Kermit structured logging facade, supporting redaction and level mapping.
 **Verification status**: `LogSanitizerTest` and `XposedLogClientSanitizationTest` verify redacted output.
 
-### Category 3: DefaultLogSanitizer (1 entry)
+### Category 3: DefaultLogSanitizer (1 entry — kept 2026-12-09)
+
+> **Not unwound**: reverting would push the assemble-push token into release logcat
+> (stock logs it in clear; the release gate that currently suppresses it lives on
+> the XLog side we would be removing).
 
 | File | Behavior |
 | :--- | :--- |

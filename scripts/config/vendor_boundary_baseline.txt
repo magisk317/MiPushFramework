@@ -4,18 +4,24 @@
 # reference; scanner trims leading whitespace and keeps comment/string lines in scope)
 # Every entry MUST have: stock source, impact, verification status.
 # See docs/architecture/vendor_boundary_audit.md for full details.
-# === Category 1: MagiskOtel Structured Telemetry (10 entries) ===
-# Source: stock com.xiaomi.channel.commonutils.logger.MyLog
-# Impact: Structured JSONL events, no behavior change
-# Verified: PushPacketRuntimeTest + runtime JSONL output
-# === Category 2: LoggerExtensions Structured Logging (5 entries) ===
+# === Category 1: MagiskOtel Structured Telemetry (0 entries - migrated 2026-12-09) ===
+# Migrated to the product layer through IPushRuntimeDiagnosticsObserver: vendor no longer
+# imports MagiskOtel, MiPushRuntimeObserverBridge forwards the events instead. 10 imports
+# and 32 call sites rewired; baseline shrank 117 -> 107 with zero net additions.
+# Stock source was com.xiaomi.channel.commonutils.logger.MyLog.
+# === Category 2: LoggerExtensions Structured Logging (40 entries - kept by decision) ===
 # Source: stock MyLog
-# Impact: Kermit structured facade, sanitization support
+# Impact: Kermit facade plus DefaultLogSanitizer (secret redaction, message summarisation,
+#   phone/OTP masking, 80-char cap) and the "public releases emit no logs" gate. Reverting
+#   to stock MyLog drops that gate, so release builds would print redacted-away fields.
 # Verified: LogSanitizerTest + XposedLogClientSanitizationTest
-# === Category 3: DefaultLogSanitizer (1 entry) ===
+# Decision 2026-12-09: NOT unwound - capability net loss with no observer equivalent.
+# === Category 3: DefaultLogSanitizer (1 import + 1 XLog import, counted in Cat 2) ===
 # Source: stock logging (no sanitization)
-# Impact: Token/secret redaction, prevents logcat leakage
+# Impact: push-token redaction in AssemblePushHelper; same release-gate argument as
+#   Category 2, so reverting would leak the token into release logcat.
 # Verified: LogSanitizerTest + XposedLogClientSanitizationTest
+# Decision 2026-12-09: NOT unwound - security net loss.
 # === Category 4: PushServiceBroadcastActions Contract (1 entry) ===
 # Source: stock PushConstants hardcoded strings
 # Impact: Shared contract constants, no behavior change
@@ -44,7 +50,6 @@
 # vendor StockAlarmManagerTimer fallback. The target is a com.xiaomi.* class-name string, so
 # it is invisible to the io.github.magisk317. scan by design; it is a sanctioned,
 # reflection-free-of-import compatibility seam documented in docs/architecture/vendor_boundary_audit.md.
-vendor/src/main/java/com/xiaomi/channel/commonutils/file/SDCardUtils.kt|import io.github.magisk317.xposed.logging.XLog
 vendor/src/main/java/com/xiaomi/channel/commonutils/logger/KermitLoggerCompat.kt|import io.github.magisk317.xposed.logging.XLog
 vendor/src/main/java/com/xiaomi/channel/commonutils/logger/MyLog.kt|import io.github.magisk317.xposed.logging.XLog
 vendor/src/main/java/com/xiaomi/channel/commonutils/misc/DateTimeHelper.kt|import io.github.magisk317.xposed.logging.XLog
@@ -65,21 +70,12 @@ vendor/src/main/java/com/xiaomi/measite/smack/AndroidDebugger.kt|import io.githu
 vendor/src/main/java/com/xiaomi/mipush/sdk/AppInfoHolder.kt|import io.github.magisk317.xposed.logging.XLog
 vendor/src/main/java/com/xiaomi/mipush/sdk/AssemblePushHelper.kt|import io.github.magisk317.xposed.logging.DefaultLogSanitizer
 vendor/src/main/java/com/xiaomi/mipush/sdk/AssemblePushHelper.kt|import io.github.magisk317.xposed.logging.XLog
-vendor/src/main/java/com/xiaomi/mipush/sdk/MiPushClient.kt|import io.github.magisk317.xposed.logging.MagiskOtel
-vendor/src/main/java/com/xiaomi/mipush/sdk/MiTinyDataClient.kt|import io.github.magisk317.xposed.logging.MagiskOtel
-vendor/src/main/java/com/xiaomi/mipush/sdk/PushMessageHandler.kt|import io.github.magisk317.xposed.logging.MagiskOtel
-vendor/src/main/java/com/xiaomi/mipush/sdk/PushServiceClient.kt|import io.github.magisk317.xposed.logging.MagiskOtel
-vendor/src/main/java/com/xiaomi/push/service/ClientEventDispatcher.kt|import io.github.magisk317.xposed.logging.MagiskOtel
-vendor/src/main/java/com/xiaomi/push/service/MIPushAckDispatcher.kt|import io.github.magisk317.xposed.logging.MagiskOtel
-vendor/src/main/java/com/xiaomi/push/service/MIPushEventProcessor.kt|import io.github.magisk317.xposed.logging.MagiskOtel
 vendor/src/main/java/com/xiaomi/push/service/NetworkCheckup.kt|io.github.magisk317.mipush.runtime.core.PushNetworkCheckPlanFactory.extractGateway(line)
 vendor/src/main/java/com/xiaomi/push/service/NotificationIdentityBridge.kt|import io.github.magisk317.mipush.common.utils.logD
 vendor/src/main/java/com/xiaomi/push/service/NotificationIdentityBridge.kt|import io.github.magisk317.mipush.common.utils.logE
 vendor/src/main/java/com/xiaomi/push/service/NotificationIdentityBridge.kt|import io.github.magisk317.mipush.common.utils.logI
 vendor/src/main/java/com/xiaomi/push/service/NotificationIdentityBridge.kt|import io.github.magisk317.mipush.common.utils.logV
 vendor/src/main/java/com/xiaomi/push/service/NotificationIdentityBridge.kt|import io.github.magisk317.mipush.common.utils.logW
-vendor/src/main/java/com/xiaomi/push/service/NotificationIdentityBridge.kt|import io.github.magisk317.xposed.logging.MagiskOtel
-vendor/src/main/java/com/xiaomi/push/service/PacketSync.kt|import io.github.magisk317.xposed.logging.MagiskOtel
 vendor/src/main/java/com/xiaomi/push/service/PushRuntimeModels.kt|// Canonical definitions are in runtime-core (io.github.magisk317.mipush.runtime.core).
 vendor/src/main/java/com/xiaomi/push/service/PushRuntimeModels.kt|typealias ConnectionStatus = io.github.magisk317.mipush.runtime.core.ConnectionStatus
 vendor/src/main/java/com/xiaomi/push/service/PushRuntimeModels.kt|typealias PushChannelState = io.github.magisk317.mipush.runtime.core.PushChannelState
@@ -125,7 +121,6 @@ vendor/src/main/java/com/xiaomi/push/service/PushVersionInfo.kt|return io.github
 vendor/src/main/java/com/xiaomi/push/service/PushVersionInfo.kt|return io.github.magisk317.mipush.runtime.core.PushVersionInfo.reportedAppVersionName(packageName, actualVersionName)
 vendor/src/main/java/com/xiaomi/push/service/XMPushServiceIntentDelegate.kt|val plan = io.github.magisk317.mipush.runtime.core.PushChannelOpenPlanFactory.planRebind(
 vendor/src/main/java/com/xiaomi/push/service/XMPushServiceMessenger.kt|import io.github.magisk317.mipush.platform.support.PushServiceBroadcastActions
-vendor/src/main/java/com/xiaomi/push/service/XMPushServicePacketDelegate.kt|import io.github.magisk317.xposed.logging.MagiskOtel
 vendor/src/main/java/com/xiaomi/slim/Binder.kt|import io.github.magisk317.xposed.logging.XLog
 vendor/src/main/java/com/xiaomi/slim/Blob.kt|import io.github.magisk317.xposed.logging.XLog
 vendor/src/main/java/com/xiaomi/slim/BlobReader.kt|) ?: io.github.magisk317.mipush.runtime.core.PushSlimStreamPlanFactory.planPayloadDispatch(

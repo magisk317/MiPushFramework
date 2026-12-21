@@ -3,7 +3,6 @@ package com.xiaomi.push.service
 import android.content.Context
 import com.xiaomi.slim.Blob
 import com.xiaomi.smack.packet.Packet
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 class ClientEventDispatcher {
     private val pushEventProcessor = MIPushEventProcessor()
@@ -17,7 +16,7 @@ class ClientEventDispatcher {
         reason: Int
     ) {
         ClientEventDispatcherChannelSupport.notifyChannelClosed(pushAction.context, pushAction.runtimeObserver, clientLoginInfo, reason)
-        MagiskOtel.event(
+        XMPushServiceCore.observer?.onDiagnosticEvent(
             name = "push.network",
             attributes = mapOf(
                 "result" to "ok",
@@ -48,7 +47,7 @@ class ClientEventDispatcher {
             reasonMessage,
             pushEventProcessor
         )
-        MagiskOtel.event(
+        XMPushServiceCore.observer?.onDiagnosticEvent(
             name = "push.network",
             attributes = mapOf(
                 "result" to if (succeeded) "ok" else "error",
@@ -75,7 +74,7 @@ class ClientEventDispatcher {
         kickReason: String?
     ) {
         ClientEventDispatcherChannelSupport.notifyKickedByServer(pushAction.context, pushAction.runtimeObserver, clientLoginInfo, kickType, kickReason)
-        MagiskOtel.event(
+        XMPushServiceCore.observer?.onDiagnosticEvent(
             name = "push.network",
             attributes = mapOf(
                 "result" to "skip",
@@ -99,7 +98,7 @@ class ClientEventDispatcher {
 
     fun notifyServiceStarted(context: Context, observer: IPushRuntimeObserver) {
         ClientEventDispatcherChannelSupport.notifyServiceStarted(context, observer)
-        MagiskOtel.event(
+        XMPushServiceCore.observer?.onDiagnosticEvent(
             name = "push.lifecycle",
             attributes = mapOf(
                 "result" to "ok",

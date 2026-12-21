@@ -5,6 +5,7 @@ import io.github.magisk317.xposed.LoadParam
 import io.github.magisk317.mipush.hook.compat.legacyhuawei.LegacyHuaweiSignatureCompat
 import io.github.magisk317.mipush.hook.fakedevice.compat.HookPipelineId
 import io.github.magisk317.mipush.hook.fakedevice.compat.ModuleCompatRegistry
+import io.github.magisk317.mipush.hook.fakedevice.compat.ModuleProcessPolicy
 import io.github.magisk317.xposed.logging.XLog
 import io.github.magisk317.xposed.logging.MagiskOtel
 
@@ -58,11 +59,34 @@ object FakeDevice {
             emit(result = "skip", reason = "blank_process")
             return
         }
+        // A third-party package context loaded inside a system process reports that package as
+        // its packageName (issue #159: system_server hosting com.taobao.taobao), so the process
+        // name is the only reliable gate keeping the whole fake-device pipeline -- property
+        // spoofing, component visibility, provider gates -- out of system_server.
+        if (ModuleProcessPolicy.isSystemProcessName(processName)) {
+            XLog.d(TAG, "skip fake() inside system process: $packageName in process=$processName")
+            emit(result = "skip", reason = "system_process")
+            return
+        }
+
+        // Generic provider compatibility follows the loaded MiPush capability, independently of
+        // the optional package profile.
+        if (ModuleCompatRegistry.shouldInstallGenericProviderGate(lpparam.classLoader)) {
+            DouyinMiuiGateHook.install(lpparam)
+        }
 
         val profile = ModuleCompatRegistry.resolveProfile(packageName, processName, lpparam.classLoader)
         if (profile == null) {
             XLog.d(TAG, "skip fake() without profile for $packageName in process=$processName")
             emit(result = "skip", reason = "no_profile")
+            return
+        }
+        // The pipeline install used to bypass ModuleProcessPolicy entirely: only
+        // ForceMiPushRegister consulted it, so denied and unrelated processes still received the
+        // full identity pipeline. Gate the install on the same policy as registration.
+        if (!ModuleProcessPolicy.shouldHandleProcess(profile, packageName, processName)) {
+            XLog.d(TAG, "skip fake() for disallowed process: $packageName in process=$processName")
+            emit(result = "skip", reason = "process_policy")
             return
         }
         if (profile.isAutoDetected) {
@@ -81,14 +105,6 @@ object FakeDevice {
             XLog.d(TAG, "registration-only profile active for $packageName in process=$processName")
             emit(result = "ok", reason = "registration_only", pipelineCount = 0)
             return
-        }
-
-        // ByteDance's MiPush provider gate is a Java-class capability check
-        // (ToolUtils.isMiui resolves miui.os.Build). Property spoofing cannot provide a class,
-        // and the guard below would otherwise skip every pipeline on genuine or spoofed Xiaomi
-        // brand values, so this exact-predicate hook installs ahead of the guard as well.
-        if (HookPipelineId.DOUYIN in pipelines) {
-            DouyinMiuiGateHook.install(lpparam)
         }
 
         val skipPropertySpoofing =
@@ -141,6 +157,10 @@ class FakeDeviceHook : BaseHook() {
     override fun onLoadPackage(param: LoadParam) {
         if (param.processName.isBlank()) return
         if (param.packageName == "android" || param.packageName == "system") return
+        if (ModuleProcessPolicy.isSystemProcessName(param.processName)) {
+            XLog.d(TAG, "skip fake device hooks inside system process: ${param.processName}")
+            return
+        }
         runCatching {
             FakeDevice.fake(param)
         }.onFailure { throwable ->

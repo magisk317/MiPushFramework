@@ -18,7 +18,7 @@ class CallMessageContractTest {
     fun `notification style 6 pass-through is call message`() {
         val message = MiPushMessage().apply {
             passThrough = 1
-            extra = mapOf("notification_style_type" to "6")
+            extra = hashMapOf("notification_style_type" to "6")
         }
         assertTrue(PushMessageReceiverDispatchPolicy.isCallMessage(message))
     }
@@ -27,7 +27,7 @@ class CallMessageContractTest {
     fun `ordinary pass-through remains ordinary callback`() {
         val message = MiPushMessage().apply {
             passThrough = 1
-            extra = mapOf("notification_style_type" to "0")
+            extra = hashMapOf("notification_style_type" to "0")
         }
         assertFalse(PushMessageReceiverDispatchPolicy.isCallMessage(message))
     }

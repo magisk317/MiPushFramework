@@ -83,7 +83,10 @@ object PushMessageHelper {
             miPushMessage.notifyType = metaInfo.notifyType
             miPushMessage.notifyId = metaInfo.notifyId
             miPushMessage.passThrough = metaInfo.passThrough
-            miPushMessage.extra = metaInfo.extra
+            // Stock thrift always hands over an initialized map, so an absent one stays the
+            // empty HashMap the property starts with instead of becoming null: clients call
+            // getExtra().get(...) without a null check.
+            metaInfo.extra?.let { miPushMessage.extra = HashMap(it) }
         }
         miPushMessage.isNotified = notified
         return miPushMessage
