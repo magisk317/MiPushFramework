@@ -53,6 +53,10 @@ def get_field(job, name):
 
 
 build = get_job("android:build")
+zygisk_arm = get_job("zygisk:build:arm")
+if not any(re.fullmatch(r"  allow_failure:\s*true\s*(?:#.*)?", line)
+           for line in zygisk_arm):
+    fail("beta zygisk:build:arm must be optional so Android artifacts can ship independently")
 script = get_field(build, "script")
 after_script = get_field(build, "after_script")
 
@@ -89,5 +93,5 @@ for task in ("detekt", "qualityGateDetekt"):
     if not any(line.strip() == task for line in detekt_variables):
         fail(f"android:detekt task list must include {task}")
 
-print("OK: staging is blocking; OTEL and optional combined Detekt config are retained")
+print("OK: Android staging is blocking; beta Zygisk is optional; OTEL and Detekt contracts are retained")
 PY

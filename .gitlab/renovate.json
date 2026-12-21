@@ -6,5 +6,8 @@
   "ignorePaths": [
     "**/node_modules/**",
     "**/bower_components/**"
+  ],
+  "ignoreDeps": [
+    "compileSdk"
   ]
 }

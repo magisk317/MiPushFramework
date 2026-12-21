@@ -16,7 +16,7 @@ import io.github.magisk317.mipush.common.utils.Utils
 import io.github.magisk317.mipush.core.configuration.RemoteConfigCatalog
 import io.github.magisk317.mipush.utils.ConfigRemoteSource
 
-class ConfigCatalogService constructor(
+open class ConfigCatalogService constructor(
     private val preferenceRepository: PreferenceRepository,
 ) {
     companion object {
@@ -30,7 +30,7 @@ class ConfigCatalogService constructor(
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    suspend fun fetchCatalog(source: ConfigRemoteSource): RemoteConfigCatalog = withContext(Dispatchers.IO) {
+    open suspend fun fetchCatalog(source: ConfigRemoteSource): RemoteConfigCatalog = withContext(Dispatchers.IO) {
         val text = fetchText(source.rawUrl(INDEX_PATH))
         json.decodeFromString(RemoteConfigCatalog.serializer(), text)
     }
@@ -39,7 +39,7 @@ class ConfigCatalogService constructor(
         fetchText(source.rawUrl(encodePath(path)))
     }
 
-    suspend fun getRemoteSource(): ConfigRemoteSource = ConfigRemoteSource(
+    open suspend fun getRemoteSource(): ConfigRemoteSource = ConfigRemoteSource(
         repository = preferenceRepository.configRemoteRepository.first(),
         branch = preferenceRepository.configRemoteBranch.first(),
         accelerator = preferenceRepository.configRemoteAccelerator.first(),

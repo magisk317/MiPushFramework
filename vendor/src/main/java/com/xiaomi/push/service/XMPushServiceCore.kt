@@ -28,18 +28,18 @@ import java.util.Collections
 
 @Suppress("MemberVisibilityCanBePrivate")
 open class XMPushServiceCore : Service(), ConnectionListener, IPushServiceAction {
-    lateinit var connectionConfiguration: ConnectionConfiguration
+    open lateinit var connectionConfiguration: ConnectionConfiguration
     lateinit var clientEventDispatcher: ClientEventDispatcher
-    override var currentConnection: Connection? = null
+    open override var currentConnection: Connection? = null
     var extremePowerModeObserver: ContentObserver? = null
-    lateinit var reconnectionManager: ReconnectionManager
+    open lateinit var reconnectionManager: ReconnectionManager
     var regionName: String? = null
     var screenStateReceiver: ScreenStateReceiver? = null
-    lateinit var slimConnection: SlimConnection
+    open lateinit var slimConnection: SlimConnection
     var superPowerModeObserver: ContentObserver? = null
     protected var jobClazz: Class<*> = XMJobService::class.java
     override lateinit var packetSync: PacketSync
-    override lateinit var jobController: JobScheduler
+    open override lateinit var jobController: JobScheduler
     override lateinit var serviceMessenger: Messenger
     var connectionChangeReceiver: ConnectionChangeReceiver? = null
     var lastAliveAt: Long = 0L
@@ -47,7 +47,7 @@ open class XMPushServiceCore : Service(), ConnectionListener, IPushServiceAction
     var wifiDigestReceiver: WifiDigestReceiver? = null
     var intelligentHbReceiver: IntelligentHbReceiver? = null
 
-    override val runtimeObserver: IPushRuntimeObserver
+    open override val runtimeObserver: IPushRuntimeObserver
         get() = observer ?: throw IllegalStateException("runtimeObserver not initialized")
 
     private val lifecycleDelegate = XMPushServiceLifecycleDelegate(this)
@@ -62,25 +62,25 @@ open class XMPushServiceCore : Service(), ConnectionListener, IPushServiceAction
 
     abstract class Job(type: Int) : XMPushServiceJob(type)
 
-    val servicePacketListener: PacketListener
+    open val servicePacketListener: PacketListener
         get() = packetListener
 
     val networkListenersSnapshot: Array<NetworkListener>
         get() = networkListeners.toTypedArray()
 
-    override val isConnected: Boolean
+    open override val isConnected: Boolean
         get() = currentConnection?.isConnected == true
 
-    override val context: android.content.Context
+    open override val context: android.content.Context
         get() = this
 
-    override val isConnecting: Boolean
+    open override val isConnecting: Boolean
         get() = currentConnection?.isConnecting == true
 
-    override val pushPackageName: String
+    open override val pushPackageName: String
         get() = applicationContext.packageName
 
-    override val notificationHandler: IPushNotificationHandler by lazy(LazyThreadSafetyMode.NONE) {
+    open override val notificationHandler: IPushNotificationHandler by lazy(LazyThreadSafetyMode.NONE) {
         object : IPushNotificationHandler {
             override fun handleNotification(packageName: String, payload: ByteArray): Boolean {
                 com.xiaomi.channel.commonutils.logger.MyLog.w("notificationHandler: handleNotification called for $packageName")
@@ -93,7 +93,7 @@ open class XMPushServiceCore : Service(), ConnectionListener, IPushServiceAction
         }
     }
 
-    fun broadcastNetworkAvailable(available: Boolean) {
+    open fun broadcastNetworkAvailable(available: Boolean) {
         connectionDelegate.broadcastNetworkAvailable(available)
     }
 
@@ -101,7 +101,17 @@ open class XMPushServiceCore : Service(), ConnectionListener, IPushServiceAction
         return XMPushServiceEnvironment.canOpenForegroundService(this)
     }
 
-    fun checkAlive(force: Boolean) {
+    open fun clearSlimConnectionCache() {
+        slimConnection.clearCachedStatus()
+    }
+
+    open fun addSlimPacketListener() {
+        slimConnection.addPacketListener(servicePacketListener, com.xiaomi.smack.filter.PacketFilter { true })
+    }
+
+    open fun activeClientCount(manager: PushClientsManager): Int = manager.getActiveClientCount()
+
+    open fun checkAlive(force: Boolean) {
         connectionDelegate.checkAlive(force)
     }
 
@@ -184,7 +194,7 @@ open class XMPushServiceCore : Service(), ConnectionListener, IPushServiceAction
         return XMPushServiceEnvironment.isInFalldownTimeRange(falldownStart, falldownEnd)
     }
 
-    fun isPushEnabled(): Boolean {
+    open fun isPushEnabled(): Boolean {
         return PushConstants.PUSH_SERVICE_PACKAGE_NAME == packageName || !MIPushAppInfo.getInstance(this).isPushDisabled(packageName)
     }
 
@@ -204,14 +214,14 @@ open class XMPushServiceCore : Service(), ConnectionListener, IPushServiceAction
         return runtimeObserver.preparePacket(packet, packageName, session, isConnected)
     }
 
-    fun shouldCheckAlive(): Boolean {
+    open fun shouldCheckAlive(): Boolean {
         if (System.currentTimeMillis() - lastAliveAt < MessageInfoContract.TIMEOUT) {
             return false
         }
         return Network.isConnected(this)
     }
 
-    fun shouldFalldown(): Boolean {
+    open fun shouldFalldown(): Boolean {
         return XMPushServiceEnvironment.shouldFalldown(this, falldownStart, falldownEnd)
     }
 
@@ -225,7 +235,7 @@ open class XMPushServiceCore : Service(), ConnectionListener, IPushServiceAction
         }
     }
 
-    fun updateAlarmTimer() {
+    open fun updateAlarmTimer() {
         val shouldReconnect = shouldReconnect()
         ReconnectDebugLog.i(
             "update_alarm_timer shouldReconnect=$shouldReconnect alarmAlive=${Alarm.isAlive()} " +
@@ -275,7 +285,7 @@ open class XMPushServiceCore : Service(), ConnectionListener, IPushServiceAction
         connectionDelegate.disconnect(reason, error)
     }
 
-    override fun executeJob(job: XMPushServiceJob) {
+    open override fun executeJob(job: XMPushServiceJob) {
         executeJobDelayed(job, 0L)
     }
 
@@ -283,7 +293,7 @@ open class XMPushServiceCore : Service(), ConnectionListener, IPushServiceAction
         jobController.executeJobNow(job)
     }
 
-    override fun executeJobDelayed(job: XMPushServiceJob, delayMs: Long) {
+    open override fun executeJobDelayed(job: XMPushServiceJob, delayMs: Long) {
         try {
             jobController.executeJobDelayed(job, delayMs)
         } catch (e: IllegalStateException) {
@@ -291,7 +301,7 @@ open class XMPushServiceCore : Service(), ConnectionListener, IPushServiceAction
         }
     }
 
-    fun clearCurrentConnection() {
+    open fun clearCurrentConnection() {
         currentConnection = null
     }
 
@@ -316,9 +326,12 @@ open class XMPushServiceCore : Service(), ConnectionListener, IPushServiceAction
         networkListeners.clear()
     }
 
-    override fun hasJob(type: Int): Boolean {
-        return jobController.hasJob(type)
-    }
+    open override fun hasJob(type: Int): Boolean = jobController.hasJob(type)
+
+    open fun hasConnectJob(): Boolean = jobController.hasJob(XMPushServiceJob.TYPE_CONNECT)
+
+    open fun removeConnectJobs() = jobController.removeJobs(XMPushServiceJob.TYPE_CONNECT)
+
 
     fun hasJob(job: Job): Boolean {
         return jobController.hasJob(job.type, job)
@@ -486,7 +499,7 @@ open class XMPushServiceCore : Service(), ConnectionListener, IPushServiceAction
         }
     }
 
-    override fun scheduleConnect(forceReconnect: Boolean) {
+    open override fun scheduleConnect(forceReconnect: Boolean) {
         reconnectionManager.tryReconnect(forceReconnect)
     }
 

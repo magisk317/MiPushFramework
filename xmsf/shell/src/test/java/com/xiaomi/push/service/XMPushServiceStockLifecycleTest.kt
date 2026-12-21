@@ -28,22 +28,20 @@ class XMPushServiceStockLifecycleTest {
         prepareJob.process()
 
         assertEquals(1, fixture.dependencies.prepareAccountCalls)
-        verify(exactly = 1) { fixture.service.scheduleConnect(true) }
+        assertEquals(1, (fixture.service).scheduleCount)
     }
 
     @Test
     fun `stock listener replaces prior listeners then disconnects empty clients with reason 12`() {
         val fixture = fixture()
-        val manager = mockk<PushClientsManager>(relaxed = true)
+        val manager = TestPushClientsManager()
         val listener = slot<PushClientsManager.ClientChangeListener>()
-        every { manager.getActiveClientCount() } returns 0
-        every { manager.addClientChangeListener(capture(listener)) } just Runs
 
         fixture.lifecycle.configureClientChangeListener(manager)
-        listener.captured.onChange()
+        manager.listener!!.onChange()
 
-        verify(exactly = 1) { manager.removeAllClientChangeListeners() }
-        verify(exactly = 1) { fixture.service.updateAlarmTimer() }
+        assertEquals(1, manager.removeCalls)
+        assertEquals(1, (fixture.service).alarmCount)
         val disconnect = fixture.jobs.single() as DisconnectJob
         assertEquals(12, disconnect.reason)
     }
@@ -54,10 +52,10 @@ class XMPushServiceStockLifecycleTest {
 
         fixture.lifecycle.networkChanged()
 
-        verify(exactly = 1) { fixture.slimConnection.clearCachedStatus() }
-        verify(exactly = 1) { fixture.service.checkAlive(false) }
-        verify(exactly = 0) { fixture.service.scheduleConnect(any()) }
-        verify(exactly = 1) { fixture.service.updateAlarmTimer() }
+        assertEquals(1, (fixture.service).slimCacheClearCalls)
+        assertEquals(1, (fixture.service).checkAliveCount)
+        assertEquals(0, (fixture.service).scheduleCount)
+        assertEquals(1, (fixture.service).alarmCount)
         assertEquals(emptyList<XMPushServiceJob>(), fixture.jobs)
     }
 
@@ -67,11 +65,9 @@ class XMPushServiceStockLifecycleTest {
 
         fixture.lifecycle.networkChanged()
 
-        verify(exactly = 1) {
-            fixture.jobScheduler.hasJob(XMPushServiceJob.TYPE_CONNECT)
-        }
+        assertEquals(1, (fixture.service).hasConnectCalls)
         assertEquals(XMPushServiceJob.TYPE_CONNECT, fixture.jobs.single().type)
-        verify(exactly = 1) { fixture.service.updateAlarmTimer() }
+        assertEquals(1, (fixture.service).alarmCount)
     }
 
     @Test
@@ -82,7 +78,7 @@ class XMPushServiceStockLifecycleTest {
 
         val disconnect = fixture.jobs.single() as DisconnectJob
         assertEquals(2, disconnect.reason)
-        verify(exactly = 1) { fixture.service.updateAlarmTimer() }
+        assertEquals(1, (fixture.service).alarmCount)
     }
 
     @Test
@@ -99,11 +95,11 @@ class XMPushServiceStockLifecycleTest {
 
         fixture.lifecycle.networkChanged()
 
-        verify(exactly = 1) { fixture.jobScheduler.removeJobs(XMPushServiceJob.TYPE_CONNECT) }
+        assertEquals(1, (fixture.service).removeConnectCalls)
         assertEquals(XMPushServiceJob.TYPE_RESET_CONNECT, fixture.jobs.single().type)
         // Reset supersedes the check-alive branch on the same transition.
-        verify(exactly = 0) { fixture.service.checkAlive(any()) }
-        verify(exactly = 1) { fixture.service.updateAlarmTimer() }
+        assertEquals(0, (fixture.service).checkAliveCount)
+        assertEquals(1, (fixture.service).alarmCount)
     }
 
     @Test
@@ -121,7 +117,7 @@ class XMPushServiceStockLifecycleTest {
         fixture.lifecycle.networkChanged()
 
         assertEquals(emptyList<XMPushServiceJob>(), fixture.jobs)
-        verify(exactly = 1) { fixture.service.checkAlive(false) }
+        assertEquals(1, (fixture.service).checkAliveCount)
     }
 
     @Test
@@ -189,9 +185,7 @@ class XMPushServiceStockLifecycleTest {
 
         fixture.lifecycle.networkChanged()
 
-        verify(exactly = 0) {
-            fixture.service.executeJob(match { it.type == XMPushServiceJob.TYPE_RESET_CONNECT })
-        }
+        assertEquals(0, fixture.jobs.count { it.type == XMPushServiceJob.TYPE_RESET_CONNECT })
     }
 
     @Test
@@ -200,10 +194,10 @@ class XMPushServiceStockLifecycleTest {
 
         fixture.lifecycle.networkChanged()
 
-        verify(exactly = 0) { fixture.slimConnection.clearCachedStatus() }
-        verify(exactly = 0) { fixture.service.checkAlive(any()) }
-        verify(exactly = 0) { fixture.jobScheduler.removeJobs(any()) }
-        verify(exactly = 0) { fixture.service.updateAlarmTimer() }
+        assertEquals(0, (fixture.service).slimCacheClearCalls)
+        assertEquals(0, (fixture.service).checkAliveCount)
+        assertEquals(0, (fixture.service).removeConnectCalls)
+        assertEquals(0, (fixture.service).alarmCount)
         assertEquals(emptyList<XMPushServiceJob>(), fixture.jobs)
     }
 
@@ -219,11 +213,18 @@ class XMPushServiceStockLifecycleTest {
         resetConnectionSwitchEnabled: Boolean = false,
         connectionPoint: String? = null,
     ): Fixture {
-        val service = mockk<XMPushServiceCore>(relaxed = true)
         val observer = mockk<IPushRuntimeObserver>(relaxed = true)
         val slimConnection = mockk<SlimConnection>(relaxed = true)
         val jobScheduler = mockk<JobScheduler>(relaxed = true)
-        val connectionConfiguration = mockk<ConnectionConfiguration>(relaxed = true)
+        val configuration = ConnectionConfiguration(emptyMap(), 5222, null).apply {
+            setConnectionPoint(connectionPoint ?: "")
+        }
+        val service = TestXMPushServiceCore(observer, configuration, slimConnection, jobScheduler).apply {
+            this.pushEnabled = pushEnabled
+            this.connected = connected
+            this.connecting = connecting
+            this.shouldCheckAliveValue = shouldCheckAlive
+        }
         val dependencies = RecordingDependencies(
             hasNetwork = hasNetwork,
             networkStateDeferred = networkStateDeferred,
@@ -231,46 +232,23 @@ class XMPushServiceStockLifecycleTest {
             wifiConnected = wifiConnected,
             resetConnectionSwitchEnabled = resetConnectionSwitchEnabled,
         )
-        val jobs = mutableListOf<XMPushServiceJob>()
-        every { service.slimConnection } returns slimConnection
-        every { service.runtimeObserver } returns observer
-        every { service.jobController } returns jobScheduler
-        every { service.isPushEnabled() } returns pushEnabled
-        every { service.isConnected } returns connected
-        every { service.isConnecting } returns connecting
-        every { service.shouldCheckAlive() } returns shouldCheckAlive
-        every { service.connectionConfiguration } returns connectionConfiguration
-        every { connectionConfiguration.connectionPoint } returns connectionPoint
-        every { service.executeJob(capture(jobs)) } just Runs
-        every {
-            observer.resolveNetworkChangedPlan(any(), any(), any(), any(), any(), any())
-        } answers {
-            PushConnectionPlanFactory.planNetworkChanged(
-                args[0] as Boolean,
-                args[1] as Boolean,
-                args[2] as Boolean,
-                args[3] as Boolean,
-                args[4] as Boolean,
-                args[5] as Boolean,
-            )
+        every { observer.resolveNetworkChangedPlan(any(), any(), any(), any(), any(), any()) } answers {
+            PushConnectionPlanFactory.planNetworkChanged(args[0] as Boolean, args[1] as Boolean, args[2] as Boolean, args[3] as Boolean, args[4] as Boolean, args[5] as Boolean)
         }
-        every {
-            observer.resolveClientChangePlan(any(), any())
-        } answers {
-            PushConnectionPlanFactory.planClientChange(firstArg(), secondArg())
-        }
-        return Fixture(
-            service = service,
-            slimConnection = slimConnection,
-            jobScheduler = jobScheduler,
-            dependencies = dependencies,
-            jobs = jobs,
-            lifecycle = XMPushServiceStockLifecycle(service, dependencies),
-        )
+        every { observer.resolveClientChangePlan(any(), any()) } answers { PushConnectionPlanFactory.planClientChange(firstArg(), secondArg()) }
+        return Fixture(service, slimConnection, jobScheduler, dependencies, service.jobs, XMPushServiceStockLifecycle(service, dependencies))
+    }
+
+    private class TestPushClientsManager : PushClientsManager() {
+        var removeCalls = 0
+        var listener: PushClientsManager.ClientChangeListener? = null
+        override fun removeAllClientChangeListeners() { removeCalls++ }
+        override fun addClientChangeListener(clientChangeListener: PushClientsManager.ClientChangeListener) { listener = clientChangeListener }
+        override fun getActiveClientCount(): Int = 0
     }
 
     private data class Fixture(
-        val service: XMPushServiceCore,
+        val service: TestXMPushServiceCore,
         val slimConnection: SlimConnection,
         val jobScheduler: JobScheduler,
         val dependencies: RecordingDependencies,

@@ -111,7 +111,7 @@ abstract class Connection(
         connectionListeners.remove(connectionListener)
     }
 
-    fun addPacketListener(packetListener: PacketListener, packetFilter: PacketFilter?) {
+    open fun addPacketListener(packetListener: PacketListener, packetFilter: PacketFilter?) {
         recvListeners[packetListener] = ListenerWrapper(packetListener, packetFilter)
     }
 
@@ -159,7 +159,7 @@ abstract class Connection(
         return readAlive >= sinceElapsedRealtime
     }
 
-    fun clearCachedStatus() {
+    open fun clearCachedStatus() {
         synchronized(cachedStatus) {
             cachedStatus.clear()
         }
