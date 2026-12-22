@@ -10,6 +10,7 @@ import io.github.magisk317.mipush.manager.connection.ConnectionSnapshotSource
 import io.github.magisk317.mipush.manager.connection.ConnectionSnapshotSourceResult
 import io.github.magisk317.mipush.manager.connection.ConnectionSnapshotSourceStatus
 import io.github.magisk317.mipush.manager.connection.ConnectionReconnectRequester
+import io.github.magisk317.mipush.manager.root.ManagerRootAccess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -28,6 +29,7 @@ import kotlinx.coroutines.withContext
 class ConnectionStatusViewModel constructor(
     private val snapshotSource: ConnectionSnapshotSource,
     private val reconnectRequester: ConnectionReconnectRequester,
+    private val rootAccess: ManagerRootAccess,
     private val currentTimeMillis: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
@@ -73,6 +75,13 @@ class ConnectionStatusViewModel constructor(
     private val _reconnectFeedback = MutableSharedFlow<ReconnectFeedback>()
     val reconnectFeedback: SharedFlow<ReconnectFeedback> = _reconnectFeedback.asSharedFlow()
 
+    private val _systemUiRestartFeedback = MutableSharedFlow<SystemUiRestartFeedback>()
+    val systemUiRestartFeedback: SharedFlow<SystemUiRestartFeedback> =
+        _systemUiRestartFeedback.asSharedFlow()
+
+    /** Outcome of a root-driven SystemUI restart request. */
+    enum class SystemUiRestartFeedback { RESTARTED, FAILED }
+
     private val refreshMutex = Mutex()
     private var autoRefreshJob: Job? = null
     private var clockJob: Job? = null
@@ -111,6 +120,23 @@ class ConnectionStatusViewModel constructor(
         autoRefreshJob = null
         clockJob?.cancel()
         clockJob = null
+    }
+
+    /**
+     * Kills SystemUI through root so AMS restarts it with the installed module loaded. The
+     * auto-refresh loop picks the new heartbeat up once the restarted SystemUI publishes one.
+     */
+    fun restartSystemUi() {
+        viewModelScope.launch {
+            val restarted = withContext(Dispatchers.IO) { rootAccess.restartSystemUi() }
+            _systemUiRestartFeedback.emit(
+                if (restarted) {
+                    SystemUiRestartFeedback.RESTARTED
+                } else {
+                    SystemUiRestartFeedback.FAILED
+                },
+            )
+        }
     }
 
     fun forceReconnect() {

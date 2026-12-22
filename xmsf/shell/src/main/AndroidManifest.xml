@@ -207,6 +207,12 @@
                 tools:ignore="ExportedContentProvider"
                 android:grantUriPermissions="false" />
         <provider
+                android:name="com.xiaomi.xmsf.utils.ModuleHookPresenceProvider"
+                android:authorities="com.xiaomi.xmsf.module.hook_presence"
+                android:exported="true"
+                tools:ignore="ExportedContentProvider"
+                android:grantUriPermissions="false" />
+        <provider
                 android:name="com.xiaomi.push.providers.TrafficProvider"
                 android:authorities="com.xiaomi.push.providers.TrafficProvider"
                 android:permission="com.xiaomi.xmsf.permission.USE_XMSF_TRAFFIC"

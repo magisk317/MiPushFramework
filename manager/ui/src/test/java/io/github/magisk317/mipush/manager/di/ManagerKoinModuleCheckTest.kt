@@ -12,6 +12,7 @@ import io.github.magisk317.mipush.manager.application.ManagerEventGateway
 import io.github.magisk317.mipush.manager.application.ManagerLogGateway
 import io.github.magisk317.mipush.manager.application.ManagerPermissionGateway
 import io.github.magisk317.mipush.manager.application.ManagerRuntimeActions
+import io.github.magisk317.mipush.manager.root.ManagerRootAccess
 import io.github.magisk317.uikit.update.AppUpdateChecker
 import io.github.magisk317.uikit.update.AppUpdateDownloader
 import io.github.magisk317.uikit.update.UpdateSource
@@ -39,6 +40,7 @@ class ManagerKoinModuleCheckTest {
                 Application::class,
                 CoroutineScope::class,
                 PreferenceRepository::class,
+                ManagerRootAccess::class,
                 AppUpdateDownloader::class,
                 UpdateSource::class,
                 VersionUpdateChecker::class, VersionUpdateController::class, Function0::class,

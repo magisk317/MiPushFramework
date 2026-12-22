@@ -172,6 +172,7 @@ val managerKoinModule = module {
         ConnectionStatusViewModel(
             get<ConnectionSnapshotSource>(),
             get<ConnectionReconnectRequester>(),
+            get<ManagerRootAccess>(),
         )
     }
     viewModel {

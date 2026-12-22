@@ -46,7 +46,7 @@ object ManagerProtocol {
     const val CAPABILITY_CONFIGURATION_UPLOAD = "configuration_upload"
     const val CAPABILITY_WRITE_COMMANDS = "write_commands"
     const val CAPABILITY_RUNTIME_ENVIRONMENT = "runtime_environment"
-    const val CONNECTION_SNAPSHOT_SCHEMA_VERSION = 2
+    const val CONNECTION_SNAPSHOT_SCHEMA_VERSION = 3
     const val RUNTIME_ENVIRONMENT_SCHEMA_VERSION = 1
     const val APPLICATION_QUERY_SCHEMA_VERSION = 1
     const val APPLICATION_PAGE_SCHEMA_VERSION = 1

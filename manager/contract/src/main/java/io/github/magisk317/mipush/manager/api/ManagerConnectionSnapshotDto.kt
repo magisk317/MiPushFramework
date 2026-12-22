@@ -50,6 +50,14 @@ data class ManagerConnectionSnapshotDto(
     val moduleHooked: Boolean = false,
     /** Runtime-side `NotificationIdentityBridge.isHooked`: the identity bridge is hooked. */
     val identityHooked: Boolean = false,
+    /** Wall-clock ms of the last SystemUI-process module heartbeat; 0 when never seen. */
+    val systemUiHookSeenAtMs: Long = 0L,
+    /** Pid of the SystemUI process that last published a module heartbeat. */
+    val systemUiHookPid: Int = 0,
+    /** Module version name carried by the last SystemUI heartbeat. */
+    val systemUiHookModuleVersion: String = "",
+    /** Git commit carried by the last SystemUI heartbeat (stale-hook detection after updates). */
+    val systemUiHookGitCommit: String = "",
 ) : Parcelable {
     override fun writeToParcel(destination: Parcel, flags: Int) {
         destination.writeWireFrame {
@@ -96,6 +104,10 @@ data class ManagerConnectionSnapshotDto(
             writeLong(lastReconnectToConnectedLatencyMs)
             writeWireBoolean(moduleHooked)
             writeWireBoolean(identityHooked)
+            writeLong(systemUiHookSeenAtMs)
+            writeInt(systemUiHookPid)
+            writeString(systemUiHookModuleVersion)
+            writeString(systemUiHookGitCommit)
         }
     }
 
@@ -152,6 +164,12 @@ data class ManagerConnectionSnapshotDto(
                         // truncates the frame here and the manager falls back to "not hooked".
                         moduleHooked = readBoolean(false),
                         identityHooked = readBoolean(false),
+                        // Appended after schema 2: the SystemUI hook liveness probe. A runtime
+                        // that never saw a heartbeat (or predates this field) reads as "never".
+                        systemUiHookSeenAtMs = readLong(),
+                        systemUiHookPid = readInt(),
+                        systemUiHookModuleVersion = readString("").orEmpty(),
+                        systemUiHookGitCommit = readString("").orEmpty(),
                     )
                 }
 

@@ -57,4 +57,12 @@ data class ManagerConnectionSnapshot(
     val moduleHooked: Boolean = false,
     /** True when the notification identity bridge is hooked (`NotificationIdentityBridge.isHooked`). */
     val identityHooked: Boolean = false,
+    /** Wall-clock ms of the last SystemUI-process module heartbeat; 0 when never seen. */
+    val systemUiHookSeenAtMs: Long = 0L,
+    /** Pid of the SystemUI process that last published a module heartbeat. */
+    val systemUiHookPid: Int = 0,
+    /** Module version name carried by the last SystemUI heartbeat. */
+    val systemUiHookModuleVersion: String = "",
+    /** Git commit carried by the last SystemUI heartbeat (stale-hook detection after updates). */
+    val systemUiHookGitCommit: String = "",
 )

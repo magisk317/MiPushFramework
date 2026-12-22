@@ -74,6 +74,9 @@ class RuntimeSettingsAdapter constructor(
         val nowWallClockMs = System.currentTimeMillis()
         val alarmSnapshot = Alarm.diagnosticSnapshot(nowElapsedRealtime, nowWallClockMs)
 
+        val systemUiPresence = com.xiaomi.xmsf.utils.HookPresenceStore.snapshotFor(
+            com.xiaomi.xmsf.utils.HookPresenceStore.SYSTEMUI_PROCESS,
+        )
         return ManagerConnectionSnapshot(
             connectionState = snapshot.connectionState,
             connectedAtMs = snapshot.connectedAtMs,
@@ -131,6 +134,12 @@ class RuntimeSettingsAdapter constructor(
             // "module is active" signal for the manager UI.
             moduleHooked = io.github.magisk317.mipush.notification.NotificationManagerEx.isHooked,
             identityHooked = com.xiaomi.push.service.NotificationIdentityBridge.isHooked,
+            // SystemUI-process liveness published by HookPresencePublisher through
+            // ModuleHookPresenceProvider (same process as this adapter).
+            systemUiHookSeenAtMs = systemUiPresence?.seenAtMs ?: 0L,
+            systemUiHookPid = systemUiPresence?.pid ?: 0,
+            systemUiHookModuleVersion = systemUiPresence?.moduleVersion.orEmpty(),
+            systemUiHookGitCommit = systemUiPresence?.gitCommit.orEmpty(),
         )
     }
 }

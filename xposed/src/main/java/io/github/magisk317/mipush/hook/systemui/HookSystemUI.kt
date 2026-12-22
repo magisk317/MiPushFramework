@@ -22,6 +22,7 @@ import io.github.magisk317.mipush.common.XMSF_PACKAGE_NAME
 import io.github.magisk317.xposed.logging.XLog
 import io.github.magisk317.mipush.hook.island.IslandDispatcher
 import io.github.magisk317.mipush.hook.island.IslandPreferences
+import io.github.magisk317.mipush.hook.presence.HookPresencePublisher
 import io.github.magisk317.xposed.currentApplication
 import io.github.magisk317.xposed.callMethod
 import io.github.magisk317.xposed.findClass
@@ -102,6 +103,7 @@ class HookSystemUI : BaseHook() {
         iconManagerInstance = null
         synchronized(observedEntries) { observedEntries.clear() }
         isAndroid17StatusBarDescriptorHooked = false
+        HookPresencePublisher.stop(SYSTEMUI_PACKAGE)
     }
 
     override fun onLoadPackage(param: LoadParam) {
@@ -451,6 +453,9 @@ class HookSystemUI : BaseHook() {
                 }
         }
 
+        // Liveness proof for the manager diagnostics: a module update re-hooks new processes but
+        // never the already running SystemUI, so the heartbeat tells "installed" from "loaded".
+        HookPresencePublisher.start(SYSTEMUI_PACKAGE)
     }
 
     /**

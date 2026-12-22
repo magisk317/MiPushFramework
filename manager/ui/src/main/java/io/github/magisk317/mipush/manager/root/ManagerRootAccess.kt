@@ -86,6 +86,26 @@ class ManagerRootAccess {
         return success
     }
 
+    /**
+     * Kills SystemUI so AMS immediately restarts it with the currently installed module loaded.
+     *
+     * Installing a module update re-hooks system_server and newly started processes only; the
+     * running SystemUI keeps the module code it loaded at boot, which is exactly how a
+     * "already fixed" build keeps showing status-bar white blocks until SystemUI restarts.
+     * Killing the pid is the minimal respring-equivalent AMS always recovers from.
+     */
+    fun restartSystemUi(): Boolean {
+        if (!refreshRootAccessIfGranted()) return false
+        val result = runCatching {
+            Shell.cmd(SYSTEMUI_RESTART_COMMAND).exec()
+        }.getOrNull()
+        val success = result?.isSuccess == true
+        this.logI {
+            "systemui_restart action=kill_systemui success=$success code=${result?.code}"
+        }
+        return success
+    }
+
     private fun probeRootAccess(source: String): Boolean {
         val result = runCatching { Shell.cmd("id -u").exec() }.getOrNull()
         val available = result?.isSuccess == true && result.out.firstOrNull()?.trim() == "0"
@@ -113,6 +133,8 @@ class ManagerRootAccess {
             require(userId >= 0) { "userId must be non-negative" }
             return "pm unstop --user $userId com.xiaomi.xmsf"
         }
+
+        internal const val SYSTEMUI_RESTART_COMMAND = "kill \$(pidof com.android.systemui)"
 
         internal fun bootCompletedXmsfCommand(userId: Int): String {
             require(userId >= 0) { "userId must be non-negative" }
