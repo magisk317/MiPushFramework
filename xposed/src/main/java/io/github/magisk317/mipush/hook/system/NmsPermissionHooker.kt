@@ -459,6 +459,23 @@ object NmsPermissionHooker {
             )
                 .hook(hookNotificationEnqueue(preserveNotificationDelegateIdentity))
         }
+
+        // private void enqueueNotificationInternal(String pkg, String opPkg, int callingUid,
+        // int callingPid, String tag, int id, Notification notification, int userId) — the
+        // synthetic auto-group summaries are posted inside NMS and never cross the binder
+        // enqueueNotificationWithTag above, so their zero-resource smallIcon (the status-bar
+        // white block) must be repaired at this choke point: system_server is re-hooked on every
+        // module update, an already running SystemUI is not.
+        installStep("enqueueNotificationInternalAutogroupIconRepair") {
+            classINotificationManager.hookAllMethods("enqueueNotificationInternal") {
+                doBefore {
+                    AutogroupSummaryIconNmsRepair.repair(
+                        notification = args.filterIsInstance<Notification>().firstOrNull(),
+                        postingPackage = args.firstOrNull() as? String,
+                    )
+                }
+            }
+        }
         installStep("NativeFocusNotificationRewriter.installPromotionHook") {
             NativeFocusNotificationRewriter.installPromotionHook(classINotificationManager.classLoader)
         }
