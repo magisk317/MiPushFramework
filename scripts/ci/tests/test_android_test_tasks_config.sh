@@ -45,7 +45,7 @@ for rule in data["rules"]:
 # unknown=full, and because full_tasks is a single shard that escalation is
 # indistinguishable in the selector's output -- so prove it from the tree instead:
 # every top-level module must be claimed by a rule, by full_paths, or be deliberately
-# ignored. Without this, dropping magisk-xposed-kit/* from a rule looks like success.
+# ignored. Without this, dropping magisk-ui-kit/* from a rule looks like success.
 import fnmatch
 import os
 
@@ -92,7 +92,7 @@ toolkit="${MAGISK_CI_TOOLKIT_DIR:-$root_dir/.magisk-ci-toolkit}"
 selector="$toolkit/ci/select_gradle_tasks.py"
 if [[ -f "$selector" ]]; then
   tmp_dir="$(mktemp -d)"; trap 'rm -rf "$tmp_dir"' EXIT
-  for path in magisk-xposed-kit/diagnostics/src/main/java/A.kt \
+  for path in xposed/src/main/java/A.kt \
               magisk-ui-kit/src/main/java/B.kt \
               manager/xmsfDelivery/src/main/java/C.kt; do
     printf 'impact\n%s\n' "$path" > "$tmp_dir/paths.txt"

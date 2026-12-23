@@ -13,7 +13,7 @@ dependencies {
     implementation(project(":vendor"))
     implementation(project(":xmsf:runtime"))
     implementation(project(":xmsf:runtime:store"))
-    implementation(project(":magisk-xposed-kit:logging"))
+    implementation(libs.xposed.logging)
 
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)

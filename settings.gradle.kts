@@ -1,10 +1,12 @@
-// Artifact-first Wave 0 (canonical/ci-release/artifact-first-kit-rollout-2026-12.md):
-// the magisk.* convention plugins resolve as artifacts from the magisk-build-logic
-// project's GitLab Maven package registry (public project; anonymous reads need no
-// credentials). Escape hatch for kit-side development: -PbuildLogicSource=true
-// restores the composite build over a manual clone of shared/magisk-build-logic
-// placed at build-logic/ (the gitlink itself retired with Wave 0); -PbuildLogicVersion pins
-// a different artifact version for smoke tests.
+// Artifact-first (magisk-build-logic Wave 0, magisk-xposed-kit Wave 1): the
+// magisk.* convention plugins and the xposed kit resolve as artifacts from
+// their projects' GitLab Maven package registries (public projects; anonymous
+// reads need no credentials). Escape hatches for kit-side development:
+// -PbuildLogicSource=true restores the composite build over a manual clone of
+// shared/magisk-build-logic at build-logic/, and -PkitSource=true over a
+// manual clone of shared/magisk-xposed-kit at magisk-xposed-kit/ (the gitlink
+// retired with Wave 1); -PbuildLogicVersion pins a different artifact version
+// for smoke tests.
 pluginManagement {
     // Read inside the block on purpose: pluginManagement is evaluated before the
     // rest of the settings script, so script-level vals are out of scope here.
@@ -46,6 +48,8 @@ fun requireExistingProjectDir(path: String) {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
+        // GitLab Maven package registry of magisk3171/shared/magisk-xposed-kit.
+        maven("https://gitlab.com/api/v4/projects/83955135/packages/maven")
         google()
         mavenCentral()
         maven {
@@ -60,27 +64,16 @@ dependencyResolutionManagement {
 
 rootProject.name = "MiPushFramework"
 requireExistingProjectDir("magisk-ui-kit")
-requireExistingProjectDir("magisk-xposed-kit")
 requireExistingProjectDir("vendor")
 requireExistingProjectDir("pinned")
 // Shared submodules first, so the remap block below reads in the same order as
 // xinyi-relay and XposedSmsCode: submodules, then host modules, then paths.
+// (magisk-xposed-kit left this list with Wave 1: it is an artifact now.)
 include(
     ":magisk-ui-kit",
     ":magisk-ui-kit:billing",
     ":magisk-ui-kit:governance",
     ":magisk-ui-kit:backup",
-    ":magisk-xposed-kit",
-    ":magisk-xposed-kit:contract",
-    ":magisk-xposed-kit:logging",
-    ":magisk-xposed-kit:diagnostics",
-    ":magisk-xposed-kit:capability",
-    ":magisk-xposed-kit:runtime",
-    ":magisk-xposed-kit:permission",
-    ":magisk-xposed-kit:keepalive",
-    ":magisk-xposed-kit:backup",
-    ":magisk-xposed-kit:backup-webdav",
-    ":magisk-xposed-kit:install",
 )
 
 include(
@@ -112,16 +105,6 @@ project(":xmsf:runtime").projectDir = file("xmsf/runtime")
 project(":magisk-ui-kit:billing").projectDir = file("magisk-ui-kit/billing")
 project(":magisk-ui-kit:governance").projectDir = file("magisk-ui-kit/governance")
 project(":magisk-ui-kit:backup").projectDir = file("magisk-ui-kit/backup")
-project(":magisk-xposed-kit:contract").projectDir = file("magisk-xposed-kit/contract")
-project(":magisk-xposed-kit:logging").projectDir = file("magisk-xposed-kit/logging")
-project(":magisk-xposed-kit:diagnostics").projectDir = file("magisk-xposed-kit/diagnostics")
-project(":magisk-xposed-kit:capability").projectDir = file("magisk-xposed-kit/capability")
-project(":magisk-xposed-kit:runtime").projectDir = file("magisk-xposed-kit/runtime")
-project(":magisk-xposed-kit:permission").projectDir = file("magisk-xposed-kit/permission")
-project(":magisk-xposed-kit:keepalive").projectDir = file("magisk-xposed-kit/keepalive")
-project(":magisk-xposed-kit:backup").projectDir = file("magisk-xposed-kit/backup")
-project(":magisk-xposed-kit:backup-webdav").projectDir = file("magisk-xposed-kit/backup-webdav")
-project(":magisk-xposed-kit:install").projectDir = file("magisk-xposed-kit/install")
 project(":manager:ui").projectDir = file("manager/ui")
 project(":manager:xmsfDelivery").projectDir = file("manager/xmsfDelivery")
 project(":manager:port").projectDir = file("manager/port")
@@ -131,3 +114,33 @@ project(":xmsf:shell").projectDir = file("xmsf/shell")
 project(":xmsf:notification").projectDir = file("xmsf/notification")
 project(":xmsf:runtime:store").projectDir = file("xmsf/runtime/store")
 project(":xmsf:push").projectDir = file("xmsf/push")
+
+// Wave 1: the kit is consumed through the catalog (libs.xposed.*). This escape
+// hatch keeps kit-side development possible: -PkitSource=true includeBuilds a
+// manual clone of shared/magisk-xposed-kit placed at magisk-xposed-kit/; its
+// xposed-* publications substitute the catalog modules, so no dependency line
+// changes for a kit experiment.
+if (providers.gradleProperty("kitSource").orNull?.toBoolean() == true) {
+    includeBuild("magisk-xposed-kit") {
+        // Explicit substitution: Gradle's automatic detection never sees the
+        // xposed-* artifact ids the magisk.maven.publish convention assigns in
+        // afterEvaluate, so map every coordinate MiPush consumes onto its kit
+        // project. Consuming another kit module means adding a substitute() line.
+        dependencySubstitution {
+            substitute(module("io.github.magisk317.kit:xposed-kit"))
+                .using(project(":"))
+            substitute(module("io.github.magisk317.kit:xposed-logging"))
+                .using(project(":logging"))
+            substitute(module("io.github.magisk317.kit:xposed-diagnostics"))
+                .using(project(":diagnostics"))
+            substitute(module("io.github.magisk317.kit:xposed-permission"))
+                .using(project(":permission"))
+            substitute(module("io.github.magisk317.kit:xposed-backup-webdav"))
+                .using(project(":backup-webdav"))
+            substitute(module("io.github.magisk317.kit:xposed-install"))
+                .using(project(":install"))
+            substitute(module("io.github.magisk317.kit:xposed-keepalive"))
+                .using(project(":keepalive"))
+        }
+    }
+}

@@ -19,16 +19,15 @@ grep -F ':xmsf:compileNormalDebugKotlin' "$SHARD_LOG" >/dev/null
 grep -F ':mipush:compileGithubDebugKotlin' "$SHARD_LOG" >/dev/null
 # grep -F ':mipush:compilePlayDebugKotlin' "$SHARD_LOG" >/dev/null # Play paused 2026-11-05
 grep -F ':core:jvmTest' "$SHARD_LOG" >/dev/null
-grep -F ':magisk-xposed-kit:keepalive:jvmTest' "$SHARD_LOG" >/dev/null
 grep -F ':configuration:jvmTest' "$SHARD_LOG" >/dev/null
 grep -F ':magisk-ui-kit:governance:testGithubDebugUnitTest' "$SHARD_LOG" >/dev/null
 # Each shared consumer task must actually reach the Gradle runner exactly once.
-# Count tokens rather than substrings so contract:test cannot match a different variant.
+# Count tokens rather than substrings so a testDebugUnitTest cannot match a
+# differently scoped variant. (magisk-xposed-kit tasks left with Wave 1: the
+# kit's own CI runs its suite now.)
 for task in \
-  :magisk-xposed-kit:contract:test \
-  :magisk-xposed-kit:capability:testDebugUnitTest \
-  :magisk-xposed-kit:runtime:testDebugUnitTest \
-  :magisk-xposed-kit:permission:testDebugUnitTest; do
+  :magisk-ui-kit:billing:testDebugUnitTest \
+  :xmsf:runtime:store:testAndroidHostTest; do
   count=$(awk -v expected="$task" '{for (i = 1; i <= NF; i++) if ($i == expected) count++} END {print count + 0}' "$SHARD_LOG")
   if [[ "$count" != 1 ]]; then
     echo "shared consumer task must run exactly once: $task (got $count)" >&2

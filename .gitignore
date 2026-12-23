@@ -59,3 +59,11 @@ signature.properties
 # CI staging / external zygisk source clone (untracked build output)
 /ci-dist/
 /MiPushZygisk/
+
+# -------------------------------------------------------------------------
+# Artifact-first escape hatches (-PbuildLogicSource / -PkitSource):
+# manual clones of shared/magisk-build-logic and shared/magisk-xposed-kit
+# for composite development. Never committed.
+# -------------------------------------------------------------------------
+/build-logic/
+/magisk-xposed-kit/

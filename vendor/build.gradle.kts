@@ -45,7 +45,7 @@ dependencies {
     implementation(project(":common"))
     implementation(project(":core"))
     implementation(project(":pinned"))
-    implementation(project(":magisk-xposed-kit:logging"))
+    implementation(libs.xposed.logging)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.serialization.json)

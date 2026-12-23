@@ -128,29 +128,11 @@ class MipushManifestContractTest {
         assertTrue("autoHotReload=true" in moduleProps)
         assertFalse(moduleProps.lineSequence().map(String::trim).any { it.startsWith("staticScope=") })
 
-        val baseEntrySource = resolveProjectFile(
-            "magisk-xposed-kit/src/main/java/io/github/magisk317/xposed/BaseLibXposedEntry.kt",
-        ).readText()
-        assertTrue("HotReloadingParam" in baseEntrySource)
-        assertTrue("HotReloadedParam" in baseEntrySource)
-        assertTrue("param.setSavedInstanceState(createHotReloadState())" in baseEntrySource)
-        assertTrue("cleanupForHotReload()" in baseEntrySource)
-        assertTrue("putStringArrayList(STATE_LOADED_PACKAGES" in baseEntrySource)
-        assertTrue("val oldHookHandles = param.oldHookHandles" in baseEntrySource)
-        assertTrue("hookApi.beginHotReload(oldHookHandles)" in baseEntrySource)
-        assertTrue("restoreHotReloadState(param.savedInstanceState, oldHookHandles)" in baseEntrySource)
-        assertTrue("resolveCurrentProcessTargets(param, oldHookHandles)" in baseEntrySource)
-        assertTrue("handle.executable.declaringClass.classLoader" in baseEntrySource)
-        assertTrue("canLoadSystemServerHooks" in baseEntrySource)
-        assertTrue("SYSTEM_SERVER_SENTINEL_CLASSES" in baseEntrySource)
-        assertTrue("hookApi.finishHotReload()" in baseEntrySource)
-        assertTrue("hookApi.abortHotReload()" in baseEntrySource)
-        assertTrue("packages[packageName] as? WeakReference<*>" in baseEntrySource)
-        assertFalse("setSavedInstanceState(Pair(" in baseEntrySource)
-        assertFalse("HashMap(loadedPackages)" in baseEntrySource)
-        assertFalse("savedInstanceState as? Pair" in baseEntrySource)
-        assertFalse("?.get() ?: loadedApkRef" in baseEntrySource)
-        assertFalse("return resolveContextClassLoader()\n    }\n\n    private fun resolveContextClassLoader" in baseEntrySource)
+        // The hot-reload behaviour guards on kit's BaseLibXposedEntry (asserted here
+        // while magisk-xposed-kit was a gitlink) moved to the kit repository's own
+        // test suite when Wave 1 made the kit an artifact: see
+        // shared/magisk-xposed-kit src/test/.../BaseLibXposedEntryHotReloadTest.kt.
+        // The overrides MiPush's ModuleHooks makes onto that base stay guarded below.
 
         val entrySource = resolveProjectFile(
             "xposed/src/main/java/io/github/magisk317/mipush/hook/ModuleHooks.kt",

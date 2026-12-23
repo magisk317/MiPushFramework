@@ -87,9 +87,9 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 
     implementation(libs.libsu.core)
-    implementation(project(":magisk-xposed-kit:logging"))
-    implementation(project(":magisk-xposed-kit:permission"))
-    implementation(project(":magisk-xposed-kit:backup-webdav"))
+    implementation(libs.xposed.logging)
+    implementation(libs.xposed.permission)
+    implementation(libs.xposed.backup.webdav)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.datetime)
 

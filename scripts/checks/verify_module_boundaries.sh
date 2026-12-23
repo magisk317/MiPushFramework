@@ -294,34 +294,33 @@ import sys
 output = Path(sys.argv[1])
 allowed = {
     "core/build.gradle.kts": set(),
-    "common/build.gradle.kts": {":core", ":magisk-xposed-kit:logging"},
+    "common/build.gradle.kts": {":core"},
     "configuration/build.gradle.kts": {":core", ":common", ":settings"},
     "settings/build.gradle.kts": {":common", ":core"},
-    "xposed/build.gradle.kts": {":common", ":core", ":magisk-xposed-kit", ":magisk-xposed-kit:keepalive"},
+    "xposed/build.gradle.kts": {":common", ":core"},
     "vendor/build.gradle.kts": {
-        ":common", ":core", ":pinned", ":xmsf:runtime:store", ":magisk-xposed-kit:logging",
+        ":common", ":core", ":pinned", ":xmsf:runtime:store",
     },
     "xmsf/platform/build.gradle.kts": {
         ":common", ":core", ":pinned", ":vendor", ":xmsf:runtime:store",
-        ":magisk-xposed-kit:logging",
     },
     "xmsf/runtime/store/build.gradle.kts": {":core"},
     "manager/contract/build.gradle.kts": {":core", ":common"},
     "manager/application/build.gradle.kts": {":core", ":manager:port"},
     "manager/port/build.gradle.kts": set(),
-    "manager/client/build.gradle.kts": {":manager:contract", ":core", ":magisk-xposed-kit:logging"},
-    "manager/xmsfDelivery/build.gradle.kts": {":manager:client", ":common", ":core", ":magisk-xposed-kit:install"},
+    "manager/client/build.gradle.kts": {":manager:contract", ":core"},
+    "manager/xmsfDelivery/build.gradle.kts": {":manager:client", ":common", ":core"},
     "xmsf/runtime/build.gradle.kts": {
         ":common", ":manager:port", ":core", ":pinned", ":vendor",
-        ":xmsf:runtime:store", ":magisk-xposed-kit:logging",
+        ":xmsf:runtime:store",
     },
     "xmsf/push/build.gradle.kts": {
         ":common", ":core", ":pinned", ":vendor", ":xmsf:runtime",
-        ":xmsf:runtime:store", ":magisk-xposed-kit:logging",
+        ":xmsf:runtime:store",
     },
     "xmsf/notification/build.gradle.kts": {
         ":common", ":core", ":xmsf:platform", ":pinned", ":vendor", ":settings",
-        ":xmsf:runtime", ":xmsf:runtime:store", ":magisk-xposed-kit:logging",
+        ":xmsf:runtime", ":xmsf:runtime:store",
     },
 }
 violations = []
@@ -377,7 +376,7 @@ expected = {
             'implementation(project(":pinned"))',
             'implementation(project(":vendor"))',
             'implementation(project(":xmsf:runtime:store"))',
-            'implementation(project(":magisk-xposed-kit:logging"))',
+            'implementation(libs.xposed.logging)',
             "implementation(libs.anip.sdk)",
             "implementation(libs.androidx.documentfile)",
             "implementation(libs.kotlinx.coroutines.core)",
@@ -738,7 +737,7 @@ trap 'rm -f "$tmp_current" "$tmp_baseline" "$tmp_new" "$tmp_stale" "$tmp_forbidd
 while IFS= read -r changed_path; do
   [ -n "$changed_path" ] || continue
   case "$changed_path" in
-    build-logic|build-logic/*|magisk-ui-kit|magisk-ui-kit/*|magisk-xposed-kit|magisk-xposed-kit/*|manager/ui/*|manager/client/*|manager/contract/*|manager/application/*|manager/port/*|manager/xmsfDelivery|manager/xmsfDelivery/*|settings|settings/*|xposed/*|core|core/*|xmsf/*|vendor/*|pinned|pinned/*|common|common/*|configuration|configuration/*|mipush|mipush/*|config/detekt/*|README.md|.github/workflows/ci.yml|.github/workflows/release.yml|.gitignore|.gitlab-ci.yml|.gitlab/renovate.json|gradle.properties|scripts/build_release.sh|scripts/release/check_release_guard.sh|scripts/release/check_release_tag_push_contract.sh|scripts/check_zygisk_version_sync.sh|scripts/checks/*|scripts/config/*|scripts/release/*|scripts/ci/*|scripts/release/publish_mipush_release.sh|scripts/release/release_tag.sh|scripts/resolve_zygisk_source.sh|scripts/resolve_zygisk_version_env.sh|build.gradle.kts|settings.gradle.kts|gradle/libs.versions.toml|gradle/r8-shim/*|docs|docs/*)
+    build-logic|build-logic/*|magisk-ui-kit|magisk-ui-kit/*|magisk-xposed-kit|magisk-xposed-kit/*|manager/ui/*|manager/client/*|manager/contract/*|manager/application/*|manager/port/*|manager/xmsfDelivery|manager/xmsfDelivery/*|settings|settings/*|xposed/*|core|core/*|xmsf/*|vendor/*|pinned|pinned/*|common|common/*|configuration|configuration/*|mipush|mipush/*|config/detekt/*|README.md|.github/workflows/ci.yml|.github/workflows/release.yml|.gitignore|.gitmodules|.gitlab-ci.yml|.gitlab/renovate.json|gradle.properties|scripts/build_release.sh|scripts/release/check_release_guard.sh|scripts/release/check_release_tag_push_contract.sh|scripts/check_zygisk_version_sync.sh|scripts/checks/*|scripts/config/*|scripts/release/*|scripts/ci/*|scripts/release/publish_mipush_release.sh|scripts/release/release_tag.sh|scripts/resolve_zygisk_source.sh|scripts/resolve_zygisk_version_env.sh|build.gradle.kts|settings.gradle.kts|gradle/libs.versions.toml|gradle/r8-shim/*|docs|docs/*)
       ;;
     *)
       printf '%s\n' "$changed_path" >> "$tmp_boundary_violations"

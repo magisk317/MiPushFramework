@@ -29,7 +29,7 @@ dependencies {
     implementation(project(":settings"))
     implementation(project(":xmsf:runtime"))
     implementation(project(":xmsf:runtime:store"))
-    implementation(project(":magisk-xposed-kit:logging"))
+    implementation(libs.xposed.logging)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.coroutines.android)

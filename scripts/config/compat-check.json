@@ -5,7 +5,6 @@
       "tasks": [
         ":magisk-ui-kit:compileAndroidMain",
         ":magisk-ui-kit:compileKotlinJvm",
-        ":magisk-xposed-kit:compileDebugKotlin",
         ":manager:ui:compileGithubDebugKotlin",
         ":xmsf:compileNormalDebugKotlin",
         ":mipush:compileGithubDebugKotlin"
