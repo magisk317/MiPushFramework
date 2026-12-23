@@ -20,13 +20,11 @@ grep -F ':mipush:compileGithubDebugKotlin' "$SHARD_LOG" >/dev/null
 # grep -F ':mipush:compilePlayDebugKotlin' "$SHARD_LOG" >/dev/null # Play paused 2026-11-05
 grep -F ':core:jvmTest' "$SHARD_LOG" >/dev/null
 grep -F ':configuration:jvmTest' "$SHARD_LOG" >/dev/null
-grep -F ':magisk-ui-kit:governance:testGithubDebugUnitTest' "$SHARD_LOG" >/dev/null
 # Each shared consumer task must actually reach the Gradle runner exactly once.
 # Count tokens rather than substrings so a testDebugUnitTest cannot match a
-# differently scoped variant. (magisk-xposed-kit tasks left with Wave 1: the
+# differently scoped variant. (Shared-kit tasks left with Waves 1-2: each
 # kit's own CI runs its suite now.)
 for task in \
-  :magisk-ui-kit:billing:testDebugUnitTest \
   :xmsf:runtime:store:testAndroidHostTest; do
   count=$(awk -v expected="$task" '{for (i = 1; i <= NF; i++) if ($i == expected) count++} END {print count + 0}' "$SHARD_LOG")
   if [[ "$count" != 1 ]]; then
@@ -37,11 +35,6 @@ done
 grep -F ':manager:port:test' "$SHARD_LOG" >/dev/null
 grep -F ':xmsf:platform:jvmTest' "$SHARD_LOG" >/dev/null
 grep -F ':xmsf:runtime:store:testAndroidHostTest' "$SHARD_LOG" >/dev/null
-# MiPush enables Github only; shared distribution variants follow the parent channels.
-if grep -F ':magisk-ui-kit:governance:testPlayDebugUnitTest' "$SHARD_LOG" >/dev/null; then
-  echo 'runner invokes a Play variant excluded by the MiPush consumer' >&2
-  exit 1
-fi
 if grep -F ':mipush:compileDebugKotlin' "$SHARD_LOG" >/dev/null; then
   echo 'runner still invokes ambiguous mipush Debug compile task' >&2
   exit 1

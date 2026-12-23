@@ -54,7 +54,7 @@ dependencies {
     implementation(libs.koin.android)
     implementation(libs.androidx.datastore.preferences)
     // Play paused 2026-11-05: re-enable alongside flavor("play") in the root build.gradle.kts.
-    // add("playImplementation", project(":magisk-ui-kit:billing"))
+    // add("playImplementation", libs.uikit.billing)
 
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)

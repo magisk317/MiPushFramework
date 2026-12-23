@@ -43,7 +43,7 @@ val navigationPerformanceVerification = tasks.register("verifyNavigationPerforma
     group = "verification"
     description = "Runs compile, unit/property, and Runtime_Boundary checks before device acceptance."
     dependsOn(
-        ":magisk-ui-kit:compileAndroidMain",
+        ":manager:ui:compileGithubDebugKotlin",
         navigationPerformancePropertyTests,
         managerKoinGraphVerification,
         ":verifyModuleBoundaries",
@@ -73,9 +73,9 @@ dependencies {
     implementation(project(":manager:client"))
     implementation(project(":manager:xmsfDelivery"))
     implementation(project(":settings"))
-    api(project(":magisk-ui-kit"))
-    implementation(project(":magisk-ui-kit:governance"))
-    implementation(project(":magisk-ui-kit:backup"))
+    api(libs.ui.kit)
+    implementation(libs.uikit.governance.github)
+    implementation(libs.uikit.backup)
     implementation(project(":core"))
 
     testImplementation(libs.junit.jupiter)

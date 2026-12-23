@@ -61,9 +61,11 @@ signature.properties
 /MiPushZygisk/
 
 # -------------------------------------------------------------------------
-# Artifact-first escape hatches (-PbuildLogicSource / -PkitSource):
-# manual clones of shared/magisk-build-logic and shared/magisk-xposed-kit
-# for composite development. Never committed.
+# Artifact-first escape hatches (-PbuildLogicSource / -PkitSource /
+# -PuiKitSource): manual clones of shared/magisk-build-logic,
+# shared/magisk-xposed-kit and shared/magisk-ui-kit for composite
+# development. Never committed.
 # -------------------------------------------------------------------------
 /build-logic/
 /magisk-xposed-kit/
+/magisk-ui-kit/

@@ -725,9 +725,8 @@ fi
 # deliberate additions to the reviewed surface.
 tmp_changed_paths="$(mktemp)"
 tmp_boundary_violations="$(mktemp)"
-tmp_uikit_violations="$(mktemp)"
 tmp_aidl_changes="$(mktemp)"
-trap 'rm -f "$tmp_current" "$tmp_baseline" "$tmp_new" "$tmp_stale" "$tmp_forbidden_deps" "$tmp_forbidden_xmsf_edges" "$tmp_vendor_current" "$tmp_vendor_baseline" "$tmp_vendor_new" "$tmp_vendor_stale" "$tmp_changed_paths" "$tmp_boundary_violations" "$tmp_uikit_violations" "$tmp_aidl_changes"' EXIT
+trap 'rm -f "$tmp_current" "$tmp_baseline" "$tmp_new" "$tmp_stale" "$tmp_forbidden_deps" "$tmp_forbidden_xmsf_edges" "$tmp_vendor_current" "$tmp_vendor_baseline" "$tmp_vendor_new" "$tmp_vendor_stale" "$tmp_changed_paths" "$tmp_boundary_violations" "$tmp_aidl_changes"' EXIT
 
 {
   git diff --name-only --diff-filter=ACMRT HEAD
@@ -778,21 +777,9 @@ if [ -s "$tmp_aidl_changes" ]; then
   fi
 fi
 
-# UI Kit is project-neutral. Check both source and its Gradle dependencies so a
-# MiPush route/model/client cannot be introduced through either an import or a
-# module edge. The manager is the only owner of these contracts.
-{
-  rg -n 'io\.github\.magisk317\.mipush|com\.xiaomi\.xmsf' \
-    magisk-ui-kit/src magisk-ui-kit/build.gradle.kts || true
-  rg -n 'project\(":(manager:ui|manager:contract|manager:client|xmsf:shell|vendor|pinned)"\)' \
-    magisk-ui-kit/build.gradle.kts || true
-} > "$tmp_uikit_violations"
-
-if [ -s "$tmp_uikit_violations" ]; then
-  echo "UI Kit boundary check failed: MiPush-specific contracts or runtime dependencies were found." >&2
-  cat "$tmp_uikit_violations" >&2
-  exit 1
-fi
+# The UI Kit's project-neutrality is enforced by shared/magisk-ui-kit's own CI
+# (governance self-checks); its source left this build with Wave 2, so there is
+# nothing left to scan here.
 
 manager_notification_framework="$({
   rg -n 'android\.app\.NotificationChannel(Group)?' "manager/ui/src/main/java" || true

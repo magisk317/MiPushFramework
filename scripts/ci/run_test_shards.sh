@@ -37,10 +37,6 @@ run_shard() {
       # Artifact-first Wave 0: build-logic tests run in magisk-build-logic's
       # own CI (gradle:check); the composite task address is gone.
       run_test \
-        :magisk-ui-kit:testAndroidHostTest \
-        :magisk-ui-kit:jvmTest \
-        :magisk-ui-kit:billing:testDebugUnitTest \
-        :magisk-ui-kit:governance:testGithubDebugUnitTest \
         :mipush:testGithubDebugUnitTest \
         :core:jvmTest \
         :xmsf:runtime:store:testAndroidHostTest \

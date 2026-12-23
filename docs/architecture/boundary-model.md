@@ -42,7 +42,7 @@ MiPushFramework is a system-package-compatible app split into explicit Gradle mo
      `com.xiaomi.xmpush.thrift.*`, `com.xiaomi.push.protobuf.*`, and
      `com.xiaomi.push.thrift.*`.
 
-5. **common / settings / diagnostics / mipush / xposed / magisk-ui-kit**
+5. **common / settings / diagnostics / mipush / xposed**
    - `common` is shrinking to shared Android infrastructure and cross-feature value types. It must not own Manager application ports, runtime-store facades, or feature policy. Persistence implementation belongs to `:xmsf:runtime:store`; neutral notification, reconnect, duplicate-message, and Zygisk configuration policies belong to `:core`.
    - `:xmsf:runtime:store` is persistence-only: Room/SQLite schemas, DAOs, migrations, row/value types, and persistence repositories. It must not become a home for runtime policy.
    - `settings` holds DataStore preference extensions and shared preference repository surfaces.
@@ -51,7 +51,8 @@ MiPushFramework is a system-package-compatible app split into explicit Gradle mo
      `magisk-xposed-kit:diagnostics` where already wired.
    - `mipush` holds client-facing SDK compatibility code (separate package from `com.xiaomi.xmsf`).
    - `xposed` holds hook-side integration and must avoid depending on app-process-only state.
-   - `magisk-ui-kit` holds reusable Compose UI building blocks.
+   - Reusable Compose UI building blocks live in shared/magisk-ui-kit and reach this
+     repository only as the `io.github.magisk317.kit:uikit*` Maven artifacts (Wave 2).
    - The manager main-screen scroll chrome state is shared across several routes, but that shared
      state belongs to manager-level navigation behavior rather than ui-kit. Keep route-reset policy
      in `manager/ui/MainScreen` and keep ui-kit scaffolds defensive against transient negative offsets.
@@ -280,9 +281,10 @@ graph.
 - The previously parallel `protocol` module (a compile-only superset that duplicated `pinned`'s
   thrift/protobuf types and `vendor`'s `com.xiaomi.channel.commonutils.*`) was removed. Runtime
   modules now compile against `pinned` for wire types and `vendor` for retained runtime utilities.
-- `magisk-ui-kit` remains source-owned outside this repository. When embedded in a parent build, the desired
-  next step is parent-version-catalog first with standalone fallback, but this repo does not change
-  the `magisk-ui-kit` source checkout as part of the architecture boundary work.
+- `magisk-ui-kit` is consumed as Maven artifacts from shared/magisk-ui-kit's own
+  package registry (Wave 2 retired the gitlink). Kit-side development uses
+  `-PuiKitSource=true` over a manual clone at `magisk-ui-kit/`; boundary work in
+  this repository never edits the kit source.
 
 ## Build And Verification
 

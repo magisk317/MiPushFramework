@@ -290,18 +290,6 @@ android:check:
       :mipush:compileGithubDebugKotlin
       -Pkotlin.incremental=false
 
-uikit:duplicates:
-  extends:
-    - .magisk_utility_base
-    - .mipush_android_rules
-  stage: quality
-  tags:
-    - $MIPUSH_QUALITY_RUNNER_TAG
-  before_script:
-    - apk add --no-cache bash ca-certificates curl git python3
-  script:
-    - python3 magisk-ui-kit/tools/uikit_governance.py check-app "$CI_PROJECT_DIR" --name MiPushFramework --kit "$CI_PROJECT_DIR/magisk-ui-kit"
-
 .mipush_zygisk_build:
   extends: .mipush_package_rules
   image: "registry.gitlab.com/magisk3171/shared/magisk-ci-toolkit/zygisk-rust:1.99.1"

@@ -95,7 +95,6 @@ val detektBlockingProjects = setOf(
     ":xmsf",
     ":common",
     ":core",
-    ":magisk-ui-kit",
     ":manager:ui",
     ":manager:contract",
     ":manager:client",
