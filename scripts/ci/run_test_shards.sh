@@ -34,7 +34,8 @@ run_shard() {
         :mipush:compileGithubDebugKotlin
       ;;
     android-pure-modules)
-      run_test :build-logic:test
+      # Artifact-first Wave 0: build-logic tests run in magisk-build-logic's
+      # own CI (gradle:check); the composite task address is gone.
       run_test \
         :magisk-ui-kit:testAndroidHostTest \
         :magisk-ui-kit:jvmTest \
