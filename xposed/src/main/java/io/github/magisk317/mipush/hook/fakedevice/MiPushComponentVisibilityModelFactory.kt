@@ -5,6 +5,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.ProviderInfo
 import android.content.pm.ServiceInfo
+import android.os.storage.StorageManager
 
 internal object MiPushComponentVisibilityModelFactory {
     private const val XMSF_PACKAGE = "com.xiaomi.xmsf"
@@ -64,6 +65,11 @@ internal object MiPushComponentVisibilityModelFactory {
             enabled = true
             flags = if (system) ApplicationInfo.FLAG_SYSTEM else 0
             processName = packageName
+            // A null storageUuid NPEs every StorageStatsManager.queryStatsForPackage() consumer
+            // that iterates the patched list (issue #159 soft-rebooted system_server through
+            // DiskStatsLoggingService/AppCollector). minSdk 28 > 26, so the field is always
+            // available and the default-volume UUID is the safe value.
+            storageUuid = StorageManager.UUID_DEFAULT
         }
     }
 
