@@ -121,6 +121,46 @@ object NotificationHookBackend {
     private fun getUserId(): Int = Utils.myUserId().takeIf { it >= 0 }
         ?: throw IllegalStateException("Invalid current user id")
 
+    // Android 17 QPR3+ replaced the package-scoped (pkg, id) binder signatures of the
+    // channel/group deletion APIs with user-scoped (pkg, id, userId) variants (upstream
+    // HMSPush fei-ke/HMSPush@c4dde29 hit the same drift). A removed signature surfaces here
+    // as a NoSuchMethodException from NotificationManagerReflection, so retry the
+    // user-scoped form inside the call; every other failure — a SecurityException or a
+    // service fault — is rethrown unchanged so runSystemCall's fallback chain and its
+    // SecurityException memoisation keep their exact semantics.
+    private fun invokeChannelDeleteWithUserScopeRetry(
+        name: String,
+        packageName: String,
+        channelIdOrGroupId: String,
+    ) {
+        try {
+            invokeNotificationManager(
+                name,
+                arrayOf(String::class.java, String::class.java),
+                packageName,
+                channelIdOrGroupId,
+            )
+        } catch (error: Exception) {
+            if (error.unwrapSystemCallFailure() !is NoSuchMethodException) {
+                throw error
+            }
+            // getUserId() is the calling process' user, which is exactly the scope the
+            // legacy two-argument service-side call resolved (from the calling identity),
+            // so the retry keeps the delete in the same user as the pre-A17 behavior.
+            // Resolving it must never mask the original signature error: an unresolvable
+            // user id rethrows the untouched failure so runSystemCall's fallback chain
+            // keeps seeing the documented exception type.
+            val userId = runCatching { getUserId() }.getOrNull() ?: throw error
+            invokeNotificationManager(
+                name,
+                arrayOf(String::class.java, String::class.java, Int::class.javaPrimitiveType!!),
+                packageName,
+                channelIdOrGroupId,
+                userId,
+            )
+        }
+    }
+
     private fun Throwable.unwrapSystemCallFailure(): Throwable {
         return when (this) {
             is InvocationTargetException -> targetException ?: cause ?: this
@@ -550,9 +590,8 @@ object NotificationHookBackend {
                 BackendLog.e(TAG, "deleteNotificationChannel: local fallback failed", it)
             }
         }) {
-            invokeNotificationManager(
+            invokeChannelDeleteWithUserScopeRetry(
                 "deleteNotificationChannel",
-                arrayOf(String::class.java, String::class.java),
                 packageName,
                 channelId,
             )
@@ -711,9 +750,8 @@ object NotificationHookBackend {
                 BackendLog.e(TAG, "deleteNotificationChannelGroup: local fallback failed", it)
             }
         }) {
-            invokeNotificationManager(
+            invokeChannelDeleteWithUserScopeRetry(
                 "deleteNotificationChannelGroup",
-                arrayOf(String::class.java, String::class.java),
                 packageName,
                 groupId,
             )

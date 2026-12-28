@@ -206,4 +206,89 @@ class NmsPermissionHookerTest {
             NmsPermissionHooker.shouldBypassCallingIdentity(targetPackageName = null),
         )
     }
+
+    private interface LegacyOnlyChannelApi {
+        fun deleteNotificationChannel(pkg: String, channelId: String)
+
+        fun deleteNotificationChannelGroup(pkg: String, groupId: String)
+    }
+
+    private interface UserScopedOnlyChannelApi {
+        fun deleteNotificationChannel(pkg: String, channelId: String, userId: Int)
+
+        fun deleteNotificationChannelGroup(pkg: String, groupId: String, userId: Int)
+    }
+
+    private interface BothOverloadsChannelApi {
+        fun deleteNotificationChannel(pkg: String, channelId: String)
+
+        fun deleteNotificationChannel(pkg: String, channelId: String, userId: Int)
+    }
+
+    @Test
+    fun `legacy two-argument channel delete binds without a user-scoped parameter`() {
+        val targets = NmsPermissionHooker.channelApiHookTargets(
+            LegacyOnlyChannelApi::class.java,
+            "deleteNotificationChannel",
+        )
+        assertEquals(1, targets.size)
+        assertEquals(
+            listOf(String::class.java, String::class.java),
+            targets[0].method.parameterTypes.toList(),
+        )
+        assertNull(targets[0].targetUserIdParamIndex)
+    }
+
+    @Test
+    fun `user scoped overload carries the trailing userId parameter`() {
+        val targets = NmsPermissionHooker.channelApiHookTargets(
+            UserScopedOnlyChannelApi::class.java,
+            "deleteNotificationChannelGroup",
+        )
+        assertEquals(1, targets.size)
+        assertEquals(
+            listOf(String::class.java, String::class.java, Int::class.javaPrimitiveType),
+            targets[0].method.parameterTypes.toList(),
+        )
+        assertEquals(2, targets[0].targetUserIdParamIndex)
+    }
+
+    @Test
+    fun `every declared overload is hooked when both overloads exist`() {
+        val targets = NmsPermissionHooker.channelApiHookTargets(
+            BothOverloadsChannelApi::class.java,
+            "deleteNotificationChannel",
+        )
+        // A transitional ROM may dispatch either signature; leaving the legacy one unhooked
+        // would let its binder traffic bypass the permission hook entirely.
+        assertEquals(2, targets.size)
+        assertEquals(
+            setOf(null, 2),
+            targets.map { it.targetUserIdParamIndex }.toSet(),
+        )
+    }
+
+    @Test
+    fun `default forwarding shim is skipped when the real overload is declared`() {
+        val targets = NmsPermissionHooker.channelApiHookTargets(
+            NmsChannelShimFixtureApi::class.java,
+            "deleteNotificationChannel",
+        )
+        // The real binding already covers traffic entering through the shim; hooking both
+        // would run the permission hook body twice for one binder transaction.
+        assertEquals(1, targets.size)
+        assertEquals(2, targets[0].targetUserIdParamIndex)
+    }
+
+    @Test
+    fun `channel api without either delete signature yields no hook targets`() {
+        assertTrue(
+            NmsPermissionHooker.channelApiHookTargets(
+                EmptyChannelApi::class.java,
+                "deleteNotificationChannel",
+            ).isEmpty(),
+        )
+    }
+
+    private interface EmptyChannelApi
 }

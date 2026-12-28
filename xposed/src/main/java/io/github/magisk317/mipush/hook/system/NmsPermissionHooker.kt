@@ -26,6 +26,7 @@ import io.github.magisk317.xposed.hook
 import io.github.magisk317.xposed.hookAllMethods
 import io.github.magisk317.xposed.hookMethod
 import io.github.magisk317.xposed.logging.MagiskOtel
+import java.lang.reflect.Method
 
 object NmsPermissionHooker {
     private val debugLimiter = FixedWindowLogLimiter(
@@ -124,6 +125,50 @@ object NmsPermissionHooker {
             )
         }
     }
+
+    internal class ChannelApiHookTarget(val method: Method, val targetUserIdParamIndex: Int?)
+
+    // Test seam: pick which INotificationManager channel-deletion overloads the permission
+    // hook must bind. Android 17 QPR3 added user-scoped (pkg, channelId, userId) variants
+    // of the package-scoped delete APIs, and Android 18 keeps the two-argument form only as
+    // a default forwarding shim; binding the old exact signature alone hooks a method that
+    // receives no binder traffic at all (upstream HMSPush fei-ke/HMSPush@c4dde29 was burned
+    // by exactly this). Enumerate name plus the full parameter list and hook every declared
+    // overload: on transitional builds that still declare both, the legacy form can be a
+    // real override, and leaving it unhooked would let legacy binder transactions bypass
+    // hookPermission entirely. A legacy overload that is only a Java default method is the
+    // exception: it forwards to the user-scoped overload locally, so hooking it on top of
+    // the real binding would run the hook body twice per transaction and the nested run
+    // would resolve the target user from the identity the outer run just rewrote. When any
+    // non-default overload is declared, hook only those. An empty result makes the caller
+    // fail the installStep instead of silently installing nothing.
+    internal fun channelApiHookTargets(clazz: Class<*>, name: String): List<ChannelApiHookTarget> {
+        val targets = mutableListOf<ChannelApiHookTarget>()
+        findInterfaceMethod(
+            clazz,
+            name,
+            String::class.java,
+            String::class.java,
+            Int::class.javaPrimitiveType!!,
+        )?.let { targets += ChannelApiHookTarget(it, targetUserIdParamIndex = 2) }
+        findInterfaceMethod(clazz, name, String::class.java, String::class.java)
+            ?.let { targets += ChannelApiHookTarget(it, targetUserIdParamIndex = null) }
+        val realOverloads = targets.filterNot { it.method.isDefault }
+        return realOverloads.ifEmpty { targets }
+    }
+
+    // findMethodExact reports whatever overload it is asked for; when a platform release
+    // adds an overload or demotes the old one to a default stub, an exact lookup can bind
+    // the wrong method or miss one that plain reflection sees on the interface.
+    private fun findInterfaceMethod(
+        clazz: Class<*>,
+        name: String,
+        vararg parameterTypes: Class<*>,
+    ): Method? = (clazz.methods.asSequence() + clazz.declaredMethods.asSequence())
+        .distinctBy { it.toGenericString() }
+        .firstOrNull { method ->
+            method.name == name && method.parameterTypes.contentEquals(parameterTypes)
+        }
 
     private fun fromXmsf(): Boolean {
         val callingUid = Binder.getCallingUid()
@@ -520,9 +565,18 @@ object NmsPermissionHooker {
         }
 
         //void deleteNotificationChannel(String pkg, String channelId);
+        //Android 17 QPR3+: void deleteNotificationChannel(String pkg, String channelId, int userId);
         installStep("deleteNotificationChannel") {
-            findMethodExact(classINotificationManager, "deleteNotificationChannel", String::class.java, String::class.java)
-                .hook(hookPermission(0))
+            val hookTargets = channelApiHookTargets(classINotificationManager, "deleteNotificationChannel")
+            if (hookTargets.isEmpty()) {
+                throw NoSuchMethodError(
+                    "deleteNotificationChannel has neither (String, String) nor (String, String, int) on " +
+                        classINotificationManager.name,
+                )
+            }
+            hookTargets.forEach { hookTarget ->
+                hookTarget.method.hook(hookPermission(0, targetUserIdParamIndex = hookTarget.targetUserIdParamIndex))
+            }
         }
 
         //ParceledListSlice getAppActiveNotifications(String callingPkg, int userId);
@@ -611,9 +665,19 @@ object NmsPermissionHooker {
         }
 
         //void deleteNotificationChannelGroup(String pkg, String channelGroupId);
+        //Android 17 QPR3+ family: (String pkg, String channelGroupId, int userId); same
+        //overload rule as deleteNotificationChannel, applied preemptively to the group API.
         installStep("deleteNotificationChannelGroup") {
-            findMethodExact(classINotificationManager, "deleteNotificationChannelGroup", String::class.java, String::class.java)
-                .hook(hookPermission(0))
+            val hookTargets = channelApiHookTargets(classINotificationManager, "deleteNotificationChannelGroup")
+            if (hookTargets.isEmpty()) {
+                throw NoSuchMethodError(
+                    "deleteNotificationChannelGroup has neither (String, String) nor (String, String, int) on " +
+                        classINotificationManager.name,
+                )
+            }
+            hookTargets.forEach { hookTarget ->
+                hookTarget.method.hook(hookPermission(0, targetUserIdParamIndex = hookTarget.targetUserIdParamIndex))
+            }
         }
 
         runCatching {
