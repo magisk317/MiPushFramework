@@ -140,7 +140,7 @@ object NotificationHookBackend {
                 packageName,
                 channelIdOrGroupId,
             )
-        } catch (error: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
             if (error.unwrapSystemCallFailure() !is NoSuchMethodException) {
                 throw error
             }
