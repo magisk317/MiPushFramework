@@ -24,7 +24,6 @@ import io.github.magisk317.mipush.runtime.PushRuntimePendingPacketStore
 import io.github.magisk317.mipush.runtime.core.PushRuntimeNotificationObservationSink
 import io.github.magisk317.mipush.service.runtime.MIPushNotificationPublishHelper
 import io.github.magisk317.mipush.service.runtime.AppPushMessageProcessor
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 internal class MiPushRuntimeMessageNotificationExecutionAdapter(
     private val appContext: Context,
@@ -158,11 +157,6 @@ internal class MiPushRuntimeMessageNotificationExecutionAdapter(
                 if (errorClass != null) {
                     attrs["error_class"] = errorClass
                 }
-                MagiskOtel.event(
-                    name = "push.receive",
-                    attributes = attrs,
-                    statusOk = statusOk,
-                )
             }
 
             return try {
@@ -195,24 +189,11 @@ internal class MiPushRuntimeMessageNotificationExecutionAdapter(
      * (com.os.callservice) and returns "0" on success; every other result makes the vendor
      * send the stock callkit_msg_handle_error ack (m0.l). The hc/ package and the
      * com.os.callservice integration are not part of this port, so the product logs and
-     * otels the interception attempt and reports the stock-shaped failure result. The vendor
+     * logs the interception attempt and reports the stock-shaped failure result. The vendor
      * then sends exactly the ack stock sends when no call-kit stack is available.
      */
     fun handleCallKitMessage(packageName: String, container: XmPushActionContainer): String {
         MyLog.w("callkit message intercepted but the hc call-kit stack is not ported; pkg=$packageName")
-        MagiskOtel.event(
-            name = "push.receive",
-            attributes = mapOf(
-                "result" to "skip",
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to "callkit",
-                "reason" to "callkit_stack_not_ported",
-                "target_package" to packageName,
-                "message_id" to (container.metaInfo?.id.orEmpty()),
-            ),
-            statusOk = true,
-        )
         // Stock u0.a listener-absent contract: any non-"0" value feeds the error ack reason.
         return "1"
     }
@@ -222,7 +203,7 @@ internal class MiPushRuntimeMessageNotificationExecutionAdapter(
      * control. This implementation keeps the full stock d.a validation (permissionType is
      * badge/ongoing, permissionStatus is "1"=personal or "0", appId and targetPackageName
      * present -> else errorCode 6 with the stock reason) and the d.b "target not installed"
-     * errorCode 4, and otels the accepted request.
+     * errorCode 4, and logs the accepted request.
      *
      * Product decision gap: stock d.b writes the notification AppOps switch through
      * `n1.v` (system AppOpsManager privileges XMSF holds as a system app) and settles
@@ -260,20 +241,6 @@ internal class MiPushRuntimeMessageNotificationExecutionAdapter(
             "setting_app_notification_permission recorded for $targetPackageName " +
                 "type=$permissionStatus but the AppOps switch write is not implemented",
         )
-        MagiskOtel.event(
-            name = "push.receive",
-            attributes = mapOf(
-                "result" to "skip",
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to "setting_app_notification_permission",
-                "reason" to "app_ops_write_not_ported",
-                "target_package" to targetPackageName,
-                "permission_type" to permissionType.orEmpty(),
-                "permission_status" to permissionStatus.orEmpty(),
-            ),
-            statusOk = true,
-        )
         return PushSettingAppNotificationPermissionResult(
             errorCode = 5L,
             reason = "set switch error :AppOps notification permission application requires system privileges and is not implemented in this build",
@@ -287,45 +254,18 @@ internal class MiPushRuntimeMessageNotificationExecutionAdapter(
      */
     fun onClearHeadsupNotificationRequested(packageName: String) {
         MyLog.w("clear_headsupnotification requested for $packageName but the headsup module is not ported; dropping")
-        MagiskOtel.event(
-            name = "push.receive",
-            attributes = mapOf(
-                "result" to "skip",
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to "clear_headsupnotification",
-                "reason" to "headsup_module_not_ported",
-                "target_package" to packageName,
-            ),
-            statusOk = true,
-        )
     }
 
     /**
      * Stock 7.5.29 m0.g:482-493 routes inbound Command cmdName subscribe-/unsubscribe-lbs-push
      * to u0.X/u0.Y (cc.r LBS subscription store) and temp-stores the delivery intent through
      * u0.L -> cc.r.k when the target app is not running. The cc LBS location stack is not part
-     * of this port; the command is logged and otelled while the vendor continues the stock
+     * of this port; the command is logged while the vendor continues the stock
      * pass-through flow (standard ack + SDK delivery).
      */
     fun onLbsPushCommand(packageName: String?, appId: String?, cmdName: String) {
         MyLog.w("lbs command $cmdName for pkg=$packageName received but the cc/* LBS stack is not ported")
-        MagiskOtel.event(
-            name = "push.receive",
-            attributes = mapOf(
-                "result" to "skip",
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to "lbs_push_command",
-                "reason" to "lbs_stack_not_ported",
-                "target_package" to packageName.orEmpty(),
-                "cmd_name" to cmdName,
-                "app_id_present" to (!appId.isNullOrEmpty()).toString(),
-            ),
-            statusOk = true,
-        )
     }
-
 
     fun rebuildRestoredNotification(context: Context, notification: Notification): Notification? =
         NotificationCompatBridge.buildSilencedRestoredNotification(context, notification)

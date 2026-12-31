@@ -25,7 +25,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.IconCompat
 import io.github.magisk317.xposed.logging.XLog
-import io.github.magisk317.xposed.logging.MagiskOtel
 import io.github.magisk317.mipush.notification.NotificationManagerEx
 import com.xiaomi.push.service.MyNotificationIconHelper
 import com.xiaomi.push.service.MIPushNotificationHelper
@@ -498,7 +497,6 @@ private fun Context.sendMockIslandBroadcast(
         },
     )
 }
-
 
 private fun createDemoBitmap(width: Int, height: Int, color: Int): Bitmap {
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)

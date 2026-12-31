@@ -35,7 +35,6 @@ import io.github.magisk317.mipush.utils.ConfigurationsLoader
 import io.github.magisk317.mipush.platform.support.PermissionUtils
 import io.github.magisk317.mipush.platform.support.PlatformRuntimeLocator
 import io.github.magisk317.mipush.utils.IconConfigurations
-import io.github.magisk317.xposed.logging.MagiskOtel
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
@@ -70,18 +69,6 @@ val xmsfCoreKoinModule = module {
     single<ManagerRuntimeActions> { XmsfManagerRuntimeActions(get()) }
     single<ConfigSyncObserver> {
         ConfigSyncObserver { count ->
-            MagiskOtel.event(
-                name = "push.control",
-                attributes = mapOf(
-                    "result" to "ok",
-                    "duration_ms" to "0",
-                    "process" to "xmsf",
-                    "stage" to "config_sync",
-                    "reason" to "upsert_all",
-                    "found_count" to count.toString(),
-                ),
-                statusOk = true,
-            )
         }
     }
     single { ConfigSyncStateStore(androidContext(), get()) }

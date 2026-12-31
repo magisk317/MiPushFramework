@@ -6,7 +6,6 @@ import android.os.Bundle
 import android.os.Message
 import com.xiaomi.push.service.AppRegionStorage
 import com.xiaomi.push.service.PushConstants
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 /** Transport-specific gates shared by both exported MiPush compatibility facades. */
 internal object ExternalPushIngress {
@@ -40,7 +39,6 @@ internal object ExternalPushIngress {
             "reason" to reason,
         )
         attrs.putAll(extra)
-        MagiskOtel.event(name = "push.receive", attributes = attrs, statusOk = statusOk)
     }
 
     const val MESSAGE_FORWARD_INTENT = 17

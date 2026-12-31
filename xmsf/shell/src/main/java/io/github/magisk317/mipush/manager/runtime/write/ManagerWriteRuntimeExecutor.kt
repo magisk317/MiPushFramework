@@ -15,7 +15,6 @@ import io.github.magisk317.mipush.common.NATIVE_LIVE_UPDATE_ENABLED_KEY
 import io.github.magisk317.mipush.common.SYSTEM_APP_ICON_PACK_KEY
 import io.github.magisk317.mipush.common.THIRD_PARTY_ICON_PACK_KEY
 import io.github.magisk317.mipush.common.COLOR_STATUS_BAR_ICON_KEY
-import io.github.magisk317.mipush.common.ENABLE_ANALYTICS_KEY
 import io.github.magisk317.mipush.common.KEEPALIVE_PREF_STANDBY_BYPASS
 import io.github.magisk317.mipush.common.KEEPALIVE_PREF_OOM_ADJ
 import io.github.magisk317.mipush.common.KEEPALIVE_PREF_ANTI_KILL
@@ -51,7 +50,6 @@ import io.github.magisk317.mipush.common.utils.logI
 import io.github.magisk317.mipush.common.utils.Utils
 import io.github.magisk317.mipush.utils.LogUtils
 import kotlinx.coroutines.runBlocking
-import io.github.magisk317.xposed.logging.MagiskOtel
 import java.security.MessageDigest
 
 import io.github.magisk317.mipush.common.logging.StableLogTag
@@ -103,19 +101,6 @@ class ManagerWriteRuntimeExecutor(
             result
         } catch (@Suppress("TooGenericExceptionCaught") error: Throwable) {
             idempotencyStore.abort(request.requestId)
-            MagiskOtel.event(
-                name = "push.manager",
-                attributes = mapOf(
-                    "result" to "error",
-                    "duration_ms" to "0",
-                    "process" to "main",
-                    "stage" to "write",
-                    "reason" to "aborted",
-                    "operation" to request.operation.ifBlank { "unknown" },
-                    "error_class" to error.javaClass.simpleName,
-                ),
-                statusOk = false,
-            )
             throw error
         }
     }
@@ -147,19 +132,6 @@ class ManagerWriteRuntimeExecutor(
         val statusOk = result.status == ManagerProtocol.WRITE_STATUS_SUCCESS ||
             result.status == ManagerProtocol.WRITE_STATUS_DUPLICATE
         val resultToken = managerWriteResultToken(result.status, result.details)
-        MagiskOtel.event(
-            name = "push.manager",
-            attributes = mapOf(
-                "result" to resultToken,
-                "duration_ms" to durationMs.toString(),
-                "process" to "main",
-                "component" to "manager",
-                "stage" to if (duplicate) "duplicate" else "write",
-                "reason" to result.details.ifBlank { result.status }.take(64),
-                "operation" to request.operation.ifBlank { "unknown" },
-            ),
-            statusOk = statusOk,
-        )
     }
 
     private suspend fun dispatch(request: ManagerWriteRequestDto): ManagerWriteResultDto =
@@ -424,8 +396,6 @@ class ManagerWriteRuntimeExecutor(
             success(request.requestId, "event_already_absent", resultLong = eventId)
         }
     }
-
-
 
     private suspend fun setDualApp(request: ManagerWriteRequestDto): ManagerWriteResultDto {
         val result = permissionGateway.setDualAppEnabled(request.booleanArgument)
@@ -716,7 +686,6 @@ class ManagerWriteRuntimeExecutor(
         )
     }
 
-
     private suspend fun setRuntimeBoolean(request: ManagerWriteRequestDto): ManagerWriteResultDto =
         ManagerRuntimePreferenceCommandSupport.setRuntimeBoolean(
             request = request,
@@ -739,7 +708,6 @@ class ManagerWriteRuntimeExecutor(
 
     private fun restartRuntime(request: ManagerWriteRequestDto): ManagerWriteResultDto =
         ManagerSystemActionCommandSupport.restartRuntime(request, ::logI)
-
 
     private suspend fun countEventsByDay(request: ManagerWriteRequestDto): ManagerWriteResultDto {
         val counts = eventGateway.countEventsByDay()

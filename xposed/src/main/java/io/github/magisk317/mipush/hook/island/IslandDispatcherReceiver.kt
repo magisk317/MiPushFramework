@@ -8,7 +8,6 @@ import android.content.IntentFilter
 import android.os.Build
 import io.github.magisk317.mipush.common.ISLAND_PREF_READ_PERMISSION
 import io.github.magisk317.xposed.logging.XLog
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 @SuppressLint("StaticFieldLeak")
 internal object IslandDispatcherReceiver {
@@ -77,7 +76,6 @@ internal object IslandDispatcherReceiver {
                 "stage" to "broadcast_receive",
             )
             if (reason != null) attrs["reason"] = reason
-            MagiskOtel.event(name = "push.island", attributes = attrs, statusOk = statusOk)
         }
     }
 

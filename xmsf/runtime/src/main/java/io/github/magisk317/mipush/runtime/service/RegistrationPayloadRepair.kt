@@ -20,7 +20,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 object RegistrationPayloadRepair {
     private const val COMPAT_PROFILES_ASSET = "compat-profiles.json"
@@ -96,7 +95,6 @@ object RegistrationPayloadRepair {
             "reason" to reason,
         )
         attrs.putAll(extra)
-        MagiskOtel.event(name = "push.register", attributes = attrs, statusOk = statusOk)
     }
 
     internal fun parseCredentialOverrides(jsonText: String): Map<String, Pair<String, String>> {

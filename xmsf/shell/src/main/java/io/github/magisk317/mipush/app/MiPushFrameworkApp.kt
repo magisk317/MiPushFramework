@@ -26,7 +26,6 @@ import androidx.core.app.NotificationManagerCompat
 import io.github.magisk317.mipush.diagnostics.PushHealthSnapshotLogger
 import io.github.magisk317.mipush.telemetry.TelemetryDisabler
 import io.github.magisk317.mipush.data.PreferenceRepository
-import io.github.magisk317.mipush.data.TelemetryRemoteGate
 import io.github.magisk317.xposed.logging.LogLevel
 import io.github.magisk317.xposed.logging.MagiskLogPolicy
 import io.github.magisk317.mipush.utils.LogUtils
@@ -79,15 +78,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import io.github.magisk317.mipush.common.BuildConfig
-import io.github.magisk317.xposed.logging.MagiskOtel
-import io.github.magisk317.mipush.common.ENABLE_ANALYTICS_KEY
-import io.github.magisk317.mipush.common.SUPPRESSED_OTEL_EVENT_NAMES
-import io.github.magisk317.mipush.common.SUPPRESSED_OTEL_RESULT_VALUES
-import io.github.magisk317.mipush.common.SUPPRESSED_RESULT_COUNTERS_ENABLED
-import io.github.magisk317.xposed.logging.publishSwitch
-import io.github.magisk317.xposed.logging.configureForInstallation
 
 open class MiPushFrameworkApp : Application() {
     private val preferenceRepository: PreferenceRepository by lazy { AppDependencies.get(this) }
@@ -98,9 +89,9 @@ open class MiPushFrameworkApp : Application() {
         super.onCreate()
         // Every process of this package evaluates the policy from its own build flags before the
         // first log line: it decides redaction, verbosity and how much an export collects.
-        // The predicate must stay identical everywhere (Hooker, the telemetry environment label,
-        // the log sink and the health snapshot all read the same channel); a build type alone is
-        // not enough because the Play release job sets IS_CI_BUILD without being a debug build.
+        // The predicate must stay identical everywhere (Hooker, the log sink and the health
+        // snapshot all read the same channel); a build type alone is not enough because the Play
+        // release job sets IS_CI_BUILD without being a debug build.
         MagiskLogPolicy.install(
             isDiagnosticBuild = BuildConfig.DEBUG || BuildConfig.IS_CI_BUILD,
         )
@@ -122,26 +113,6 @@ open class MiPushFrameworkApp : Application() {
 
         AppDependencies.start(this)
         Global.iconConfigurations().initFromAssets(this)
-        val analyticsPrefEnabled = runCatching {
-            runBlocking { preferenceRepository.isAnalyticsEnabled.first() }
-        }.getOrDefault(false)
-        configureAnalytics(analyticsPrefEnabled)
-        applicationScope.launch {
-            preferenceRepository.isAnalyticsEnabled.collect(::configureAnalytics)
-        }
-        applicationScope.launch(Dispatchers.IO) {
-            TelemetryRemoteGate.refresh(this@MiPushFrameworkApp)
-            val prefEnabled =
-                runCatching { preferenceRepository.isAnalyticsEnabled.first() }.getOrDefault(false)
-            configureAnalytics(prefEnabled)
-        }
-        MagiskOtel.event(
-            name = "app.boot",
-            attributes = mapOf(
-                "result" to "ok",
-                "process" to "main",
-            ),
-        )
         initBasicLogger()
         if (BuildConfig.DEBUG || BuildConfig.IS_CI_BUILD) {
             CrashHandler.installCrashLogger()
@@ -228,31 +199,6 @@ open class MiPushFrameworkApp : Application() {
         checkMemoryLimit()
         initEventRetention()
         PushHealthSnapshotLogger.log(this, "MiPushFrameworkApp.onCreate")
-    }
-
-    private fun configureAnalytics(enabled: Boolean) {
-        val systemOtelEnabled =
-            System.getProperty("magisk.otel.enabled")?.equals("true", ignoreCase = true) == true
-        // Debug builds always report so development-time spans are never silently dropped.
-        val effectiveEnabled =
-            BuildConfig.DEBUG || BuildConfig.IS_CI_BUILD ||
-                ((enabled || systemOtelEnabled) && !TelemetryRemoteGate.isForceDisabled(this))
-        MagiskOtel.publishSwitch(this, ENABLE_ANALYTICS_KEY, effectiveEnabled)
-        MagiskOtel.configureForInstallation(
-            this,
-            MagiskOtel.Config(
-                enabled = effectiveEnabled,
-                serviceName = "mipushframework",
-                serviceVersion = VERSION_NAME,
-                serviceCommit = BuildConfig.GIT_COMMIT,
-                projectId = "83955143",
-                projectName = "MiPushFramework",
-                environment = if (BuildConfig.DEBUG) "debug" else if (BuildConfig.IS_CI_BUILD) "ci" else "release",
-                suppressedEventNames = SUPPRESSED_OTEL_EVENT_NAMES,
-                suppressedResultValues = SUPPRESSED_OTEL_RESULT_VALUES,
-                suppressedResultCounters = SUPPRESSED_RESULT_COUNTERS_ENABLED,
-            ),
-        )
     }
 
     /**

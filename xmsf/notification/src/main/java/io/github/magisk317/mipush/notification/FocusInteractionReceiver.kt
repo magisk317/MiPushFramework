@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.service.notification.StatusBarNotification
 import io.github.magisk317.xposed.logging.XLog
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 class FocusInteractionReceiver : BroadcastReceiver() {
     companion object {
@@ -30,7 +29,6 @@ class FocusInteractionReceiver : BroadcastReceiver() {
                 "action" to (intent.action.orEmpty()),
             )
             if (reason != null) attrs["reason"] = reason
-            MagiskOtel.event(name = "push.island", attributes = attrs, statusOk = statusOk)
         }
         if (intent.action != ACTION) {
             emit(result = "skip", reason = "action_mismatch")
@@ -64,17 +62,5 @@ class FocusInteractionReceiver : BroadcastReceiver() {
                 XLog.tagged(TAG).d { "focus interaction unknown type=$type pkg=$pkg" }
             }
         }
-        MagiskOtel.event(
-            name = "push.island",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to (((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0L)).toString(),
-                "process" to "xmsf",
-                "stage" to "interaction",
-                "action" to interaction,
-                "target_package" to pkg,
-            ),
-            statusOk = true,
-        )
     }
 }

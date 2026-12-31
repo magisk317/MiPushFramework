@@ -3,7 +3,6 @@ package io.github.magisk317.mipush.hook.island
 import android.content.Context
 import io.github.magisk317.mipush.common.utils.Utils
 import io.github.magisk317.xposed.logging.XLog
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 object IslandDispatcher {
     const val CHANNEL_ID = IslandDispatchContract.CHANNEL_ID
@@ -39,29 +38,9 @@ object IslandDispatcher {
         }.fold(
             onSuccess = {
                 val durationMs = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0L)
-                MagiskOtel.event(
-                    name = "push.island",
-                    attributes = mapOf(
-                        "result" to "ok",
-                        "duration_ms" to durationMs.toString(),
-                        "process" to "hook",
-                        "reason" to "post",
-                    ),
-                    statusOk = true,
-                )
             },
             onFailure = { error ->
                 val durationMs = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0L)
-                MagiskOtel.event(
-                    name = "push.island",
-                    attributes = mapOf(
-                        "result" to "error",
-                        "duration_ms" to durationMs.toString(),
-                        "process" to "hook",
-                        "reason" to error.javaClass.simpleName,
-                    ),
-                    statusOk = false,
-                )
                 throw error
             },
         )

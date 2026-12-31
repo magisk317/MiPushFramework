@@ -10,7 +10,6 @@ import io.github.magisk317.mipush.common.utils.Utils
 import io.github.magisk317.mipush.runtime.PushRuntime
 import io.github.magisk317.mipush.push.bridge.PushShellBridgeHolder
 import io.github.magisk317.mipush.runtime.store.db.RegisteredApplicationDb
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 object StalePackagePushGuard {
     private const val TAG = "StalePackagePushGuard"
@@ -31,19 +30,6 @@ object StalePackagePushGuard {
         val targetPackage = resolveTargetPackage(container) ?: return false
         if (!isPackageAbsent(context, targetPackage)) return false
         markPackageAbsent(context, targetPackage, source, clearLastReceiveTime = false)
-        MagiskOtel.event(
-            name = "push.package",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to "stale_drop",
-                "target_package" to targetPackage,
-                "source" to source,
-                "reason" to "drop_inbound",
-            ),
-            statusOk = true,
-        )
         return true
     }
 
@@ -52,19 +38,6 @@ object StalePackagePushGuard {
         val targetPackage = resolveTargetPackage(container) ?: return false
         if (!isPackageAbsent(context, targetPackage)) return false
         markPackageAbsent(context, targetPackage, source, clearLastReceiveTime = false)
-        MagiskOtel.event(
-            name = "push.package",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to "stale_drop",
-                "target_package" to targetPackage,
-                "source" to source,
-                "reason" to "drop_notification",
-            ),
-            statusOk = true,
-        )
         return true
     }
 
@@ -134,18 +107,5 @@ object StalePackagePushGuard {
             )
         }
         XLog.tagged(TAG).i { "marked absent package pkg=$packageName source=$source" }
-        MagiskOtel.event(
-            name = "push.package",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to "stale",
-                "target_package" to packageName,
-                "source" to source,
-                "reason" to "package_absent",
-            ),
-            statusOk = true,
-        )
     }
 }

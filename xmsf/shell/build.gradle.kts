@@ -11,8 +11,8 @@ val versionNameStr = rootProject.version.toString().ifBlank { libs.versions.vers
  * The debug-build suffix, or null when this build carries no pinned timestamp.
  *
  * Same chain and normalization as magisk.app.packaging, which is what writes the
- * APK versionName: the runtime reports VERSION_NAME to telemetry and to its own
- * log lines, and a CI runtime that calls itself "1.1.2" while dumpsys says
+ * APK versionName: the runtime reports VERSION_NAME to its own log lines, and a CI
+ * runtime that calls itself "1.1.2" while dumpsys says
  * "1.1.2-<ts>" is a build set nobody can match to a published artifact.
  */
 fun pinnedBuildSuffix(): String? {

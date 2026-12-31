@@ -810,8 +810,6 @@ This could be the application doing a reverse registration, or the registration 
 
 
 
-    <string name="settings_enable_analytics">Analytics</string>
-    <string name="settings_enable_analytics_summary">Allow anonymous analytics for channel usage, success rates, crashes and technical diagnostics.</string>
     <string name="dialog_acknowledge">Got it</string>
     <string name="legacy_module_dialog_title">Incompatible MiPush module detected</string>
     <string name="legacy_module_dialog_message">Incompatible module detected: %1$s. Uninstall it, then reopen Manager.</string>

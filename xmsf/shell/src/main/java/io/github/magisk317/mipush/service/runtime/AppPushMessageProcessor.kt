@@ -26,7 +26,6 @@ import io.github.magisk317.mipush.common.Constants
 import io.github.magisk317.mipush.platform.activity.AccessMode
 import io.github.magisk317.mipush.platform.activity.ITopActivity
 import io.github.magisk317.mipush.platform.activity.TopActivityFactory
-import io.github.magisk317.xposed.logging.MagiskOtel
 import io.github.magisk317.mipush.common.logging.StableLogTag
 
 @StableLogTag
@@ -35,7 +34,6 @@ class AppPushMessageProcessor constructor(
     private val frozenAppCoordinator: FrozenAppCoordinator? = null,
 ) {
     private val tag = "PushMessageProcessor"
-
 
     private val appCheckFrontMaxRetry = 8
     private val appCheckSleepDurationMs = 500L
@@ -179,18 +177,6 @@ class AppPushMessageProcessor constructor(
         val startedAt = System.nanoTime()
         val container = XMPushUtils.packToContainer(payload)
         if (container == null) {
-            MagiskOtel.event(
-                name = "push.dispatch",
-                attributes = mapOf(
-                    "result" to "error",
-                    "duration_ms" to "0",
-                    "process" to "app",
-                    "stage" to "app_delivery",
-                    "reason" to "invalid_payload",
-                    "payload_size" to payload.size.toString(),
-                ),
-                statusOk = false,
-            )
             return ApplicationDeliveryResult()
         }
         val targetPackage = container.packageName
@@ -212,20 +198,6 @@ class AppPushMessageProcessor constructor(
         val durationMs = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0L)
         val delivered = result is XMPushUtils.DispatchResult.ServiceStarted ||
             result is XMPushUtils.DispatchResult.BroadcastSent
-        MagiskOtel.event(
-            name = "push.dispatch",
-            attributes = mapOf(
-                "result" to if (delivered) "ok" else "error",
-                "duration_ms" to durationMs.toString(),
-                "process" to "app",
-                "stage" to "app_delivery",
-                "reason" to resultTag,
-                "target_package" to targetPackage.orEmpty(),
-                "payload_size" to payload.size.toString(),
-                "notified" to notified.toString(),
-            ),
-            statusOk = delivered,
-        )
         return when (result) {
             is XMPushUtils.DispatchResult.ServiceStarted ->
                 ApplicationDeliveryResult(serviceComponent = ComponentName(targetPackage, Constants.PUSH_MESSAGE_HANDLER_CLASS))

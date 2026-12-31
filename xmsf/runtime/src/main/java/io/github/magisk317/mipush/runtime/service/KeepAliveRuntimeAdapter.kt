@@ -16,7 +16,6 @@ import com.xiaomi.push.service.OnlineConfig
 import com.xiaomi.xmpush.thrift.ConfigKey
 import io.github.magisk317.mipush.common.utils.Utils
 import io.github.magisk317.mipush.runtime.core.KeepAliveTimingPolicy
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 /**
  * Stock-compatible keep-alive binding runtime with a polling process source.
@@ -127,17 +126,6 @@ object KeepAliveRuntimeAdapter {
             reconcileNow()
         }
         scheduleReconcile()
-        MagiskOtel.event(
-            name = "push.keepalive",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to "main",
-                "stage" to "bind",
-                "reason" to "binding_trigger",
-            ),
-            statusOk = true,
-        )
         return true
     }
 
@@ -159,17 +147,6 @@ object KeepAliveRuntimeAdapter {
                 unbindAll()
             }
         }
-        MagiskOtel.event(
-            name = "push.keepalive",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to "main",
-                "stage" to "shutdown",
-                "reason" to "adapter_shutdown",
-            ),
-            statusOk = true,
-        )
     }
 
     /** Removes stale keep-alive state after the target package clears its data. */
@@ -201,18 +178,6 @@ object KeepAliveRuntimeAdapter {
         if (removed) {
             handler.post { unbindTarget(context.applicationContext, targetPackage) }
         }
-        MagiskOtel.event(
-            name = "push.keepalive",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to "main",
-                "stage" to "clear",
-                "reason" to "package_data_cleared",
-                "target_package" to targetPackage,
-            ),
-            statusOk = true,
-        )
     }
 
     internal fun snapshot(): Snapshot = synchronized(lock) {
@@ -288,18 +253,6 @@ object KeepAliveRuntimeAdapter {
         }
         if (shouldLogFallback) {
             XLog.tagged(TAG).w { "Process observer unavailable; using ${RECONCILE_INTERVAL_MS}ms polling fallback" }
-            MagiskOtel.event(
-                name = "push.keepalive",
-                attributes = mapOf(
-                    "result" to "fallback",
-                    "duration_ms" to "0",
-                    "process" to "main",
-                    "stage" to "process_observer",
-                    "reason" to "polling_fallback",
-                    "poll_interval_ms" to RECONCILE_INTERVAL_MS.toString(),
-                ),
-                statusOk = true,
-            )
         }
         handler.postDelayed(reconcileRunnable, RECONCILE_INTERVAL_MS)
         synchronized(lock) { pollScheduled = true }
@@ -375,17 +328,6 @@ object KeepAliveRuntimeAdapter {
             }
         }
         XLog.tagged(TAG).i { "Process observer registered; polling fallback disabled" }
-        MagiskOtel.event(
-            name = "push.keepalive",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to "main",
-                "stage" to "process_observer",
-                "reason" to "registered",
-            ),
-            statusOk = true,
-        )
         reconcileSnapshot(
             context,
             initialSnapshot.copy(
@@ -597,18 +539,6 @@ object KeepAliveRuntimeAdapter {
                 if (isCurrent) {
                     cancelPendingRetry(strategy.targetPackage)
                     XLog.tagged(TAG).i { "Keep-alive target connected package=${strategy.targetPackage} trigger=$triggerProcess" }
-                    MagiskOtel.event(
-                        name = "push.keepalive",
-                        attributes = mapOf(
-                            "result" to "ok",
-                            "duration_ms" to "0",
-                            "process" to "main",
-                            "stage" to "bind",
-                            "reason" to "service_connected",
-                            "target_package" to strategy.targetPackage,
-                        ),
-                        statusOk = true,
-                    )
                 }
             }
 
@@ -660,18 +590,6 @@ object KeepAliveRuntimeAdapter {
         }
         if (shouldRetry) {
             XLog.tagged(TAG).w { "Keep-alive target binding lost package=${strategy.targetPackage} reason=$reason; retry scheduled" }
-            MagiskOtel.event(
-                name = "push.keepalive",
-                attributes = mapOf(
-                    "result" to "retry",
-                    "duration_ms" to "0",
-                    "process" to "main",
-                    "stage" to "bind",
-                    "reason" to reason,
-                    "target_package" to strategy.targetPackage,
-                ),
-                statusOk = true,
-            )
             scheduleBindRetry(context, strategy, triggerProcess, retryCount = 1)
         }
     }

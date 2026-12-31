@@ -32,7 +32,6 @@ import io.github.magisk317.mipush.runtime.store.kmp.RuntimeRegisteredApplication
 import io.github.magisk317.mipush.runtime.store.kmp.RegisteredAppRegisteredType
 import io.github.magisk317.mipush.push.bridge.PushShellBridgeHolder
 import java.util.LinkedHashMap
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 object MiPushRuntimeBridge {
     data class ConfirmedRegistrationTransition(
@@ -135,18 +134,6 @@ object MiPushRuntimeBridge {
             reason = "explicit_logout",
             androidUserId = userId,
         )
-        MagiskOtel.event(
-            name = "push.register",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to "logout_fence",
-                "reason" to "explicit_unregister",
-                "target_package" to packageName,
-            ),
-            statusOk = true,
-        )
     }
 
     @JvmStatic
@@ -185,7 +172,6 @@ object MiPushRuntimeBridge {
             if (!allowanceState.isNullOrBlank()) {
                 attrs["allowance_state"] = allowanceState
             }
-            MagiskOtel.event(name = "push.dispatch", attributes = attrs, statusOk = true)
             return NotificationDispatchDecision(
                 allowed = allowed,
                 denyReason = if (allowed) null else reason,
@@ -264,7 +250,6 @@ object MiPushRuntimeBridge {
         )
     }
 
-
     @JvmStatic
     fun onPayloadFromServer(
         context: Context,
@@ -297,19 +282,6 @@ object MiPushRuntimeBridge {
             container.action != ActionType.UnRegistration &&
             container.action != ActionType.AckMessage
         ) {
-            MagiskOtel.event(
-                name = "push.receive",
-                attributes = mapOf(
-                    "result" to "skip",
-                    "duration_ms" to "0",
-                    "process" to "xmsf",
-                    "stage" to "logout_fence",
-                    "reason" to "drop_inbound",
-                    "target_package" to container.packageName.orEmpty(),
-                    "action" to (container.action?.name ?: "Unknown"),
-                ),
-                statusOk = true,
-            )
             return false
         }
         if (container.packageName != null && RegisteredApplicationDb.isBlocked(container.packageName)) {
@@ -471,7 +443,6 @@ object MiPushRuntimeBridge {
                 if (!packageName.isNullOrBlank()) {
                     attrs["target_package"] = packageName
                 }
-                MagiskOtel.event(name = "push.receive", attributes = attrs, statusOk = true)
             }
         }
         return shouldProcess

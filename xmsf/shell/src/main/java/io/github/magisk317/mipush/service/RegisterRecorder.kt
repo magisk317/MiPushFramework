@@ -19,7 +19,6 @@ import io.github.magisk317.mipush.runtime.store.kmp.EventRowResultType
 import io.github.magisk317.mipush.runtime.store.event.type.RegistrationType
 import io.github.magisk317.mipush.runtime.service.RegistrationRecordDeduper
 import kotlinx.coroutines.runBlocking
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 class RegisterRecorder(private val context: Context) {
 
@@ -91,7 +90,6 @@ class RegisterRecorder(private val context: Context) {
         if (!errorClass.isNullOrBlank()) {
             attrs["error_class"] = errorClass
         }
-        MagiskOtel.event(name = "push.register", attributes = attrs, statusOk = statusOk)
     }
 
     fun toastErrorMessage(e: RuntimeException) {

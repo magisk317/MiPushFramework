@@ -4,7 +4,6 @@ import io.github.magisk317.mipush.common.COLOR_STATUS_BAR_ICON_KEY
 import io.github.magisk317.mipush.common.MONOCHROME_SHADE_ICON_KEY
 import io.github.magisk317.mipush.common.SYSTEM_APP_ICON_PACK_KEY
 import io.github.magisk317.mipush.common.THIRD_PARTY_ICON_PACK_KEY
-import io.github.magisk317.mipush.common.ENABLE_ANALYTICS_KEY
 import io.github.magisk317.mipush.common.ISLAND_PREF_ENABLE_FLOAT
 import io.github.magisk317.mipush.common.ISLAND_PREF_ENABLED
 import io.github.magisk317.mipush.common.ISLAND_PREF_FIRST_FLOAT
@@ -47,7 +46,6 @@ object PreferenceOwnership {
     val entries: List<PreferenceOwnershipEntry> = listOf(
         runtimeString("xmpp_server", "XMPP host override", ""),
         runtimeString("access_mode", "Push access mode", "0"),
-        runtimeBoolean(ENABLE_ANALYTICS_KEY, "Analytics", true),
         runtimeBoolean("show_all_events", "Event type filter policy", false),
         runtimeBoolean("start_foreground", "Foreground service start", true),
         runtimeBoolean(

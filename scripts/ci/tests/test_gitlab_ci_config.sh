@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Static regression checks for GitLab CI behavior that shell tests cannot see.
-# Pins blocking artifact staging, retained OTEL after_script, and the combined
-# optional Detekt/God File Limits job.
+# Pins blocking artifact staging and the combined optional
+# Detekt/God File Limits job.
 set -euo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root_dir="$(cd "$script_dir/../../.." && pwd)"
@@ -58,7 +58,12 @@ if not any(re.fullmatch(r"  allow_failure:\s*true\s*(?:#.*)?", line)
            for line in zygisk_arm):
     fail("beta zygisk:build:arm must be optional so Android artifacts can ship independently")
 script = get_field(build, "script")
-after_script = get_field(build, "after_script")
+# after_script is optional since the OTEL restatement was ripped out (2026-12-31):
+# without a job-level override the job inherits .magisk_android_base verbatim.
+after_header = "  after_script:"
+_after_starts = [i for i, line in enumerate(build)
+                 if line.startswith(after_header) and (line == after_header or line[len(after_header)].isspace())]
+after_script = build[_after_starts[0] + 1:] if _after_starts else []
 
 reference = next((i for i, line in enumerate(script)
                  if line.strip() == "- !reference [.magisk_android_build, script]"), None)
@@ -77,9 +82,6 @@ if not reference < verify < stage:
 if any("stage_ci_dist.sh" in line and not line.lstrip().startswith("#")
        for line in after_script):
     fail("stage_ci_dist.sh must not run from after_script")
-if not any("ci/otel_export.sh" in line and not line.lstrip().startswith("#")
-           for line in after_script):
-    fail("android:build after_script must retain the OTEL export")
 
 # Keep the combined optional Detekt job, as approved.
 detekt = get_job("android:detekt")
@@ -93,5 +95,5 @@ for task in ("detekt", "qualityGateDetekt"):
     if not any(line.strip() == task for line in detekt_variables):
         fail(f"android:detekt task list must include {task}")
 
-print("OK: Android staging is blocking; beta Zygisk is optional; OTEL and Detekt contracts are retained")
+print("OK: Android staging is blocking; beta Zygisk is optional; Detekt contracts are retained")
 PY

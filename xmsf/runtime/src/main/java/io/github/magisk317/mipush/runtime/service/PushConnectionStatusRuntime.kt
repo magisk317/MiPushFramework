@@ -1,7 +1,6 @@
 package io.github.magisk317.mipush.runtime.service
 
 import com.xiaomi.push.service.*
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 object PushConnectionStatusRuntime {
 
@@ -20,18 +19,6 @@ object PushConnectionStatusRuntime {
             shouldRemoveConnectingTimeout = corePlan.shouldRemoveConnectingTimeout,
             listenerEvent = PushConnectionListenerEvent.valueOf(corePlan.listenerEvent.name),
             warningMessage = corePlan.warningMessage,
-        )
-        MagiskOtel.event(
-            name = "push.lifecycle",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to "connection_status",
-                "reason" to plan.eventAction,
-                "source" to currentStatus.toString(),
-            ),
-            statusOk = true,
         )
         return plan
     }

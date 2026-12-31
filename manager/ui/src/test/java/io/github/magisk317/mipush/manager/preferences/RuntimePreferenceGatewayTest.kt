@@ -1,6 +1,5 @@
 package io.github.magisk317.mipush.manager.preferences
 
-import io.github.magisk317.mipush.common.ENABLE_ANALYTICS_KEY
 import io.github.magisk317.mipush.data.OwnedPreferenceValue
 import io.github.magisk317.mipush.manager.api.ManagerPreferenceEntryDto
 import io.github.magisk317.mipush.manager.api.ManagerProtocol
@@ -36,9 +35,9 @@ class RuntimePreferenceGatewayTest {
             },
         )
 
-        assertTrue(gateway.setBoolean(ENABLE_ANALYTICS_KEY, false))
+        assertTrue(gateway.setBoolean("start_foreground", false))
         assertEquals(listOf("remote", "local"), events)
-        assertEquals(ENABLE_ANALYTICS_KEY, imported.single().key)
+        assertEquals("start_foreground", imported.single().key)
         assertEquals("false", imported.single().value)
     }
 

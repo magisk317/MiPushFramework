@@ -11,7 +11,6 @@ import android.os.UserHandle
 import io.github.magisk317.mipush.notification.policy.NotificationClassifier
 import io.github.magisk317.xposed.logging.XLog
 import java.util.concurrent.TimeUnit
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 internal object IslandDispatcherNotifier {
     private const val TAG = "IslandDispatcherNotifier"
@@ -49,32 +48,9 @@ internal object IslandDispatcherNotifier {
                 manager.cancel(request.notificationId)
             }
             manager.notify(request.notificationId, notification)
-            MagiskOtel.event(
-                name = "push.island",
-                attributes = mapOf(
-                    "result" to "ok",
-                    "duration_ms" to "0",
-                    "process" to "hook",
-                    "stage" to "post",
-                    "target_package" to (request.sourcePackage.orEmpty()),
-                ),
-                statusOk = true,
-            )
             true
         }.onFailure {
             XLog.e(TAG, "post failed: ${it.message}", it)
-            MagiskOtel.event(
-                name = "push.island",
-                attributes = mapOf(
-                    "result" to "error",
-                    "duration_ms" to "0",
-                    "process" to "hook",
-                    "stage" to "post",
-                    "reason" to it.javaClass.simpleName,
-                    "target_package" to (request.sourcePackage.orEmpty()),
-                ),
-                statusOk = false,
-            )
         }.getOrDefault(false)
     }
 
@@ -150,30 +126,9 @@ internal object IslandDispatcherNotifier {
             val manager = notificationContext.getSystemService(NotificationManager::class.java)
                 ?: error("notification manager unavailable user=$userId")
             manager.cancel(notificationId)
-            MagiskOtel.event(
-                name = "push.island",
-                attributes = mapOf(
-                    "result" to "ok",
-                    "duration_ms" to "0",
-                    "process" to "hook",
-                    "stage" to "cancel",
-                ),
-                statusOk = true,
-            )
             true
         }.onFailure {
             XLog.e(TAG, "cancel failed: ${it.message}", it)
-            MagiskOtel.event(
-                name = "push.island",
-                attributes = mapOf(
-                    "result" to "error",
-                    "duration_ms" to "0",
-                    "process" to "hook",
-                    "stage" to "cancel",
-                    "reason" to it.javaClass.simpleName,
-                ),
-                statusOk = false,
-            )
         }.getOrDefault(false)
     }
 

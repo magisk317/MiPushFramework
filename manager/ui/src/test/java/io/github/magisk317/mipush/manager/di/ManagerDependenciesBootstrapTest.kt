@@ -99,7 +99,6 @@ class ManagerDependenciesBootstrapTest {
             "hostModulesLoaded",
             "appInitializersStarted",
             "runtimePreferenceSyncStarted",
-            "analyticsSyncStarted",
             "maintenanceSyncStarted",
             "standaloneEventSyncStarted",
         ).forEach { name ->

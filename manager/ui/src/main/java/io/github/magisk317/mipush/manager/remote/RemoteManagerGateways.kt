@@ -6,7 +6,6 @@ import java.io.InputStream
 import java.io.OutputStream
 import io.github.magisk317.mipush.common.utils.logD
 import io.github.magisk317.mipush.common.utils.logW
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 /**
  * Binder-backed gateways used when the manager UI runs in the standalone `:mipush` process.
@@ -30,13 +29,7 @@ internal fun emitManager(
     if (!targetPackage.isNullOrBlank()) {
         attrs["target_package"] = targetPackage
     }
-    MagiskOtel.event(
-        name = "app.monitor",
-        attributes = attrs,
-        statusOk = statusOk,
-    )
 }
-
 
 internal object RemoteRuntimeLog {
     // Startup/bind races are expected after force-stop or dual-APK process churn.

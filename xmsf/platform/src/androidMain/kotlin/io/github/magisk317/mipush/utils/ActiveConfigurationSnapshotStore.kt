@@ -3,7 +3,6 @@ package io.github.magisk317.mipush.utils
 import android.content.Context
 import io.github.magisk317.mipush.common.configurations.ConfigJsonException
 import io.github.magisk317.mipush.platform.support.ActiveConfigurationSnapshotFiles
-import io.github.magisk317.xposed.logging.MagiskOtel
 import java.io.File
 
 /**
@@ -121,6 +120,5 @@ object ActiveConfigurationSnapshotStore {
         if (payloadSize != null) {
             attrs["payload_size"] = payloadSize.toString()
         }
-        MagiskOtel.event(name = "push.control", attributes = attrs, statusOk = statusOk)
     }
 }

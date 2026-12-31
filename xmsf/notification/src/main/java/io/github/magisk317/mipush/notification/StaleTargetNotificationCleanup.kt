@@ -7,7 +7,6 @@ import com.xiaomi.push.service.NotificationManagerHelper
 import io.github.magisk317.mipush.common.utils.Utils
 import io.github.magisk317.mipush.common.utils.logI
 import io.github.magisk317.mipush.common.utils.logW
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 /**
  * Replacing this package cancels every PendingIntent the previous incarnation created, but the
@@ -57,15 +56,6 @@ object StaleTargetNotificationCleanup {
             logI(
                 "self-update cleanup cancelled targets=$cancelledTargets scanned=$scanned " +
                     "local=$cancelledLocal updateTime=$installUpdateTime",
-            )
-            MagiskOtel.event(
-                name = "notification.self_update_cleanup",
-                attributes = mapOf(
-                    "result" to "ok",
-                    "targets_cancelled" to cancelledTargets.toString(),
-                    "scanned_packages" to scanned.toString(),
-                    "local_cancelled" to cancelledLocal.toString(),
-                ),
             )
         }.onFailure { error ->
             logW("self-update cleanup failed: ${error.javaClass.simpleName}: ${error.message}")

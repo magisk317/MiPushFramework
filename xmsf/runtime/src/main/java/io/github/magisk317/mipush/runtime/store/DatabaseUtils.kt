@@ -8,7 +8,6 @@ import io.github.magisk317.mipush.runtime.store.kmp.RuntimeEventDao
 import io.github.magisk317.mipush.runtime.store.kmp.RuntimeRegisteredApplicationDao
 import io.github.magisk317.mipush.runtime.store.kmp.RuntimeStoreDatabase
 import io.github.magisk317.mipush.runtime.store.kmp.configureRuntimeStoreKmp
-import io.github.magisk317.xposed.logging.MagiskOtel
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -111,11 +110,6 @@ object DatabaseUtils {
                 "user_scope_migration" to if (userScopeMigrationComplete) "complete" else "pending",
             )
             error?.let { attributes["error_class"] = it.javaClass.simpleName }
-            MagiskOtel.event(
-                name = "push.control",
-                attributes = attributes,
-                statusOk = statusOk,
-            )
         }.onFailure {
             // ignored here: no logger is reachable from this file and the failure has no remedy at this point
         }

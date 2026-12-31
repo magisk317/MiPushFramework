@@ -6,7 +6,6 @@ import android.content.Intent
 import com.xiaomi.push.service.ClientEventDispatcher
 import io.github.magisk317.mipush.app.XSpaceXmsfInstallKeeper
 import io.github.magisk317.mipush.runtime.PushRuntime
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 /**
  * Created by Trumeet on 2017/8/25.
@@ -25,7 +24,6 @@ class BootReceiver : BroadcastReceiver() {
                 "action" to action,
             )
             if (reason != null) attrs["reason"] = reason
-            MagiskOtel.event(name = "push.boot", attributes = attrs, statusOk = statusOk)
         }
         when (action) {
             Intent.ACTION_BOOT_COMPLETED -> {

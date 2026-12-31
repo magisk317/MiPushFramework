@@ -10,7 +10,6 @@ import io.github.magisk317.mipush.common.Constants
 import io.github.magisk317.mipush.common.utils.Utils
 import io.github.magisk317.mipush.common.utils.logI
 import io.github.magisk317.mipush.platform.override.AppOpsManagerOverride
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 /**
  * Root-backed silent permission grants for both [Constants.SERVICE_APP_NAME] (xmsf) and
@@ -87,7 +86,6 @@ object PermissionUtils {
             "reason" to reason,
         )
         attrs.putAll(extra)
-        MagiskOtel.event(name = "app.monitor", attributes = attrs, statusOk = statusOk)
     }
 
     fun hasRootAccess(): Boolean = AppRootAccessFacade.refreshRootAccessIfGranted()

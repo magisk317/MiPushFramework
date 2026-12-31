@@ -1,6 +1,5 @@
 package io.github.magisk317.mipush.runtime.service
 
-import io.github.magisk317.xposed.logging.MagiskOtel
 import io.github.magisk317.mipush.common.utils.Utils
 import java.util.concurrent.ConcurrentHashMap
 
@@ -28,20 +27,6 @@ object RegistrationRecordDeduper {
         if (packageName.isNullOrBlank()) return false
         val previous = lastRecordedAtMs.put(RegistrationKey(scopedUserId, packageName), nowMs)
         val skip = previous != null && nowMs - previous < DEDUP_WINDOW_MS
-        MagiskOtel.event(
-            name = "push.register",
-            attributes = mapOf(
-                "result" to if (skip) "skip" else "ok",
-                "duration_ms" to "0",
-                "process" to "main",
-                "stage" to "record_dedupe",
-                "reason" to if (skip) "duplicate_window" else "unique",
-                "target_package" to packageName,
-                "user_id" to userId.toString(),
-                "source" to "register_recorder",
-            ),
-            statusOk = true,
-        )
         return skip
     }
 

@@ -10,7 +10,6 @@ import io.github.magisk317.mipush.manager.api.ManagerProtocol
 import io.github.magisk317.mipush.utils.ActiveConfigurationSnapshotStore
 import io.github.magisk317.mipush.utils.Configurations
 import java.nio.charset.StandardCharsets
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 internal fun configurationUploadFailureAttributes(
     reason: String,
@@ -90,18 +89,6 @@ class ManagerConfigurationUploadRuntimeWriter(
                     )
                 }
 
-                MagiskOtel.event(
-                    name = "push.control",
-                    attributes = mapOf(
-                        "result" to "ok",
-                        "duration_ms" to elapsedMs(startedAt).toString(),
-                        "process" to "main",
-                        "stage" to "config_upload",
-                        "reason" to "activated",
-                        "payload_size" to content.size.toString(),
-                    ),
-                    statusOk = true,
-                )
                 ManagerConfigurationUploadResultDto(
                     success = true,
                     activated = true,
@@ -125,7 +112,6 @@ class ManagerConfigurationUploadRuntimeWriter(
             errorClass = errorClass,
         ).toMutableMap()
         attrs["duration_ms"] = elapsedMs(startedAt).toString()
-        MagiskOtel.event(name = "push.control", attributes = attrs, statusOk = false)
         return fail(reason)
     }
 

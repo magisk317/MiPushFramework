@@ -7,7 +7,6 @@ import com.xiaomi.push.service.XMPushServiceProxy
 import com.xiaomi.xmpush.thrift.XmPushActionContainer
 import com.xiaomi.xmpush.thrift.XmPushActionNotification
 import com.xiaomi.xmpush.thrift.XmPushThriftSerializeUtils
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 /**
  * Product-side entry points for the subscribe-channel-sync stack, called from the observer
@@ -53,20 +52,6 @@ object SubscribeChannelSyncCoordinator {
         }
         val ackBytes = outcome.ackContainer?.let { XmPushThriftSerializeUtils.convertThriftObjectToBytes(it) }
         val ackSent = ackBytes != null && sendUplink(context, ackBytes)
-        MagiskOtel.event(
-            name = "push.subscribe_channel_sync",
-            attributes = mapOf(
-                "result" to if (ackSent) "ok" else "skip",
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to "result",
-                "reason" to (outcome.failure ?: if (ackSent) "acked" else "ack_send_failed"),
-                "session_id" to outcome.sessionId,
-                "batch_index" to outcome.batchIndex.toString(),
-                "updated_apps" to outcome.updatedPackages.size.toString(),
-            ),
-            statusOk = outcome.failure == null,
-        )
         return ackSent
     }
 
@@ -77,18 +62,6 @@ object SubscribeChannelSyncCoordinator {
      */
     fun handleSceneResult(context: Context, sceneChannelData: String?) {
         MyLog.w("$TAG scene channel result received but scenepush module is not ported; dropping ${sceneChannelData?.length ?: 0} chars")
-        MagiskOtel.event(
-            name = "push.subscribe_channel_sync",
-            attributes = mapOf(
-                "result" to "skip",
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to "scene_result",
-                "reason" to "scenepush_module_absent",
-                "payload_size" to (sceneChannelData?.length ?: 0).toString(),
-            ),
-            statusOk = true,
-        )
     }
 
     /**

@@ -20,7 +20,6 @@ import android.content.pm.PackageManager
 import com.xiaomi.xmpush.thrift.XmPushActionNotification
 import io.github.magisk317.mipush.platform.support.AppRootAccessFacade
 import io.github.magisk317.mipush.common.utils.Utils
-import io.github.magisk317.xposed.logging.MagiskOtel
 import io.github.magisk317.mipush.runtime.android.AndroidPushRuntime
 import io.github.magisk317.mipush.runtime.core.registration.ForceRegisterPlan
 import io.github.magisk317.mipush.runtime.core.registration.RegistrationComponentInfo
@@ -276,7 +275,6 @@ class RegistrationHelper(
             return dispatched
         }
 
-
         private fun emitHelperRegister(
             result: String,
             reason: String,
@@ -284,18 +282,6 @@ class RegistrationHelper(
             stage: String,
             statusOk: Boolean = true,
         ) {
-            MagiskOtel.event(
-                name = "push.register",
-                attributes = mapOf(
-                    "result" to result,
-                    "duration_ms" to "0",
-                    "process" to "xmsf",
-                    "stage" to stage,
-                    "reason" to reason,
-                    "target_package" to packageName,
-                ),
-                statusOk = statusOk,
-            )
         }
 
         @JvmStatic

@@ -45,7 +45,6 @@ import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.Executors
-import io.github.magisk317.xposed.logging.MagiskOtel
 import io.github.magisk317.mipush.common.logging.StableLogTag
 import io.github.magisk317.mipush.common.logging.CompanionLogSupport
 
@@ -158,11 +157,6 @@ class MIPushNotificationPublishHelper {
                     attrs["target_package"] = targetPackage
                 }
                 attrs.putAll(extraAttrs)
-                MagiskOtel.event(
-                    name = "push.dispatch",
-                    attributes = attrs,
-                    statusOk = result != "error",
-                )
                 return outcome
             }
 

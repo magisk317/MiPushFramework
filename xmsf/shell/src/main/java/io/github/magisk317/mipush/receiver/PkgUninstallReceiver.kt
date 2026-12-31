@@ -10,7 +10,6 @@ import io.github.magisk317.mipush.app.XSpaceXmsfInstallKeeper
 import io.github.magisk317.mipush.common.Constants
 import io.github.magisk317.mipush.push.pipeline.StalePackagePushGuard
 import io.github.magisk317.mipush.service.PushServiceStarter
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 class PkgUninstallReceiver : BroadcastReceiver() {
     private val tag = "PkgUninstallReceiver"
@@ -33,7 +32,6 @@ class PkgUninstallReceiver : BroadcastReceiver() {
             )
             if (reason != null) attrs["reason"] = reason
             if (!targetPackage.isNullOrBlank()) attrs["target_package"] = targetPackage
-            MagiskOtel.event(name = "push.package", attributes = attrs, statusOk = statusOk)
         }
 
         if (intent == null || !isPackageChangeAction(intent.action)) {

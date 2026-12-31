@@ -1,7 +1,6 @@
 package io.github.magisk317.mipush.runtime.service
 
 import com.xiaomi.push.service.*
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 object PushPacketSyncRuntime {
     private const val WAIT_TYPE = "wait"
@@ -25,11 +24,6 @@ object PushPacketSyncRuntime {
         if (count != null) {
             attrs["count"] = count.toString()
         }
-        MagiskOtel.event(
-            name = "push.register",
-            attributes = attrs,
-            statusOk = statusOk,
-        )
     }
 
     @JvmStatic

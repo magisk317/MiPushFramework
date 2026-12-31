@@ -62,13 +62,12 @@ import io.github.magisk317.mipush.runtime.android.AndroidPushRuntimeNotification
 import io.github.magisk317.mipush.runtime.core.PushRuntimeObservationSink
 import io.github.magisk317.mipush.runtime.core.PushRuntimeRegistrationChannelObservationSink
 import io.github.magisk317.mipush.runtime.core.PushRuntimeNotificationObservationSink
-import io.github.magisk317.xposed.logging.MagiskOtel
 import java.lang.ref.WeakReference
 
 class MiPushRuntimeObserverBridge(private val context: Context) : IPushRuntimeObserver {
-    override fun onDiagnosticEvent(name: String, attributes: Map<String, String>, statusOk: Boolean) {
-        MagiskOtel.event(name = name, attributes = attributes, statusOk = statusOk)
-    }
+    // The diagnostics channel keeps its vendor-side producers (IPushRuntimeDiagnosticsObserver),
+    // but the product layer no longer forwards them anywhere: anonymous OTel reporting was
+    // removed, and the interface default (a no-op) now owns that path.
 
     private val appContext: Context = context.applicationContext ?: context
     private val runtimeObservationSink: PushRuntimeObservationSink = AndroidPushRuntimeObservationAdapter
@@ -441,7 +440,6 @@ class MiPushRuntimeObserverBridge(private val context: Context) : IPushRuntimeOb
         MyLog.i("package added $packageName; refreshing its subscribe-channel config")
         runCatching { SubscribeChannelSyncCoordinator.syncPackages(context, listOf(packageName)) }
             .onFailure { MyLog.w("package add channel-config pull failed for $packageName: ${it.javaClass.simpleName}") }
-        emitPackageLifecycleOtel("package_add", packageName)
     }
 
     /**
@@ -452,22 +450,6 @@ class MiPushRuntimeObserverBridge(private val context: Context) : IPushRuntimeOb
      */
     override fun onPackageReplaced(packageName: String) {
         MyLog.i("package replaced $packageName; provider.g cache refresh has no equivalent in this tree")
-        emitPackageLifecycleOtel("package_replaced", packageName)
-    }
-
-    private fun emitPackageLifecycleOtel(stage: String, packageName: String) {
-        MagiskOtel.event(
-            name = "push.package",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to stage,
-                "reason" to "observer_refresh",
-                "target_package" to packageName,
-            ),
-            statusOk = true,
-        )
     }
 
 

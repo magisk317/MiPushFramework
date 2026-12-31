@@ -9,9 +9,6 @@ import io.github.magisk317.mipush.manager.events.EventListRequest
 import io.github.magisk317.mipush.manager.events.EventReadResult
 import io.github.magisk317.mipush.manager.events.RemoteEventListSource
 import io.github.magisk317.mipush.manager.events.mergeEventSnapshots
-import io.github.magisk317.mipush.manager.telemetry.PagePerformanceHandle
-import io.github.magisk317.mipush.manager.telemetry.TransitionPerformanceRecorder
-import io.github.magisk317.mipush.manager.telemetry.TransitionStage
 import java.util.Date
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -23,40 +20,19 @@ import org.junit.jupiter.api.Test
 /**
  * Integration coverage for the manager's navigation-to-page lifecycle boundary.
  *
- * These tests deliberately exercise the manager-owned coordinator, route bridge, page performance
- * handle, and event remote/cache helpers without depending on a device or changing runtime APIs.
+ * These tests deliberately exercise the manager-owned coordinator, route bridge, and event
+ * remote/cache helpers without depending on a device or changing runtime APIs.
  */
 class ManagerNavigationPageIntegrationTest {
     @Test
-    fun `settled page activates page and refresh is recorded after first meaningful frame`() {
+    fun `settled page activates the page for the accepted navigation`() {
         val coordinator = PageActivationCoordinator()
-        val recorder = TransitionPerformanceRecorder()
         val request = coordinator.requestNavigation(2, NavigationInputKind.CLICK)
             as NavigationRequestResult.Accepted
-        val telemetryToken = recorder.begin(
-            sourcePage = request.token.sourcePage,
-            targetPage = request.token.targetPage,
-            inputKind = io.github.magisk317.mipush.manager.telemetry.TransitionInputKind.CLICK,
-            isCold = false,
-            startedAtNanos = request.token.startedAtNanos,
-        )
-        val handle = PagePerformanceHandle(telemetryToken, recorder)
 
         assertFalse(coordinator.activationFor(2).isActive)
         assertTrue(coordinator.onPagerSettled(2, request.token))
         assertTrue(coordinator.activationFor(2).isActive)
-
-        handle.pagerSettled(2, 10)
-        handle.firstComposition(20)
-        handle.firstMeaningfulFrame(30)
-        handle.cachePresented("memory", timestampNanos = 31)
-        handle.dataReady(40)
-
-        val snapshot = recorder.snapshot(telemetryToken)!!
-        assertEquals(30L, snapshot.completedStages[TransitionStage.FIRST_MEANINGFUL_FRAME])
-        assertEquals(31L, snapshot.completedStages[TransitionStage.CACHE_PRESENTED])
-        assertEquals(40L, snapshot.completedStages[TransitionStage.DATA_READY])
-        assertTrue(snapshot.finished)
     }
 
     @Test

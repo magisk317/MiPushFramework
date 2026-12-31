@@ -11,7 +11,6 @@ import io.github.magisk317.xposed.logging.XLog
 import com.xiaomi.xmpush.thrift.PushMetaInfo
 import io.github.magisk317.mipush.common.R as CommonR
 import io.github.magisk317.mipush.common.utils.Utils
-import io.github.magisk317.xposed.logging.MagiskOtel
 import io.github.magisk317.mipush.xmsf.notification.BuildConfig
 
 /**
@@ -94,19 +93,6 @@ object VoipNotificationHelper {
                 XLog.tagged(TAG).d {
                     "drop stale VoIP notification user=${key.userId} pkg=$packageName sequence=$sequence previous=$previous"
                 }
-                MagiskOtel.event(
-                    name = "push.event",
-                    attributes = mapOf(
-                        "result" to "skip",
-                        "duration_ms" to "0",
-                        "process" to "app",
-                        "stage" to "voip_stale_drop",
-                        "reason" to "stale_sequence",
-                        "target_package" to packageName,
-                        "user_id" to key.userId.toString(),
-                    ),
-                    statusOk = true,
-                )
                 return true
             }
             sequenceCache[key] = sequence

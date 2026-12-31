@@ -25,7 +25,6 @@ import io.github.magisk317.xposed.findMethodExact
 import io.github.magisk317.xposed.hook
 import io.github.magisk317.xposed.hookAllMethods
 import io.github.magisk317.xposed.hookMethod
-import io.github.magisk317.xposed.logging.MagiskOtel
 import java.lang.reflect.Method
 
 object NmsPermissionHooker {
@@ -707,8 +706,8 @@ object NmsPermissionHooker {
 
         // 安装审计：把实际装上/失败的步骤完整打出来。混淆 ROM 上曾经的失败模式是"早期 hook 生效、
         // 后期 hook 静默缺失"，从外部只能看到一半方法 SecurityException 一半正常，无法定位断点；
-        // 这条清单 + otel 计数让断点在日志里一眼可见。注意 system_server 启动早期日志总线可能
-        // 尚未就绪，清单可能随第一条 hook 日志才可见，所以 otel 计数同步承载结果。
+        // 这条清单让断点在日志里一眼可见。注意 system_server 启动早期日志总线可能
+        // 尚未就绪，清单可能随第一条 hook 日志才可见。
         val installedSummary = installedHooks.joinToString(",")
         val failedSummary = failedHooks.keys.joinToString(",")
         XLog.i(
@@ -717,32 +716,8 @@ object NmsPermissionHooker {
             message = "NMS hook install audit installed=${installedHooks.size} failed=${failedHooks.size} " +
                 "installed=[$installedSummary] failed=[$failedSummary]",
         )
-        MagiskOtel.event(
-            name = "hook.load",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to "system_server",
-                "stage" to "nms_permission",
-                "reason" to "installed",
-                "installed" to installedHooks.size.toString(),
-                "failed" to failedHooks.size.toString(),
-            ),
-            statusOk = failedHooks.isEmpty(),
-        )
         } catch (error: Throwable) {
             XLog.e(tag = TAG, route = LogRoute.NMS_HOOK.id, message = "NMS permission hooks install failed", error)
-            MagiskOtel.event(
-                name = "hook.load",
-                attributes = mapOf(
-                    "result" to "error",
-                    "duration_ms" to "0",
-                    "process" to "system_server",
-                    "stage" to "nms_permission",
-                    "reason" to error.javaClass.simpleName,
-                ),
-                statusOk = false,
-            )
             throw error
         }
     }

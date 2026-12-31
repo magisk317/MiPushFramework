@@ -15,7 +15,6 @@ import io.github.magisk317.mipush.runtime.store.db.EventDb
 import io.github.magisk317.mipush.runtime.store.event.type.RegistrationType
 import io.github.magisk317.mipush.runtime.store.kmp.EventRowResultType
 import io.github.magisk317.mipush.utils.RegistrationHelper
-import io.github.magisk317.xposed.logging.MagiskOtel
 import java.util.concurrent.Executors
 import kotlinx.coroutines.runBlocking
 
@@ -140,18 +139,6 @@ object RegistrationExpiredAutoRecovery {
         if (cleared) {
             logI("auto re-register budget cleared for $pkg after a successful server registration")
         }
-        MagiskOtel.event(
-            name = "push.register",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to "auto_expired_recovery",
-                "reason" to "budget_reset_on_success",
-                "target_package" to pkg,
-            ),
-            statusOk = true,
-        )
     }
 
     private fun reportDecision(
@@ -287,11 +274,6 @@ object RegistrationExpiredAutoRecovery {
             put("target_package", packageName)
             if (attempt > 0) put("attempt", attempt.toString())
         }
-        MagiskOtel.event(
-            name = "push.register",
-            attributes = attributes,
-            statusOk = result == EventRowResultType.OK,
-        )
     }
 
     private fun readBudget(prefs: android.content.SharedPreferences?, pkg: String): Budget? {

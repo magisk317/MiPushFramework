@@ -7,7 +7,6 @@ import io.github.magisk317.xposed.LoadParam
 import io.github.magisk317.xposed.findClass
 import io.github.magisk317.xposed.getHookObjectField
 import io.github.magisk317.xposed.hookMethod
-import io.github.magisk317.xposed.logging.MagiskOtel
 import io.github.magisk317.xposed.logging.XLog
 
 /**
@@ -67,18 +66,6 @@ class HookNotificationCountLimit : BaseHook() {
 
                     val packages = settled.map { it.packageName }.distinct()
                     XLog.i(TAG, "suppressing count-limit dismissal entries=${settled.size} pkgs=$packages")
-                    MagiskOtel.event(
-                        name = "systemui.count_limit_bypass",
-                        attributes = mapOf(
-                            "result" to "ok",
-                            "duration_ms" to "0",
-                            "process" to "hook",
-                            "stage" to "notification_count_limit",
-                            "reason" to "exempt_by_app_setting",
-                            "target_package" to packages.firstOrNull().orEmpty(),
-                        ),
-                        statusOk = true,
-                    )
                     result = null
                 }.exceptionOrNull()
                 if (failure != null) {

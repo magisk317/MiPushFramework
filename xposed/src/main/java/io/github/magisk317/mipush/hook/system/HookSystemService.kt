@@ -29,7 +29,6 @@ import io.github.magisk317.xposed.findHookClass
 import io.github.magisk317.xposed.get
 import io.github.magisk317.xposed.hookAllMethods
 import io.github.magisk317.xposed.hookMethod
-import io.github.magisk317.xposed.logging.MagiskOtel
 import java.lang.reflect.Method
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicReference
@@ -148,19 +147,6 @@ class HookSystemService : BaseHook() {
         }
 
         private fun emitSystemService(result: String, reason: String, statusOk: Boolean = true) {
-            MagiskOtel.event(
-                name = "hook.load",
-                attributes = mapOf(
-                    "result" to result,
-                    "duration_ms" to "0",
-                    "process" to "system_server",
-                    "stage" to "system_service",
-                    "reason" to reason,
-                    "hook_layer" to "system_server_nms",
-                    "commit" to BuildConfig.GIT_COMMIT,
-                ),
-                statusOk = statusOk,
-            )
         }
 
         private fun hookGlobalVisibility(classLoader: ClassLoader) {
@@ -408,7 +394,6 @@ class HookSystemService : BaseHook() {
                 }
             }
         }
-
 
         val classShortcutService = findHookClass("com.android.server.pm.ShortcutService", classLoader)
         ShortcutPermissionHooker.hook(classShortcutService)

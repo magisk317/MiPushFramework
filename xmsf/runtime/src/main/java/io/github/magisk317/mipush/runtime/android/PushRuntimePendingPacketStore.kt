@@ -1,6 +1,5 @@
 package io.github.magisk317.mipush.runtime.android
 
-import io.github.magisk317.xposed.logging.MagiskOtel
 import io.github.magisk317.mipush.common.utils.Utils
 
 data class PendingPacketEntry(
@@ -46,20 +45,6 @@ object PushRuntimePendingPacketStore {
             }
             pendingMessages.count { it.userId == userId }
         }
-        MagiskOtel.event(
-            name = "push.receive",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to "main",
-                "stage" to "pending_cache",
-                "reason" to "message_queued",
-                "target_package" to packageName,
-                "payload_size" to payload.size.toString(),
-                "pending_count" to pendingCount.toString(),
-            ),
-            statusOk = true,
-        )
     }
 
     @JvmStatic
@@ -78,20 +63,6 @@ object PushRuntimePendingPacketStore {
             source = "PushRuntimePendingPacketStore.cacheRegistrationRequest",
             reason = "awaiting_connection",
             androidUserId = userId,
-        )
-        MagiskOtel.event(
-            name = "push.register",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to "main",
-                "stage" to "pending_cache",
-                "reason" to "awaiting_connection",
-                "target_package" to packageName,
-                "payload_size" to payload.size.toString(),
-                "pending_count" to pendingCount.toString(),
-            ),
-            statusOk = true,
         )
     }
 
@@ -134,18 +105,6 @@ object PushRuntimePendingPacketStore {
                 source = source
             )
         }
-        MagiskOtel.event(
-            name = "push.receive",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to "main",
-                "stage" to "pending_flush",
-                "reason" to source,
-                "pending_count" to sent.toString(),
-            ),
-            statusOk = true,
-        )
         return sent
     }
 
@@ -189,18 +148,6 @@ object PushRuntimePendingPacketStore {
                 source = source
             )
         }
-        MagiskOtel.event(
-            name = "push.register",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to "main",
-                "stage" to "pending_flush",
-                "reason" to source,
-                "pending_count" to sent.toString(),
-            ),
-            statusOk = true,
-        )
         return sent
     }
 
@@ -251,7 +198,6 @@ object PushRuntimePendingPacketStore {
         if (hasPendingWork && queued.size == 1) {
             attrs["target_package"] = queued.first().packageName
         }
-        MagiskOtel.event(name = "push.register", attributes = attrs, statusOk = hasPendingWork)
         return notified
     }
 

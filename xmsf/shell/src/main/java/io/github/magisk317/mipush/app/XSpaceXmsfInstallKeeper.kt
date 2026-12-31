@@ -19,7 +19,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 object XSpaceXmsfInstallKeeper {
     private const val XSPACE_USER_ID = 999
@@ -99,18 +98,6 @@ object XSpaceXmsfInstallKeeper {
                 }
                 logResult(appContext, source, result)
                 val failed = result.stage.name.contains("FAILED") || result.stage == Stage.ROOT_MISSING
-                MagiskOtel.event(
-                    name = "push.xspace",
-                    attributes = mapOf(
-                        "result" to if (failed) "error" else "ok",
-                        "duration_ms" to "0",
-                        "process" to "xmsf",
-                        "stage" to "repair",
-                        "reason" to result.stage.name.lowercase(),
-                        "source" to source,
-                    ),
-                    statusOk = !failed,
-                )
             } finally {
                 running.set(false)
             }

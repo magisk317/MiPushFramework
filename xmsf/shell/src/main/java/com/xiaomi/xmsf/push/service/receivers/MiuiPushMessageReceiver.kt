@@ -16,7 +16,6 @@ import io.github.magisk317.mipush.common.utils.logE
 import android.os.SystemClock
 import io.github.magisk317.xposed.logging.XLog
 import io.github.magisk317.xposed.logging.FixedWindowLogLimiter
-import io.github.magisk317.xposed.logging.MagiskOtel
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull

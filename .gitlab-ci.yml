@@ -266,17 +266,6 @@ android:build:
       - ci-dist/io.github.magisk317.mipush/**
       - ci-dist/com.xiaomi.xmsf/**
       - ci-dist/com.xiaomi.xmsf-vc105/**
-  # A job-level after_script replaces the one inherited from
-  # .magisk_android_base, so keep its OTEL export restated here.
-  after_script:
-    - |
-      set +e
-      if [ -x "${MAGISK_CI_TOOLKIT_DIR:-}/ci/otel_export.sh" ]; then
-        bash "$MAGISK_CI_TOOLKIT_DIR/ci/otel_export.sh" "ci.job"           "magisk.toolkit_ref=${MAGISK_CI_TOOLKIT_REF:-}"           "magisk.span_source=android_base_after_script"
-      else
-        echo "otel: helper missing, skip"
-      fi
-
 android:check:
   extends: .magisk_android_build
   tags:

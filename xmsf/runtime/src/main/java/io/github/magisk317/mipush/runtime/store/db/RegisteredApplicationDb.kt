@@ -10,7 +10,6 @@ import io.github.magisk317.mipush.runtime.store.kmp.RuntimeRegisteredApplication
 import io.github.magisk317.mipush.runtime.store.kmp.RuntimeRegisteredApplicationRow
 import io.github.magisk317.mipush.runtime.store.kmp.RuntimeRegisteredApplicationStore
 import io.github.magisk317.mipush.runtime.store.kmp.RuntimeUnregistrationResult
-import io.github.magisk317.xposed.logging.MagiskOtel
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.github.magisk317.mipush.runtime.store.kmp.RuntimePendingRegistrationRow
@@ -30,18 +29,6 @@ object RegisteredApplicationDb {
         val startedAt = System.nanoTime()
         logD("registerApplication() called for: $pkg")
         val outcome = runBlocking { repository().registerApplicationOutcome(pkg) }
-        MagiskOtel.event(
-            name = "push.register",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to (((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0L)).toString(),
-                "process" to "push",
-                "stage" to "app_db_register",
-                "reason" to if (outcome.created) "created" else "existing",
-                "target_package" to pkg,
-            ),
-            statusOk = true,
-        )
         return outcome.application
     }
 
@@ -151,18 +138,6 @@ object RegisteredApplicationDb {
         val startedAt = System.nanoTime()
         val result = runBlocking { repository(userId).markUnregistered(pkg) }
         val updated = result == RuntimeUnregistrationResult.Updated
-        MagiskOtel.event(
-            name = "push.register",
-            attributes = mapOf(
-                "result" to if (updated) "ok" else "skip",
-                "duration_ms" to (((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0L)).toString(),
-                "process" to "push",
-                "stage" to "app_db_unregister",
-                "reason" to result.telemetryReason,
-                "target_package" to pkg,
-            ),
-            statusOk = result != RuntimeUnregistrationResult.UpdateFailed,
-        )
         return updated
     }
 

@@ -4,7 +4,6 @@ import com.xiaomi.slim.Blob
 import com.xiaomi.smack.packet.Packet
 
 import io.github.magisk317.mipush.common.utils.logW
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 object PushPacketRuntime {
     @JvmStatic
@@ -86,18 +85,6 @@ object PushPacketRuntime {
         result: PushPacketPreparationResult,
     ): PushPacketPreparationResult {
         val ok = result.action == PushPacketRouteAction.Ready
-        MagiskOtel.event(
-            name = "push.receive",
-            attributes = mapOf(
-                "result" to if (ok) "ok" else "skip",
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to "packet_prepare",
-                "reason" to result.reason,
-                "target_package" to packageName,
-            ),
-            statusOk = true,
-        )
         return result
     }
 

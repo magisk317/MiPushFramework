@@ -22,7 +22,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -45,9 +44,6 @@ import io.github.magisk317.mipush.feature.navigation.TopLevelRoutePagerSynchroni
 import io.github.magisk317.mipush.feature.navigation.navigateDetail
 import io.github.magisk317.mipush.feature.navigation.navigateTopLevel
 import io.github.magisk317.mipush.manager.R
-import io.github.magisk317.mipush.manager.telemetry.PagePerformanceHandle
-import io.github.magisk317.mipush.manager.telemetry.TransitionInputKind
-import io.github.magisk317.mipush.manager.telemetry.TransitionPerformanceRecorder
 import io.github.magisk317.uikit.pager.rememberMainPagerState
 import io.github.magisk317.uikit.surface.AppIcon
 import io.github.magisk317.uikit.surface.DialogAction
@@ -129,13 +125,9 @@ fun MainScreen(
     // that guess let EffectD declare convergence before the real route arrived, which then kept
     // EffectE from ever publishing it. EffectD converges the flag on the first real route.
     var routePagerReconciled by remember { mutableStateOf(false) }
-    val performanceRecorder = remember { TransitionPerformanceRecorder() }
-    val performanceHandle = remember { arrayOfNulls<PagePerformanceHandle>(1) }
     val isTopLevelRoute = currentRoute in tabRoutes
     LaunchedEffect(pagerState.selectedPage, isTopLevelRoute) {
         if (!isTopLevelRoute) {
-            performanceHandle[0]?.cancel()
-            performanceHandle[0] = null
             return@LaunchedEffect
         }
         val targetPage = pagerState.selectedPage
@@ -144,17 +136,6 @@ fun MainScreen(
         if (pageActivationCoordinator.state.selectedPage != targetPage) {
             navLog.d { "EffectA: requestNavigation($targetPage, CLICK)" }
             pageActivationCoordinator.requestNavigation(targetPage, NavigationInputKind.CLICK)
-        }
-        performanceHandle[0]?.cancel()
-        val token = performanceRecorder.begin(
-            sourcePage = sourcePage,
-            targetPage = targetPage,
-            inputKind = TransitionInputKind.CLICK,
-            isCold = false,
-        )
-        performanceHandle[0] = PagePerformanceHandle(token, performanceRecorder).also { handle ->
-            handle.firstComposition()
-            withFrameNanos(handle::firstMeaningfulFrame)
         }
     }
     LaunchedEffect(pagerState.pagerState.currentPage) {
@@ -306,11 +287,6 @@ fun MainScreen(
                         "accepted=$settled " +
                         "coordSP=${pageActivationCoordinator.state.selectedPage} " +
                         "coordSettled=${pageActivationCoordinator.state.settledPage}"
-                }
-                performanceHandle[0]?.let { handle ->
-                    if (transition.settledPage == handle.token.targetPage) {
-                        handle.pagerSettled(transition.settledPage)
-                    }
                 }
             },
             // Four top-level pages now match the fully retained pager model: configurations are

@@ -40,16 +40,7 @@ import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface.HotReloadingParam
 import io.github.libxposed.api.XposedModuleInterface.ModuleLoadedParam
 import io.github.magisk317.mipush.common.BuildConfig
-import io.github.magisk317.mipush.common.ENABLE_ANALYTICS_KEY
-import io.github.magisk317.mipush.common.SUPPRESSED_OTEL_EVENT_NAMES
-import io.github.magisk317.mipush.common.SUPPRESSED_OTEL_RESULT_VALUES
-import io.github.magisk317.mipush.common.SUPPRESSED_RESULT_COUNTERS_ENABLED
-import io.github.magisk317.mipush.common.VERSION_NAME
-import io.github.magisk317.xposed.logging.AnonymousInstallationId
 import io.github.magisk317.xposed.logging.MagiskLogPolicy
-import io.github.magisk317.xposed.logging.MagiskOtel
-import io.github.magisk317.xposed.preferences.LibXposedPreferenceSources
-import io.github.magisk317.xposed.preferences.PreferenceRead
 
 class LibXposedEntry : BaseLibXposedEntry {
 
@@ -116,67 +107,8 @@ class LibXposedEntry : BaseLibXposedEntry {
                 SystemUiLocalLogSink.append(event)
             } else null,
         )
-        // Hook processes had no config at all, so every MagiskOtel.event in this module was a
-        // no-op. Configure before the first event below so hook.load / fake_device spans land.
-        configureHookTelemetry(module)
         // Pull sensitive-debug pref into LogSanitizerConfig for hook processes.
         IslandPreferences.startRefreshLoop()
-        MagiskOtel.event(
-            name = "hook.load",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to "hook",
-                "stage" to "module_runtime",
-                "reason" to "installed",
-                "source" to "mipush",
-            ),
-            statusOk = true,
-        )
-    }
-
-    /**
-     * Wires the hook process to the same backend as the app process.
-     *
-     * The analytics switch lives in DataStore, which is unreachable from a hooked process, so the
-     * app side mirrors the effective value into a plain SharedPreferences file (see
-     * `MagiskOtel.publishSwitch`) and this reads it back through libxposed remote preferences.
-     * When the remote source is unavailable the hook process stays silent unless this is a debug
-     * build: never start reporting just because a preference read failed.
-     */
-    private fun configureHookTelemetry(module: XposedModule) {
-        val source =
-            runCatching {
-                LibXposedPreferenceSources.remote(
-                    module,
-                    AnonymousInstallationId.DEFAULT_PREFERENCES_NAME,
-                )
-            }.getOrNull()
-        val userEnabled =
-            when (val read = source?.readBoolean(ENABLE_ANALYTICS_KEY, false)) {
-                is PreferenceRead.Hit -> read.value
-                else -> false
-            }
-        val installationId =
-            when (val read = source?.readString(AnonymousInstallationId.PREFERENCE_KEY, "")) {
-                is PreferenceRead.Hit -> read.value
-                else -> ""
-            }
-        MagiskOtel.configureIfAbsent(
-            MagiskOtel.Config(
-                enabled = BuildConfig.DEBUG || BuildConfig.IS_CI_BUILD || userEnabled,
-                serviceName = "mipushframework",
-                serviceVersion = VERSION_NAME,
-                serviceCommit = BuildConfig.GIT_COMMIT,
-                projectId = "83955143",
-                projectName = "MiPushFramework",
-                environment = if (BuildConfig.DEBUG) "debug" else if (BuildConfig.IS_CI_BUILD) "ci" else "release",
-                serviceInstanceId = installationId,
-                suppressedEventNames = SUPPRESSED_OTEL_EVENT_NAMES,
-                suppressedResultValues = SUPPRESSED_OTEL_RESULT_VALUES,
-                suppressedResultCounters = SUPPRESSED_RESULT_COUNTERS_ENABLED,
-            ),
-        )
     }
 
     override fun onHotReloading(param: HotReloadingParam): Boolean {
@@ -190,18 +122,6 @@ class LibXposedEntry : BaseLibXposedEntry {
 
     override fun onModuleLoaded(param: ModuleLoadedParam) {
         super.onModuleLoaded(param)
-        MagiskOtel.event(
-            name = "hook.load",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to if (param.isSystemServer) "system_server" else "hook",
-                "stage" to "module_loaded",
-                "reason" to "loaded",
-                "source" to param.processName.ifBlank { "unknown" },
-            ),
-            statusOk = true,
-        )
     }
 
     override fun postDispatch(loadParam: LoadParam) {

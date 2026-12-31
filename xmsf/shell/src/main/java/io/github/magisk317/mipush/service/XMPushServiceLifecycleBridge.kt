@@ -9,7 +9,6 @@ import io.github.magisk317.mipush.common.utils.logW
 import android.content.Intent
 import io.github.magisk317.mipush.network.NetworkPolicyCompat
 import com.xiaomi.push.service.XMPushServiceCore
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 /**
  * Runtime replacement for old AOP lifecycle callbacks around XMPushServiceCore.
@@ -110,7 +109,6 @@ object XMPushServiceLifecycleBridge {
         )
         if (reason != null) attrs["reason"] = reason
         if (errorClass != null) attrs["error_class"] = errorClass
-        MagiskOtel.event(name = "push.lifecycle", attributes = attrs, statusOk = statusOk)
     }
 
     @JvmStatic
@@ -120,49 +118,13 @@ object XMPushServiceLifecycleBridge {
     fun onConnectionStatusChanged(connectionStatus: ConnectionStatus) {
         val activeListener = registry.currentListener()
         if (activeListener == null) {
-            MagiskOtel.event(
-                name = "push.lifecycle",
-                attributes = mapOf(
-                    "result" to "skip",
-                    "duration_ms" to "0",
-                    "process" to "main",
-                    "stage" to "connection",
-                    "reason" to "no_listener",
-                    "network_available" to (connectionStatus.name != "disconnected").toString(),
-                ),
-                statusOk = true,
-            )
             return
         }
         runCatching { activeListener.connectionStatusChanged(connectionStatus) }
             .onSuccess {
-                MagiskOtel.event(
-                    name = "push.lifecycle",
-                    attributes = mapOf(
-                        "result" to "ok",
-                        "duration_ms" to "0",
-                        "process" to "main",
-                        "stage" to "connection",
-                        "reason" to connectionStatus.name,
-                        "network_available" to (connectionStatus.name != "disconnected").toString(),
-                    ),
-                    statusOk = true,
-                )
             }
             .onFailure {
                 logE("listener.connectionStatusChanged failed", it)
-                MagiskOtel.event(
-                    name = "push.lifecycle",
-                    attributes = mapOf(
-                        "result" to "error",
-                        "duration_ms" to "0",
-                        "process" to "main",
-                        "stage" to "connection",
-                        "reason" to "connection_listener_failed",
-                        "error_class" to it.javaClass.simpleName,
-                    ),
-                    statusOk = false,
-                )
             }
     }
 

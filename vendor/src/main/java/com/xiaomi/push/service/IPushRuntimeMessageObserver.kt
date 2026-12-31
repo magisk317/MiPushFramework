@@ -62,7 +62,7 @@ interface IPushRuntimeMessageObserver {
      * stock result code: "0" means handled; any other value is passed back to the server
      * verbatim as the stock-shaped callkit_msg_handle_error ack (m0.l -> b.b -> x0.h).
      * This tree has no hc/ package (no com.os.callservice integration), so the product
-     * side logs + otels and reports a stock-shaped failure code, exactly like stock's
+     * side logs and reports a stock-shaped failure code, exactly like stock's
      * listener-absent contract (u0.a returns non-"0" -> error ack).
      */
     fun handleCallKitMessage(packageName: String, container: XmPushActionContainer): String = "1"
@@ -82,7 +82,7 @@ interface IPushRuntimeMessageObserver {
     /**
      * Stock 7.5.29 XMPushService.handleIntent:1557-1564 routes com.xiaomi.mipush.CLEAR_HEADSUPNOTIFICATION
      * to y0.b (heads-up stack listener clear). The com.xiaomi.push.headsup module is not
-     * part of this port (same status as stock's null-listener path: product logs, otels
+     * part of this port (same status as stock's null-listener path: product logs
      * and drops).
      */
     fun onClearHeadsupNotificationRequested(packageName: String) {}
@@ -98,7 +98,7 @@ interface IPushRuntimeMessageObserver {
     /**
      * Stock 7.5.29 u0.F (package update, XMPushService.handleIntent:1486-1491): refresh the
      * provider.g cache only. No provider.g equivalent exists in this tree, so the product
-     * logs + otels the request.
+     * logs the request.
      */
     fun onPackageReplaced(packageName: String) {}
 
@@ -106,7 +106,7 @@ interface IPushRuntimeMessageObserver {
      * Stock 7.5.29 m0.g:482-493 decodes an inbound Command (u2.a) and routes
      * cmdName subscribe-/unsubscribe-lbs-push to u0.X/u0.Y (cc.r LBS subscription store)
      * plus the u0.L temp-store-when-app-absent path (cc.r.k pending-send replay). The cc LBS
-     * location stack is not ported: the product logs + otels and drops.
+     * location stack is not ported: the product logs and drops.
      */
     fun onLbsPushCommand(packageName: String?, appId: String?, cmdName: String) {}
 }

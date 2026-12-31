@@ -9,7 +9,6 @@ import io.github.magisk317.mipush.common.utils.logW
 import io.github.magisk317.mipush.data.PreferenceRepository
 import io.github.magisk317.mipush.platform.support.AppRootAccessFacade
 import io.github.magisk317.mipush.platform.support.BoundedShellResult
-import io.github.magisk317.xposed.logging.MagiskOtel
 import kotlinx.coroutines.delay
 import io.github.magisk317.mipush.common.logging.StableLogTag
 
@@ -109,18 +108,6 @@ class FrozenAppCoordinator(
     private fun currentUserId(): Int = Process.myUid() / PER_USER_RANGE
 
     private fun emitFreezeEvent(result: String, reason: String, targetPackage: String) {
-        MagiskOtel.event(
-            name = "push.freeze",
-            attributes = mapOf(
-                "result" to result,
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to "freeze_flow",
-                "reason" to reason,
-                "target_package" to targetPackage,
-            ),
-            statusOk = result != "error",
-        )
     }
 
     private companion object {

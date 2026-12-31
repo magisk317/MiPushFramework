@@ -39,12 +39,10 @@ class PreferenceRepositoryExportTest {
                 defaults["runtime_log_retention_days"],
             )
 
-            repository.setAnalyticsEnabled(false)
             repository.setRuntimeLogRetentionDays(9)
             repository.setXmppServer("example.test")
 
             val updated = repository.exportOwnedPreferences(PreferenceOwner.RUNTIME).associateBy { it.key }
-            assertEquals("false", updated.getValue("pref_enable_analytics").value)
             // Retention is capped (segment rotation multiplies the daily budget by the window),
             // so a request above the cap is stored and exported as the cap, not the request.
             assertEquals("5", updated.getValue("runtime_log_retention_days").value)

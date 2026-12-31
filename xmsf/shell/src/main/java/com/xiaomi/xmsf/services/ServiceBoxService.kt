@@ -4,7 +4,6 @@ import android.app.Service
 import android.os.IBinder
 import com.xiaomi.xmsf.stock.StockSurfaceSupport
 import io.github.magisk317.mipush.runtime.service.KeepAliveRuntimeAdapter
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 class ServiceBoxService : Service() {
     private val binder = object : ISubProcBridge.Stub() {
@@ -17,30 +16,10 @@ class ServiceBoxService : Service() {
     override fun onCreate() {
         super.onCreate()
         refreshOnlineConfig()
-        MagiskOtel.event(
-            name = "push.servicebox",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to "create",
-            ),
-            statusOk = true,
-        )
     }
 
     override fun onDestroy() {
         KeepAliveRuntimeAdapter.shutdown()
-        MagiskOtel.event(
-            name = "push.servicebox",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to "destroy",
-            ),
-            statusOk = true,
-        )
         super.onDestroy()
     }
 

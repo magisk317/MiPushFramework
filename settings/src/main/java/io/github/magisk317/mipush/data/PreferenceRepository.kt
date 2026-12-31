@@ -30,7 +30,6 @@ import io.github.magisk317.mipush.common.DUAL_APP_ENABLED_KEY
 import io.github.magisk317.mipush.common.AUTO_UPDATE_ON_START_KEY
 import io.github.magisk317.mipush.common.AUTO_UPDATE_WIFI_ONLY_KEY
 import io.github.magisk317.mipush.common.TRACK_CI_BUILDS_KEY
-import io.github.magisk317.mipush.common.ENABLE_ANALYTICS_KEY
 import io.github.magisk317.mipush.common.KEY_WIZARD_SEEN_VERSION
 import io.github.magisk317.mipush.common.ISLAND_PREF_TIMEOUT
 import io.github.magisk317.mipush.common.utils.Utils
@@ -96,7 +95,6 @@ class PreferenceRepository constructor(
     private val ACCESS_MODE = stringPreferencesKey("access_mode")
     private val XMPP_SERVER = stringPreferencesKey("xmpp_server")
     private val CONFIG_DIRECTORY = stringPreferencesKey("config_directory")
-    private val ENABLE_ANALYTICS = booleanPreferencesKey(ENABLE_ANALYTICS_KEY)
     private val AUTO_UPDATE_ON_START = booleanPreferencesKey(AUTO_UPDATE_ON_START_KEY)
     private val AUTO_UPDATE_WIFI_ONLY = booleanPreferencesKey(AUTO_UPDATE_WIFI_ONLY_KEY)
     private val TRACK_CI_BUILDS = booleanPreferencesKey(TRACK_CI_BUILDS_KEY)
@@ -154,7 +152,6 @@ class PreferenceRepository constructor(
     val accessMode: Flow<String> = dataStore.data.map { it[ACCESS_MODE] ?: "0" }
     val xmppServer: Flow<String?> = dataStore.data.map { it[XMPP_SERVER] }
     val configDirectory: Flow<String?> = dataStore.data.map { it[CONFIG_DIRECTORY] }
-    val isAnalyticsEnabled: Flow<Boolean> = dataStore.data.map { it[ENABLE_ANALYTICS] ?: true }
     val isShowAllEvents: Flow<Boolean> = dataStore.data.map { it[SHOW_ALL_EVENTS] ?: false }
     val isStartForeground: Flow<Boolean> = dataStore.data.map { it[START_FOREGROUND] ?: true }
     val startPushAsForegroundService: Flow<Boolean> = dataStore.data.map { it[START_PUSH_AS_FOREGROUND_SERVICE] ?: true }
@@ -258,7 +255,6 @@ class PreferenceRepository constructor(
         it[LAST_WELCOME_NOTIFIED_UPDATE_TIME] ?: 0L
     }
 
-    val analyticsEnabled: Flow<Boolean> = isAnalyticsEnabled
     val autoUpdateOnStart: Flow<Boolean> = dataStore.data.map { it[AUTO_UPDATE_ON_START] ?: true }
     val autoUpdateWifiOnly: Flow<Boolean> = dataStore.data.map { it[AUTO_UPDATE_WIFI_ONLY] ?: false }
 
@@ -279,10 +275,6 @@ class PreferenceRepository constructor(
     // Setters
     suspend fun setAccessMode(mode: String) {
         dataStore.edit { it[ACCESS_MODE] = mode }
-    }
-
-    suspend fun setAnalyticsEnabled(enabled: Boolean) {
-        dataStore.edit { it[ENABLE_ANALYTICS] = enabled }
     }
 
     suspend fun setAutoUpdateOnStart(enabled: Boolean) {

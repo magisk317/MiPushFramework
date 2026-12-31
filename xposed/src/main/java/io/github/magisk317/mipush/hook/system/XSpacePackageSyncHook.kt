@@ -15,7 +15,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 @SuppressLint("StaticFieldLeak")
 object XSpacePackageSyncHook {
@@ -96,16 +95,6 @@ object XSpacePackageSyncHook {
                 return@runCatching
             }
             XLog.i(TAG, "installed XSpace package sync receiver")
-            MagiskOtel.event(
-                name = "push.xspace",
-                attributes = mapOf(
-                    "result" to "ok",
-                    "duration_ms" to "0",
-                    "process" to "hook",
-                    "stage" to "install",
-                ),
-                statusOk = true,
-            )
         }.onFailure { throwable ->
             val currentGeneration = synchronized(installLock) {
                 if (installGeneration.get() != generation) {
@@ -272,7 +261,6 @@ object XSpacePackageSyncHook {
         if (reason != null) attrs["reason"] = reason
         if (!targetPackage.isNullOrBlank()) attrs["target_package"] = targetPackage
         if (!packageAction.isNullOrBlank()) attrs["package_action"] = packageAction
-        MagiskOtel.event(name = "push.xspace", attributes = attrs, statusOk = statusOk)
     }
 
     internal fun resolveUserId(intent: Intent): Int? {

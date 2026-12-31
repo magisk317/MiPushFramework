@@ -10,7 +10,6 @@ import io.github.magisk317.mipush.common.THIRD_PARTY_ICON_PACK_KEY
 import io.github.magisk317.mipush.common.COLOR_STATUS_BAR_ICON_KEY
 import io.github.magisk317.mipush.common.MONOCHROME_SHADE_ICON_KEY
 import io.github.magisk317.mipush.manager.preferences.RuntimePreferenceWriteOutcome
-import io.github.magisk317.mipush.common.ENABLE_ANALYTICS_KEY
 import io.github.magisk317.mipush.common.FREEZE_PREF_ENABLED
 import io.github.magisk317.mipush.common.ISLAND_PREF_ENABLE_FLOAT
 import io.github.magisk317.mipush.common.ISLAND_PREF_ENABLED
@@ -72,9 +71,6 @@ class SettingsViewModel constructor(
 
     val showAllEvents: StateFlow<Boolean> = preferenceRepository.showAllEvents
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
-
-    val analyticsEnabled: StateFlow<Boolean> = preferenceRepository.analyticsEnabled
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
     val autoUpdateOnStart: StateFlow<Boolean> = preferenceRepository.autoUpdateOnStart
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
@@ -191,9 +187,6 @@ class SettingsViewModel constructor(
             preferenceRepository.setConfigDirectory(uri)
         }
     }
-
-    fun setAnalyticsEnabled(enabled: Boolean, onResult: ((Boolean) -> Unit)? = null) =
-        updateRuntimeBoolean(ENABLE_ANALYTICS_KEY, enabled, onResult)
 
     fun setAutoUpdateOnStart(enabled: Boolean, onResult: ((Boolean) -> Unit)? = null) {
         viewModelScope.launch {

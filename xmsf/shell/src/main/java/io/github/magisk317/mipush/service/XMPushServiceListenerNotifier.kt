@@ -1,7 +1,6 @@
 package io.github.magisk317.mipush.service
 
 import android.content.Intent
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 open class XMPushServiceListenerNotifier : XMPushServiceListener {
     private val listeners = ArrayList<XMPushServiceListener>()
@@ -47,17 +46,5 @@ open class XMPushServiceListenerNotifier : XMPushServiceListener {
     }
 
     private fun emit(stage: String, reason: String, listenerCount: Int) {
-        MagiskOtel.event(
-            name = "push.lifecycle",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to "main",
-                "stage" to stage,
-                "reason" to reason,
-                "pending_count" to listenerCount.toString(),
-            ),
-            statusOk = true,
-        )
     }
 }

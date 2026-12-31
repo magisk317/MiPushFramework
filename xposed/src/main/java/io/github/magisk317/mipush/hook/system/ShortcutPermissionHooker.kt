@@ -9,7 +9,6 @@ import io.github.magisk317.xposed.currentApplication
 import io.github.magisk317.xposed.findMethodExact
 import io.github.magisk317.xposed.logging.XLog
 import io.github.magisk317.xposed.hook
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 object ShortcutPermissionHooker {
     private const val NANOS_PER_MILLI = 1_000_000L
@@ -72,18 +71,6 @@ object ShortcutPermissionHooker {
         //    int getMaxShortcutCountPerActivity(String packageName, int userId);
         findMethodExact(classShortcutService, "getMaxShortcutCountPerActivity", String::class.java, Int::class.java)
             .hook(hookPermission(0))
-
-        MagiskOtel.event(
-            name = "hook.load",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to (((System.nanoTime() - startedAt) / NANOS_PER_MILLI).coerceAtLeast(0L)).toString(),
-                "process" to "hook",
-                "stage" to "shortcut_permission",
-                "reason" to "hooked",
-            ),
-            statusOk = true,
-        )
 
         // verifyCaller 已被移除：该方法会在 securitymanager 进程未初始化时被触发，
         // 导致 b0.a<clinit> 里 Context 为 null，引发 NoClassDefFoundError，

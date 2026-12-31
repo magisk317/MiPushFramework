@@ -2,8 +2,8 @@ package com.xiaomi.push.service
 
 /**
  * Diagnostics-domain slice of [IPushRuntimeObserver]: the foundation layer reports structured
- * events here and the product layer decides where they go (MagiskOtel, JSONL sink, suppression
- * rules). Vendor keeps no product-layer import, so stock logging (MyLog) stays untouched for
+ * events here and the product layer decides where they go (JSONL sink, suppression rules, or
+ * nothing). Vendor keeps no product-layer import, so stock logging (MyLog) stays untouched for
  * logcat parity while the event stream stays queryable on the product side.
  */
 interface IPushRuntimeDiagnosticsObserver {

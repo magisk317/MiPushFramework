@@ -11,7 +11,6 @@ import com.xiaomi.xmpush.thrift.XmPushActionNotification
 import org.apache.thrift.TBase
 import io.github.magisk317.mipush.notification.policy.CustomConfiguration
 import io.github.magisk317.mipush.common.utils.Utils
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 /**
  * XM 推送工具类
@@ -157,21 +156,6 @@ object XMPushUtils {
                 is DispatchResult.ServiceBlocked -> "service_blocked"
                 DispatchResult.Failed -> "failed"
             }
-            MagiskOtel.event(
-                name = "push.dispatch",
-                attributes = mapOf(
-                    "result" to if (result.dispatched) "ok" else "error",
-                    "duration_ms" to (((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0L)).toString(),
-                    "process" to "xmsf",
-                    "stage" to "app_dispatch",
-                    "reason" to reason,
-                    "target_package" to packageName.ifBlank { "unknown" },
-                    "payload_size" to payload.size.toString(),
-                    "source" to if (fromNotification) "notification" else "payload",
-                    "notified" to notified.toString(),
-                ),
-                statusOk = result.dispatched,
-            )
             return result
         }
 
@@ -282,25 +266,6 @@ object XMPushUtils {
         notified = false,
         includeStoppedPackages = true,
     ).also { result ->
-        MagiskOtel.event(
-            name = "push.dispatch",
-            attributes = mapOf(
-                "result" to if (result.dispatched) "ok" else "error",
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to "force_register_dispatch",
-                "reason" to when (result) {
-                    is DispatchResult.ServiceStarted -> "service_started"
-                    is DispatchResult.BroadcastSent ->
-                        if (result.explicit) "broadcast_explicit" else "broadcast_generic"
-                    is DispatchResult.ServiceBlocked -> "service_blocked"
-                    DispatchResult.Failed -> "failed"
-                },
-                "target_package" to packageName.ifBlank { "unknown" },
-                "payload_size" to payload.size.toString(),
-            ),
-            statusOk = result.dispatched,
-        )
     }.dispatched
 
     fun genericBroadcastResult(

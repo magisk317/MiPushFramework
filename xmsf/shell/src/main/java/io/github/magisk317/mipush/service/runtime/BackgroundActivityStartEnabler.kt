@@ -14,7 +14,6 @@ import androidx.annotation.RequiresApi
 import io.github.magisk317.xposed.logging.XLog
 import com.xiaomi.xmsf.R
 import io.github.magisk317.mipush.service.ForegroundHelper.Companion.CHANNEL_STATUS
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 @RequiresApi(29)
 object BackgroundActivityStartEnabler {
@@ -24,7 +23,6 @@ object BackgroundActivityStartEnabler {
     private const val TAG = "MPF.BAFE"
     private const val CAPTURE_DELAY_MS = 500L
     private const val INITIAL_CAPTURE_RETRIES = 5
-
 
     internal data class NotificationCaptureCandidate(
         val id: Int,
@@ -102,17 +100,6 @@ object BackgroundActivityStartEnabler {
         reason: String,
         statusOk: Boolean = true,
     ) {
-        MagiskOtel.event(
-            name = "push.lifecycle",
-            attributes = mapOf(
-                "result" to result,
-                "duration_ms" to "0",
-                "process" to "app",
-                "stage" to "bg_activity_start_enabler",
-                "reason" to reason,
-            ),
-            statusOk = statusOk,
-        )
     }
 
     private fun notifyPushStatusInitializing(

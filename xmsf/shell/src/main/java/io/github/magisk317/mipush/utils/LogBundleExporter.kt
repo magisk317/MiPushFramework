@@ -27,7 +27,6 @@ import io.github.magisk317.mipush.runtime.store.db.RegisteredApplicationDb
 import io.github.magisk317.mipush.platform.support.AppRootAccessFacade
 import io.github.magisk317.mipush.platform.support.BoundedShellResult
 import io.github.magisk317.mipush.platform.support.BoundedShellRunner
-import io.github.magisk317.xposed.logging.MagiskOtel
 import io.github.magisk317.xposed.diagnostics.DiagnosticArchive
 import io.github.magisk317.xposed.diagnostics.DiagnosticBundleIdentity
 import io.github.magisk317.xposed.diagnostics.DiagnosticBundleNames
@@ -64,7 +63,6 @@ object LogBundleExporter {
         val success: Boolean,
         val details: String,
     )
-
 
     /**
      * Root command access is owned by [LogBundleSystemDiagnostics]; the shell and tests keep
@@ -122,18 +120,6 @@ object LogBundleExporter {
                 "totalTookMs=${SystemClock.elapsedRealtime() - exportStarted}",
         )
         val durationMs = (SystemClock.elapsedRealtime() - exportStarted).coerceAtLeast(0L)
-        MagiskOtel.event(
-            name = "app.monitor",
-            attributes = mapOf(
-                "result" to if (result.file != null) "ok" else "error",
-                "duration_ms" to durationMs.toString(),
-                "process" to "main",
-                "stage" to "log_bundle_export",
-                "reason" to if (result.file != null) "exported" else "export_failed",
-                "found_count" to if (result.details.isBlank()) "0" else result.details.count { it == ';' }.plus(1).toString(),
-            ),
-            statusOk = result.file != null,
-        )
         ExportResult(result.file, result.details)
     }
 
@@ -242,18 +228,6 @@ object LogBundleExporter {
             ) + getLegacyPrivateExportDirs(context).map { dir -> "legacy_export:${dir.name}" to dir },
             deletePath = ::deleteRecursivelyWithSuFallback,
             onWarning = { logW(it) },
-        )
-        MagiskOtel.event(
-            name = "app.monitor",
-            attributes = mapOf(
-                "result" to if (result.success) "ok" else "error",
-                "duration_ms" to "0",
-                "process" to "main",
-                "stage" to "log_bundle_clear",
-                "reason" to if (result.success) "cleared" else "clear_failed",
-                "found_count" to if (result.details.isBlank()) "0" else result.details.count { it == ';' }.plus(1).toString(),
-            ),
-            statusOk = result.success,
         )
         ClearResult(result.success, result.details)
     }
@@ -644,7 +618,6 @@ object LogBundleExporter {
         }
     }
 
-
     private fun copyDirectory(source: File, target: File, includeFile: (File) -> Boolean = { true }) {
         DiagnosticArchive.copyDirectory(source, target, includeFile, onWarning = { logW(it) })
     }
@@ -659,7 +632,6 @@ object LogBundleExporter {
         return "runtime log files: ${files.size}, bytes=$totalBytes"
     }
 
-
     private fun deleteRecursivelyWithSuFallback(target: File): Boolean =
         DiagnosticShell.deleteRecursivelyWithSuFallback(
             target = target,
@@ -669,7 +641,6 @@ object LogBundleExporter {
             },
             onWarning = { logW(it) },
         )
-
 
     private fun copyLsposedLogs(
         stagingDir: File,

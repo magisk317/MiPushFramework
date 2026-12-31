@@ -1,6 +1,5 @@
 package io.github.magisk317.mipush.notification
 
-import io.github.magisk317.xposed.logging.MagiskOtel
 import io.github.magisk317.mipush.common.BuildConfig
 import io.github.magisk317.mipush.common.utils.logD
 import io.github.magisk317.mipush.common.utils.logE
@@ -393,23 +392,7 @@ object NotificationManagerEx {
         packageName: String,
         statusOk: Boolean = true,
     ) {
-        MagiskOtel.event(
-            name = "push.dispatch",
-            attributes = mapOf(
-                "result" to result,
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to "notify_publish",
-                "reason" to reason,
-                "target_package" to packageName,
-                "commit" to BuildConfig.GIT_COMMIT,
-                "manager_hooked" to isHooked.toString(),
-                "identity_hooked" to NotificationIdentityBridge.isHooked.toString(),
-            ),
-            statusOk = statusOk,
-        )
     }
-
 
     /**
      * Android 16+ Live Updates (ProgressStyle / promoted ongoing) can require

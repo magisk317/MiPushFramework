@@ -12,7 +12,6 @@ import com.xiaomi.push.service.PushClientsManager
 import com.xiaomi.push.service.PushClientsManager.ClientLoginInfo
 import com.xiaomi.push.service.PushClientsManager.ClientStatus
 import com.xiaomi.smack.Connection
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 object PushRuntimeChannelTracker {
     private data class LiveSnapshot(
@@ -41,17 +40,6 @@ object PushRuntimeChannelTracker {
                 false
             }
         }
-        MagiskOtel.event(
-            name = "push.lifecycle",
-            attributes = mapOf(
-                "result" to if (alreadyAttached) "skip" else "ok",
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to "channel_tracker",
-                "reason" to if (alreadyAttached) "already_attached" else "attached",
-            ),
-            statusOk = true,
-        )
         if (!alreadyAttached) {
             syncNow("PushRuntimeChannelTracker.attach")
             logD("channel tracker attached pkg=${context.packageName}")
@@ -83,35 +71,9 @@ object PushRuntimeChannelTracker {
                 source = source,
                 nowMs = nowMs
             )
-            MagiskOtel.event(
-                name = "push.lifecycle",
-                attributes = mapOf(
-                    "result" to "ok",
-                    "duration_ms" to (((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0L)).toString(),
-                    "process" to "xmsf",
-                    "stage" to "channel_sync",
-                    "reason" to liveSnapshot.connectionState.name.lowercase(),
-                    "source" to source,
-                    "found_count" to liveSnapshot.records.size.toString(),
-                ),
-                statusOk = true,
-            )
             true
         }.getOrElse {
             logE("syncNow failed source=$source", it)
-            MagiskOtel.event(
-                name = "push.lifecycle",
-                attributes = mapOf(
-                    "result" to "error",
-                    "duration_ms" to (((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0L)).toString(),
-                    "process" to "xmsf",
-                    "stage" to "channel_sync",
-                    "reason" to "sync_failed",
-                    "source" to source,
-                    "error_class" to it.javaClass.simpleName,
-                ),
-                statusOk = false,
-            )
             false
         }
     }
@@ -164,19 +126,6 @@ object PushRuntimeChannelTracker {
             2 -> PushConnectionState.Disconnected
             else -> PushConnectionState.Idle
         }
-        MagiskOtel.event(
-            name = "push.network",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to "connection_state",
-                "reason" to state.name.lowercase(),
-                "source" to source,
-                "change_count" to reason.toString(),
-            ),
-            statusOk = true,
-        )
         PushRuntime.observeConnectionState(
             state = state,
             source = source,

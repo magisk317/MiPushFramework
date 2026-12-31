@@ -53,7 +53,6 @@ import io.github.magisk317.mipush.manager.runtime.read.ManagerPreferenceRuntimeR
 import io.github.magisk317.mipush.manager.api.ManagerWriteRequestDto
 import io.github.magisk317.mipush.manager.api.ManagerWriteResultDto
 import io.github.magisk317.mipush.manager.runtime.write.ManagerWriteRuntimeExecutor
-import io.github.magisk317.xposed.logging.MagiskOtel
 import io.github.magisk317.xposed.logging.XLog
 import io.github.magisk317.mipush.manager.runtime.read.ManagerNotificationChannelReadPage
 import io.github.magisk317.mipush.manager.runtime.read.ManagerNotificationChannelReadQuery
@@ -130,18 +129,6 @@ class ManagerRuntimeService : Service() {
                             "commit=${handshake.runtimeCommit} " +
                             "caps=${handshake.supportedCapabilities.size} " +
                             "tookMs=$durationMs",
-                    )
-                    MagiskOtel.event(
-                        name = "push.manager",
-                        attributes = mapOf(
-                            "result" to if (compatibility.isCompatible) "ok" else "skip",
-                            "duration_ms" to durationMs.toString(),
-                            "process" to "xmsf",
-                            "stage" to "handshake",
-                            "reason" to (handshake.compatibilityReason?.ifBlank { "handshake" } ?: "handshake"),
-                            "found_count" to handshake.supportedCapabilities.size.toString(),
-                        ),
-                        statusOk = true,
                     )
                 }
             }
@@ -275,17 +262,6 @@ class ManagerRuntimeService : Service() {
             return withRuntimeIdentity {
                 logExportReader.export().also { result ->
                     ManagerProtocol.validateLogExportResult(result)?.let(::invalidArgument)
-                    MagiskOtel.event(
-                        name = "app.monitor",
-                        attributes = mapOf(
-                            "result" to "ok",
-                            "duration_ms" to "0",
-                            "process" to "xmsf",
-                            "stage" to "log_bundle_export",
-                            "reason" to "manager_export",
-                        ),
-                        statusOk = true,
-                    )
                 }
             }
         }
@@ -346,18 +322,6 @@ class ManagerRuntimeService : Service() {
         val bound = binder.takeIf {
             intent?.action == ManagerProtocol.SERVICE_ACTION && intent.component == expectedComponent
         }
-        MagiskOtel.event(
-            name = "push.manager",
-            attributes = mapOf(
-                "result" to if (bound != null) "ok" else "skip",
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to "service_bind",
-                "reason" to if (bound != null) "bound" else "rejected",
-                "action" to (intent?.action ?: "null"),
-            ),
-            statusOk = true,
-        )
         return bound
     }
 
@@ -555,7 +519,6 @@ private fun ManagerApplicationReadDiagnostics.toWireDto(): ManagerApplicationDia
         inferenceReason = inferenceReason,
         userId = userId,
     )
-
 
 private fun ManagerEventQueryDto.toReadQuery(): ManagerEventReadQuery =
     ManagerEventReadQuery(

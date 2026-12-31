@@ -38,22 +38,6 @@ class RuntimePreferenceWriteContractTest {
     }
 
     @Test
-    fun `analytics is runtime owned and reconfigures the runtime process`() {
-        val executor = readSource(
-            "io/github/magisk317/mipush/manager/runtime/write/ManagerWriteRuntimeExecutor.kt",
-        )
-        val app = readSource("io/github/magisk317/mipush/app/MiPushFrameworkApp.kt")
-
-        val support = readSource(
-            "io/github/magisk317/mipush/manager/runtime/write/ManagerRuntimePreferenceCommandSupport.kt",
-        )
-        assertTrue(executor.contains("ManagerRuntimePreferenceCommandSupport.setRuntimeBoolean("))
-        assertTrue(support.contains("ENABLE_ANALYTICS_KEY -> preferenceRepository.setAnalyticsEnabled(enabled)"))
-        assertTrue(support.contains("ENABLE_ANALYTICS_KEY,"))
-        assertTrue(app.contains("preferenceRepository.isAnalyticsEnabled.collect(::configureAnalytics)"))
-    }
-
-    @Test
     fun `foreground preference applies enabled and disabled runtime state`() {
         val executor = readSource(
             "io/github/magisk317/mipush/manager/runtime/write/ManagerWriteRuntimeExecutor.kt",

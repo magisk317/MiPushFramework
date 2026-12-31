@@ -4,10 +4,11 @@
 # reference; scanner trims leading whitespace and keeps comment/string lines in scope)
 # Every entry MUST have: stock source, impact, verification status.
 # See docs/architecture/vendor_boundary_audit.md for full details.
-# === Category 1: MagiskOtel Structured Telemetry (0 entries - migrated 2026-12-09) ===
-# Migrated to the product layer through IPushRuntimeDiagnosticsObserver: vendor no longer
-# imports MagiskOtel, MiPushRuntimeObserverBridge forwards the events instead. 10 imports
-# and 32 call sites rewired; baseline shrank 117 -> 107 with zero net additions.
+# === Category 1: Structured OTel Telemetry (0 entries - removed 2026-12-31) ===
+# The product layer stopped consuming IPushRuntimeDiagnosticsObserver events when anonymous
+# telemetry was ripped out (the interface default no-op owns the path now); vendor never
+# imported the reporting library after the 2026-12-09 migration; the old rewire shrank the
+# baseline 117 -> 107 with zero net additions.
 # Stock source was com.xiaomi.channel.commonutils.logger.MyLog.
 # === Category 2: LoggerExtensions Structured Logging (40 entries - kept by decision) ===
 # Source: stock MyLog

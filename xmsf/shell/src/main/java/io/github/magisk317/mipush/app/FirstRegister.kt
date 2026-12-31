@@ -12,7 +12,6 @@ import io.github.magisk317.mipush.runtime.PushRuntime
 import io.github.magisk317.mipush.control.PushControllerUtils
 import io.github.magisk317.mipush.control.PushControllerUtils.pushRegistered
 import java.util.Objects
-import io.github.magisk317.xposed.logging.MagiskOtel
 import io.github.magisk317.mipush.common.logging.StableLogTag
 
 @StableLogTag
@@ -42,32 +41,10 @@ class FirstRegister(
                 androidUserId = androidUserIdProvider(),
             )
             logI("register successed")
-            MagiskOtel.event(
-                name = "push.register",
-                attributes = mapOf(
-                    "result" to "ok",
-                    "duration_ms" to "0",
-                    "process" to "main",
-                    "stage" to "first",
-                    "reason" to "reg_id_present",
-                ),
-                statusOk = true,
-            )
             return
         }
         if (!frameworkSelfRegistrationEnabled(context)) {
             logI("framework self-registration disabled; skip initial registration")
-            MagiskOtel.event(
-                name = "push.register",
-                attributes = mapOf(
-                    "result" to "skip",
-                    "duration_ms" to "0",
-                    "process" to "main",
-                    "stage" to "first",
-                    "reason" to "framework_self_registration_disabled",
-                ),
-                statusOk = true,
-            )
             return
         }
         if (!requestRegistration("FirstRegister.run", "initial_register")) {
@@ -75,48 +52,13 @@ class FirstRegister(
         }
         if (isRegistered(context)) {
             logI("register successed")
-            MagiskOtel.event(
-                name = "push.register",
-                attributes = mapOf(
-                    "result" to "ok",
-                    "duration_ms" to "0",
-                    "process" to "main",
-                    "stage" to "first",
-                    "reason" to "registered",
-                ),
-                statusOk = true,
-            )
         } else {
             scheduleRetry(context, 0)
-            MagiskOtel.event(
-                name = "push.register",
-                attributes = mapOf(
-                    "result" to "ok",
-                    "duration_ms" to "0",
-                    "process" to "main",
-                    "stage" to "first",
-                    "reason" to "schedule_retry",
-                    "retry_index" to "0",
-                ),
-                statusOk = true,
-            )
         }
         try {
             Thread.sleep(100L)
         } catch (e: InterruptedException) {
             logE("register push interrupted error", e)
-            MagiskOtel.event(
-                name = "push.register",
-                attributes = mapOf(
-                    "result" to "error",
-                    "duration_ms" to "0",
-                    "process" to "main",
-                    "stage" to "first",
-                    "reason" to "interrupted",
-                    "error_class" to e.javaClass.simpleName,
-                ),
-                statusOk = false,
-            )
         }
     }
 }

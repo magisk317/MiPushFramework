@@ -23,7 +23,6 @@ import io.github.magisk317.xposed.findClass
 import io.github.magisk317.xposed.getOrNull
 import io.github.magisk317.xposed.hookMethod
 import io.github.magisk317.xposed.set
-import io.github.magisk317.xposed.logging.MagiskOtel
 import java.lang.reflect.InvocationTargetException
 
 object HookPushNC {
@@ -106,19 +105,6 @@ object HookPushNC {
                 route = LogRoute.XMSF_HOOK.id,
                 message = "NotificationManagerEx hook api mismatch: expected=$ExpectedHookApiVersion actual=$managerHookApiVersion",
                 null
-            )
-            MagiskOtel.event(
-                name = "notify.intercept",
-                attributes = mapOf(
-                    "result" to "error",
-                    "duration_ms" to "0",
-                    "process" to "hook",
-                    "stage" to "hook_install",
-                    "reason" to "api_mismatch",
-                    "hook_layer" to "xmsf_notification_manager",
-                    "commit" to BuildConfig.GIT_COMMIT,
-                ),
-                statusOk = false,
             )
             return
         }
@@ -377,19 +363,6 @@ object HookPushNC {
                 "systemReady=${HookSystemService.isSystemHookReady} " +
                 "identityHooked=${identityBridgeClass?.getOrNull<Boolean>("isHooked") == true} " +
                 "managerHooked=${classNotificationManager.getOrNull<Boolean>("isHooked") == true}",
-        )
-        MagiskOtel.event(
-            name = "notify.intercept",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to "hook",
-                "stage" to "hook_install",
-                "reason" to "installed",
-                "hook_layer" to "xmsf_notification_takeover",
-                "commit" to BuildConfig.GIT_COMMIT,
-            ),
-            statusOk = true,
         )
     }
 

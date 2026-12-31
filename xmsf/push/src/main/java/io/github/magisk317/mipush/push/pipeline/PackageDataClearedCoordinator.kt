@@ -16,7 +16,6 @@ import io.github.magisk317.mipush.runtime.PushRuntimePendingPacketStore
 import io.github.magisk317.mipush.runtime.PushRuntimeRegistrationTaskStore
 import io.github.magisk317.mipush.runtime.store.db.RegisteredApplicationDb
 import io.github.magisk317.mipush.push.bridge.PushShellBridgeHolder
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 fun interface AppDataClearedPacketDispatcher {
     fun dispatch(packageName: String, payload: ByteArray): Boolean
@@ -104,24 +103,6 @@ object PackageDataClearedCoordinator {
                 }
                 .getOrDefault(false)
         } ?: false
-
-        MagiskOtel.event(
-            name = "push.package",
-            attributes = mapOf(
-                "result" to if (cleanupFailureCount == 0) "ok" else "partial",
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to "data_clear",
-                "target_package" to packageName,
-                "reason" to when {
-                    appId == null -> "local_cleanup_no_confirmed_app_id"
-                    packetAccepted -> "app_data_cleared_accepted"
-                    else -> "app_data_cleared_not_accepted"
-                },
-                "cleanup_failures" to cleanupFailureCount.toString(),
-            ),
-            statusOk = cleanupFailureCount == 0 && (appId == null || packetAccepted),
-        )
 
         return PackageDataClearedResult(
             appIdPresent = appId != null,

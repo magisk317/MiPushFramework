@@ -14,7 +14,6 @@
 | KeepAlive settings (KEEPALIVE_PREF_*) | `PreferenceRepository` | xmsf + manager | current | Flow exposure | setters in PreferenceRepository | N/A | app data clear | No |
 | Debug mode | `PreferenceRepository` | xmsf | current | `isDebugMode` Flow | `setDebugMode()` | N/A | app data clear | No |
 | Log sanitization | `PreferenceRepository` | xmsf | current | `isLogSanitizationEnabled` Flow | `setLogSanitizationEnabled()` | N/A | app data clear | No |
-| Analytics | `PreferenceRepository` | xmsf | current | `isAnalyticsEnabled` Flow | `setAnalyticsEnabled()` | N/A | app data clear | No |
 | Config directory (SAF) | `PreferenceRepository` | manager | current | `configDirectory` Flow | setters | N/A | app data clear | No |
 | Config sync state | `ConfigSyncRepository` | xmsf | current | DataStore | DataStore edit | N/A | app data clear | No |
 | Application list cache | `ApplicationListCacheStore` | manager | current | DataStore | DataStore edit | N/A | app data clear | No |

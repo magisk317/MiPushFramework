@@ -796,8 +796,6 @@
 
 
 
-    <string name="settings_enable_analytics">统计数据</string>
-    <string name="settings_enable_analytics_summary">允许开发者匿名分析通道使用情况、成功率、崩溃等技术细节</string>
     <string name="dialog_acknowledge">我知道了</string>
     <string name="legacy_module_dialog_title">检测到不兼容的 MiPush 模块</string>
     <string name="legacy_module_dialog_message">检测到不兼容的模块：%1$s，请卸载后重新打开管理器。</string>

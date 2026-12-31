@@ -24,7 +24,6 @@ import io.github.magisk317.mipush.control.PushControllerUtils
 import io.github.magisk317.mipush.freeze.FrozenAppCoordinator
 import io.github.magisk317.mipush.app.di.AppDependencies
 import io.github.magisk317.mipush.data.PreferenceRepository
-import io.github.magisk317.xposed.logging.MagiskOtel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -429,7 +428,6 @@ object PushRuntimeExecutionBridge : PushRuntimeExecutionHost {
             "reason" to reason,
         )
         attrs.putAll(extra)
-        MagiskOtel.event(name = name, attributes = attrs, statusOk = statusOk)
     }
 
     private fun getProcessor(context: Context): AppPushMessageProcessor {

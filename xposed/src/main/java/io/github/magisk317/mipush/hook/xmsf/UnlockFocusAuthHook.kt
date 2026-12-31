@@ -9,7 +9,6 @@ import io.github.magisk317.xposed.callMethod
 import io.github.magisk317.xposed.findClass
 import io.github.magisk317.xposed.hook
 import io.github.magisk317.xposed.setHookIntField
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 class UnlockFocusAuthHook : BaseHook() {
     override fun onLoadPackage(param: LoadParam) {
@@ -89,7 +88,6 @@ class UnlockFocusAuthHook : BaseHook() {
         if (errorClass != null) {
             attrs["error_class"] = errorClass
         }
-        MagiskOtel.event(name = "hook.load", attributes = attrs, statusOk = statusOk)
     }
 
     private fun elapsedMs(startedAt: Long): Long {

@@ -12,7 +12,6 @@ import androidx.core.content.ContextCompat
 import io.github.magisk317.mipush.platform.support.Global
 import io.github.magisk317.mipush.runtime.PushRuntimeComponents
 import kotlinx.coroutines.launch
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 object PushServiceStarter {
 
@@ -107,7 +106,6 @@ object PushServiceStarter {
         if (!errorClass.isNullOrBlank()) {
             attrs["error_class"] = errorClass
         }
-        MagiskOtel.event(name = "push.service", attributes = attrs, statusOk = statusOk)
     }
 
     private fun isXMPushServiceTarget(intent: Intent): Boolean {

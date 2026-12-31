@@ -1,6 +1,5 @@
 package io.github.magisk317.mipush.runtime.android
 
-import io.github.magisk317.xposed.logging.MagiskOtel
 import io.github.magisk317.mipush.common.utils.Utils
 import io.github.magisk317.mipush.common.utils.logD
 import io.github.magisk317.mipush.common.utils.logE
@@ -211,35 +210,9 @@ fun AndroidPushRuntime.forceTriggerRegistration(
     Utils.requireValidUserId(androidUserId)
     if (!registrationCoordinator.clearReplayDedupeForForce(packageName, androidUserId)) {
         logD("skip reentrant application registration package=$packageName source=$source reason=$reason")
-        MagiskOtel.event(
-            name = "push.register",
-            attributes = mapOf(
-                "result" to "skip",
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to "runtime_force",
-                "reason" to "reentrant",
-                "target_package" to packageName,
-                "source" to source,
-            ),
-            statusOk = true,
-        )
         return false
     }
     val triggered = requestApplicationRegistration(packageName, source, reason, androidUserId)
-    MagiskOtel.event(
-        name = "push.register",
-        attributes = mapOf(
-            "result" to if (triggered) "ok" else "skip",
-            "duration_ms" to "0",
-            "process" to "xmsf",
-            "stage" to "runtime_force",
-            "reason" to (reason ?: "force"),
-            "target_package" to packageName,
-            "source" to source,
-        ),
-        statusOk = true,
-    )
     return triggered
 }
 

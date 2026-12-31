@@ -7,7 +7,6 @@ import io.github.magisk317.mipush.hook.fakedevice.compat.HookPipelineId
 import io.github.magisk317.mipush.hook.fakedevice.compat.ModuleCompatRegistry
 import io.github.magisk317.mipush.hook.fakedevice.compat.ModuleProcessPolicy
 import io.github.magisk317.xposed.logging.XLog
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 object FakeDevice {
     private const val TAG = "FakeDevice"
@@ -46,7 +45,6 @@ object FakeDevice {
             )
             if (packageName.isNotBlank()) attrs["target_package"] = packageName
             if (pipelineCount != null) attrs["found_count"] = pipelineCount.toString()
-            MagiskOtel.event(name = "hook.load", attributes = attrs, statusOk = statusOk)
         }
         XLog.d(TAG, "fake() called with: packageName = $packageName, processName = $processName")
         if (packageName == "com.google.android.webview") {

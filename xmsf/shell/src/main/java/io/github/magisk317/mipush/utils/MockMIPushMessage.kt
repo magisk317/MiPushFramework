@@ -2,7 +2,6 @@ package io.github.magisk317.mipush.utils
 
 import io.github.magisk317.mipush.common.utils.logD
 import io.github.magisk317.mipush.common.utils.logE
-import io.github.magisk317.xposed.logging.MagiskOtel
 import io.github.magisk317.mipush.common.utils.logI
 import io.github.magisk317.mipush.common.utils.logV
 import io.github.magisk317.mipush.common.utils.logW
@@ -199,17 +198,6 @@ object MockMIPushMessage {
 
     private fun emitMockReplay(result: String, statusOk: Boolean, reason: String, startedAt: Long) {
         val durationMs = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0L)
-        MagiskOtel.event(
-            name = "push.dispatch",
-            attributes = mapOf(
-                "result" to result,
-                "duration_ms" to durationMs.toString(),
-                "process" to "main",
-                "stage" to "mock_replay",
-                "reason" to reason,
-            ),
-            statusOk = statusOk,
-        )
     }
 
     private fun emitMockReplayOutcome(outcome: MockReplayOutcome, startedAt: Long) {

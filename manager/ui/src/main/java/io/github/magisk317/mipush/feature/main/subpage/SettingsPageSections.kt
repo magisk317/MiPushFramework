@@ -406,7 +406,6 @@ internal val allowsLogExport: Boolean
 internal fun DiagnosticsBlock(viewModel: SettingsViewModel, snackbarHostState: AppSnackbarHostState) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val analyticsEnabled by viewModel.analyticsEnabled.collectAsStateWithLifecycle()
     val autoUpdateOnStart by viewModel.autoUpdateOnStart.collectAsStateWithLifecycle()
     val autoUpdateWifiOnly by viewModel.autoUpdateWifiOnly.collectAsStateWithLifecycle()
     val trackCiBuilds by viewModel.trackCiBuilds.collectAsStateWithLifecycle()
@@ -475,7 +474,6 @@ internal fun DiagnosticsBlock(viewModel: SettingsViewModel, snackbarHostState: A
         }
     }
 
-    val analyticsTitle = stringResource(R.string.settings_enable_analytics)
     RuntimeLogDiagnosticsItems(
         labels = RuntimeLogDiagnosticsLabels(
             shareLogTitle = stringResource(R.string.settings_get_log),
@@ -489,9 +487,7 @@ internal fun DiagnosticsBlock(viewModel: SettingsViewModel, snackbarHostState: A
             clearLogTitle = stringResource(R.string.runtime_log_clear_confirm_title),
             clearLogSummary = stringResource(R.string.runtime_log_clear_summary),
         ),
-        state = RuntimeLogDiagnosticsState(
-            analyticsEnabled = analyticsEnabled,
-        ),
+        state = RuntimeLogDiagnosticsState(),
         callbacks = RuntimeLogDiagnosticsCallbacks(
             onShareLog = if (allowsLogExport) {
                 { saveRuntimeLogBundle() }
@@ -508,14 +504,6 @@ internal fun DiagnosticsBlock(viewModel: SettingsViewModel, snackbarHostState: A
             } else {
                 {}
             },
-            onAnalyticsEnabledChange = if (!BuildConfig.DEBUG && !BuildConfig.IS_CI_BUILD) {
-                { enabled ->
-                    viewModel.setAnalyticsEnabled(enabled) { success ->
-                        if (success) notifyPrefChanged(context)
-                        showSwitchFeedback(analyticsTitle, enabled, success)
-                    }
-                }
-            } else null,
         ),
         layout = RuntimeLogDiagnosticsLayout(
             shareEntryMode = RuntimeLogShareEntryMode.SEPARATE_ITEM,
@@ -524,10 +512,9 @@ internal fun DiagnosticsBlock(viewModel: SettingsViewModel, snackbarHostState: A
                     RuntimeLogDiagnosticsItem.SHARE_LOG,
                     RuntimeLogDiagnosticsItem.RETENTION,
                     RuntimeLogDiagnosticsItem.CLEAR_LOG,
-                    RuntimeLogDiagnosticsItem.ANALYTICS,
                 )
             } else {
-                listOf(RuntimeLogDiagnosticsItem.ANALYTICS)
+                emptyList()
             },
         ),
         enabled = allowsLogExport,

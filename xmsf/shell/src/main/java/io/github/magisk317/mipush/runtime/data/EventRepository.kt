@@ -47,7 +47,6 @@ import io.github.magisk317.mipush.platform.support.ManagerUiEntryPoints
 import io.github.magisk317.mipush.service.PushServiceStarter
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.delay
-import io.github.magisk317.xposed.logging.MagiskOtel
 import io.github.magisk317.mipush.common.logging.StableLogTag
 
 @StableLogTag
@@ -447,18 +446,6 @@ class EventRepository constructor(
         reason: String,
         statusOk: Boolean = true,
     ) {
-        MagiskOtel.event(
-            name = "push.event",
-            attributes = mapOf(
-                "result" to result,
-                "duration_ms" to "0",
-                "process" to "app",
-                "stage" to "mock_replay",
-                "reason" to reason,
-                "target_package" to packageName,
-            ),
-            statusOk = statusOk,
-        )
     }
 
     fun containerToJson(container: XmPushActionContainer, regSec: String?): CharSequence {

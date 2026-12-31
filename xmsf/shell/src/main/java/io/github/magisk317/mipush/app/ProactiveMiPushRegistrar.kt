@@ -14,7 +14,6 @@ import io.github.magisk317.mipush.runtime.store.db.RegisteredApplicationDb
 import io.github.magisk317.mipush.runtime.store.kmp.RegisteredAppRegisteredType
 import io.github.magisk317.mipush.service.PushServiceStarter
 import io.github.magisk317.mipush.runtime.service.RegistrationPayloadRepair
-import io.github.magisk317.xposed.logging.MagiskOtel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -124,18 +123,6 @@ object ProactiveMiPushRegistrar {
             logD("no new apps to register")
         }
         val durationMs = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0L)
-        MagiskOtel.event(
-            name = "push.register",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to durationMs.toString(),
-                "process" to "main",
-                "stage" to "proactive",
-                "reason" to if (registered > 0) "triggered" else "none",
-                "found_count" to registered.toString(),
-            ),
-            statusOk = true,
-        )
     }
 
     private fun hasMiPushCredentials(pkgInfo: android.content.pm.PackageInfo): Boolean {
@@ -217,18 +204,6 @@ object ProactiveMiPushRegistrar {
             logI(
                 "synthetic registration submitted for $packageName " +
                     "appId=${repair.appId.take(6)}... payloadBytes=${payload.size}",
-            )
-            MagiskOtel.event(
-                name = "push.register",
-                attributes = mapOf(
-                    "result" to "ok",
-                    "duration_ms" to "0",
-                    "process" to "main",
-                    "stage" to "proactive_synthesize",
-                    "reason" to "submitted",
-                    "target_package" to packageName,
-                ),
-                statusOk = true,
             )
         }.onFailure {
             lastSynthesisAtMs.remove(packageName)

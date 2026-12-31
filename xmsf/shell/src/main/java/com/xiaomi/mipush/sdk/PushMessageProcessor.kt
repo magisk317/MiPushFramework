@@ -32,7 +32,6 @@ import java.util.Queue
 import java.util.TimeZone
 import org.apache.thrift.TBase
 import org.apache.thrift.TException
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 /*
  * Stock reference: com.xiaomi.xmsf 7.4.67-C (versionCode 70004067),
@@ -74,7 +73,6 @@ class PushMessageProcessor private constructor(context: Context) {
             "reason" to reason,
         )
         attrs.putAll(extra)
-        MagiskOtel.event(name = name, attributes = attrs, statusOk = statusOk)
     }
 
     private fun processMessage(
@@ -713,7 +711,6 @@ class PushMessageProcessor private constructor(context: Context) {
         @JvmStatic
         fun getNotificationMessageIntent(context: Context, packageName: String, map: Map<String, String>?): Intent? =
             PushMessageProcessorNotificationIntentFactory.getNotificationMessageIntent(context, packageName, map)
-
 
         private fun isDuplicateMessage(context: Context, messageId: String?): Boolean = synchronized(lock) {
             AppInfoHolder.getInstance(context)

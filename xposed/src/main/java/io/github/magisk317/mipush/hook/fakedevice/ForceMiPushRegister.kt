@@ -16,7 +16,6 @@ import io.github.magisk317.xposed.currentApplication
 import io.github.magisk317.xposed.findClass
 import io.github.magisk317.xposed.hookAllMethods
 import io.github.magisk317.xposed.hookMethod
-import io.github.magisk317.xposed.logging.MagiskOtel
 import java.util.Collections
 
 /** Credential field truncation budgets for the forced-register diagnostic line. */
@@ -256,7 +255,6 @@ object ForceMiPushRegister {
         if (!errorClass.isNullOrBlank()) {
             attrs["error_class"] = errorClass
         }
-        MagiskOtel.event(name = "push.register", attributes = attrs, statusOk = statusOk)
     }
 
     private fun traceRegisterCalls(packageName: String, classLoader: ClassLoader) {

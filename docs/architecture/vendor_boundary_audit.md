@@ -12,11 +12,14 @@ All `io.github.magisk317.` references under `vendor/src/main/java/` (currently 1
 
 ## Category Summary
 
-### Category 1: MagiskOtel Structured Telemetry (0 entries — migrated 2026-12-09)
+### Category 1: Structured OTel Telemetry (0 entries — removed 2026-12-31)
 
-> Migrated to the product layer through `IPushRuntimeDiagnosticsObserver`:
-> vendor no longer imports `MagiskOtel`, `MiPushRuntimeObserverBridge` forwards the
-> events. 10 imports / 32 call sites rewired, baseline 82 -> 72.
+> Migrated to the product layer through `IPushRuntimeDiagnosticsObserver` on 2026-12-09
+> (vendor no longer imports the reporting library; the product bridge forwarded the
+> events; 10 imports / 32 call sites rewired, baseline 82 -> 72). On 2026-12-31 anonymous
+> telemetry was ripped out of the product layer; the diagnostics interface default (a
+> no-op) now owns the vendor event stream, and the table below is kept as a historical
+> migration record only.
 
 | File | Behavior | Impact |
 | :--- | :--- | :--- |
@@ -32,7 +35,7 @@ All `io.github.magisk317.` references under `vendor/src/main/java/` (currently 1
 | `XMPushServicePacketDelegate.kt` | packet delegation events | Same as above |
 
 **Stock source**: the original code used `com.xiaomi.channel.commonutils.logger.MyLog` (vendor's built-in logger).
-**Impact**: replaced with `MagiskOtel.event()` structured events supporting JSONL, Sink, and Xposed transport; no business-logic change.
+**Impact**: replaced with structured events supporting JSONL, Sink, and Xposed transport; no business-logic change. Since 2026-12-31 the product layer no longer forwards these events anywhere (anonymous reporting removed).
 **Verification status**: runtime JSONL output verification in `:xmsf:shell:testNormalDebugUnitTest` and `PushPacketRuntimeTest` reason-code verification.
 
 ### Category 2: LoggerExtensions Structured Logging (40 entries — kept 2026-12-09)

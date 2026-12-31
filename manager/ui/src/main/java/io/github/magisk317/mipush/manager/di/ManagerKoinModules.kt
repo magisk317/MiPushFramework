@@ -6,14 +6,12 @@ import android.app.Application
 import android.content.Context
 import io.github.magisk317.mipush.common.BuildConfig
 import io.github.magisk317.mipush.manager.BuildConfig as ManagerBuildConfig
-import io.github.magisk317.mipush.common.VERSION_NAME
 import io.github.magisk317.mipush.manager.application.ManagerConfigGateway
 import io.github.magisk317.mipush.manager.application.ManagerConfigSyncGateway
 import io.github.magisk317.mipush.manager.application.ManagerEventGateway
 import io.github.magisk317.mipush.manager.application.ManagerLogGateway
 import io.github.magisk317.mipush.manager.application.ManagerRuntimeActions
 import io.github.magisk317.mipush.data.PreferenceRepository
-import io.github.magisk317.mipush.data.TelemetryRemoteGate
 import io.github.magisk317.mipush.manager.backup.MiPushCloudBackupPayloadSource
 import io.github.magisk317.mipush.manager.application.ManagerPermissionGateway
 import io.github.magisk317.mipush.main.viewmodel.ApplicationInfoViewModel
@@ -61,7 +59,6 @@ import io.github.magisk317.mipush.manager.remote.PageRemoteCallAdapter
 import io.github.magisk317.mipush.manager.preferences.RuntimePreferenceGateway
 import io.github.magisk317.xposed.backup.BackupPayloadSource
 import io.github.magisk317.xposed.backup.webdav.WebDavCloudBackupAccess
-import io.github.magisk317.xposed.logging.MagiskOtel
 import io.github.magisk317.uikit.shell.AppInitializer
 import io.github.magisk317.uikit.update.AppUpdateChecker
 import io.github.magisk317.uikit.update.AppUpdateSources
@@ -70,8 +67,6 @@ import io.github.magisk317.uikit.update.AppUpdateDownloader
 import io.github.magisk317.uikit.update.startupFacts
 import io.github.magisk317.mipush.manager.xmsfdelivery.XmsfDeliveryProvider
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import io.github.magisk317.mipush.manager.connection.RemoteConnectionSnapshotSource
 import io.github.magisk317.mipush.manager.connection.RemoteConnectionReconnectRequester
 import kotlinx.coroutines.CoroutineScope
@@ -85,12 +80,6 @@ import org.koin.core.context.startKoin
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
-import io.github.magisk317.mipush.common.ENABLE_ANALYTICS_KEY
-import io.github.magisk317.mipush.common.SUPPRESSED_OTEL_EVENT_NAMES
-import io.github.magisk317.mipush.common.SUPPRESSED_OTEL_RESULT_VALUES
-import io.github.magisk317.mipush.common.SUPPRESSED_RESULT_COUNTERS_ENABLED
-import io.github.magisk317.xposed.logging.publishSwitch
-import io.github.magisk317.xposed.logging.configureForInstallation
 
 val managerKoinModule = module {
     single {
@@ -279,9 +268,6 @@ object ManagerDependencies {
     private var runtimePreferenceSyncStarted = false
 
     @Volatile
-    private var analyticsSyncStarted = false
-
-    @Volatile
     private var maintenanceSyncStarted = false
 
     @Volatile
@@ -363,15 +349,6 @@ object ManagerDependencies {
             runtimePreferenceSyncStarted = true
             koin.get<RuntimePreferenceGateway>().startReconnectSync(appScope)
         }
-        if (!analyticsSyncStarted) {
-            analyticsSyncStarted = true
-            appScope.launch {
-                withContext(Dispatchers.IO) { TelemetryRemoteGate.refresh(appContext) }
-                koin.get<PreferenceRepository>().isAnalyticsEnabled.collect { enabled ->
-                    configureAnalytics(appContext, enabled)
-                }
-            }
-        }
         ManagerPreferenceMigration.schedule(
             scope = appScope,
             client = koin.get(),
@@ -397,30 +374,6 @@ object ManagerDependencies {
         )
     }
 
-    private fun configureAnalytics(context: Context, enabled: Boolean) {
-        val systemOtelEnabled =
-            System.getProperty("magisk.otel.enabled")?.equals("true", ignoreCase = true) == true
-        // Debug builds always report so development-time spans are never silently dropped.
-        val effectiveEnabled =
-            BuildConfig.DEBUG || BuildConfig.IS_CI_BUILD ||
-                ((enabled || systemOtelEnabled) && !TelemetryRemoteGate.isForceDisabled(context))
-        MagiskOtel.publishSwitch(context, ENABLE_ANALYTICS_KEY, effectiveEnabled)
-        MagiskOtel.configureForInstallation(
-            context,
-            MagiskOtel.Config(
-                enabled = effectiveEnabled,
-                serviceName = "mipushframework",
-                serviceVersion = VERSION_NAME,
-                serviceCommit = BuildConfig.GIT_COMMIT,
-                projectId = "83955143",
-                projectName = "MiPushFramework",
-                environment = if (BuildConfig.DEBUG) "debug" else if (BuildConfig.IS_CI_BUILD) "ci" else "release",
-                suppressedEventNames = SUPPRESSED_OTEL_EVENT_NAMES,
-                suppressedResultValues = SUPPRESSED_OTEL_RESULT_VALUES,
-                suppressedResultCounters = SUPPRESSED_RESULT_COUNTERS_ENABLED,
-            ),
-        )
-    }
 }
 
 /** Default remote folder for MiPush cloud backups on the WebDAV server. */

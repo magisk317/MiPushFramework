@@ -1,7 +1,6 @@
 package io.github.magisk317.mipush.manager.client
 
 import io.github.magisk317.xposed.logging.XLog
-import io.github.magisk317.xposed.logging.MagiskOtel
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -333,20 +332,7 @@ class ManagerRuntimeClient(
         capability: String,
         statusOk: Boolean = true,
     ) {
-        MagiskOtel.event(
-            name = "push.manager",
-            attributes = mapOf(
-                "result" to result,
-                "duration_ms" to "0",
-                "process" to "manager",
-                "stage" to "client_call",
-                "reason" to reason,
-                "operation" to capability,
-            ),
-            statusOk = statusOk,
-        )
     }
-
 
     private suspend fun awaitRemoteTarget(): RemoteTarget? {
         currentRemoteTarget()?.let { return it }
@@ -422,29 +408,7 @@ class ManagerRuntimeClient(
             if (current && failureState is ManagerRuntimeAvailability.TemporarilyDisconnected) {
                 scheduleReconnect()
             }
-            MagiskOtel.event(
-                name = "push.manager",
-                attributes = mapOf(
-                    "result" to "error",
-                    "duration_ms" to "0",
-                    "process" to "manager",
-                    "stage" to "client_bind",
-                    "reason" to (failureState?.javaClass?.simpleName ?: "bind_failed"),
-                ),
-                statusOk = false,
-            )
         } else if (accepted) {
-            MagiskOtel.event(
-                name = "push.manager",
-                attributes = mapOf(
-                    "result" to "ok",
-                    "duration_ms" to "0",
-                    "process" to "manager",
-                    "stage" to "client_bind",
-                    "reason" to "accepted",
-                ),
-                statusOk = true,
-            )
         }
     }
 
@@ -525,95 +489,29 @@ class ManagerRuntimeClient(
                     recoveryIssued = false
                 }
             }
-            MagiskOtel.event(
-                name = "push.manager",
-                attributes = mapOf(
-                    "result" to if (nextAvailability is ManagerRuntimeAvailability.Available) "ok" else "skip",
-                    "duration_ms" to "0",
-                    "process" to "manager",
-                    "stage" to "client_handshake",
-                    "reason" to nextAvailability.javaClass.simpleName,
-                ),
-                statusOk = true,
-            )
         } catch (error: RemoteCallTimeoutException) {
             // Handshake never reached Available; release and reconnect for both busy and hard timeout.
             logWarn(if (error.permitsExhausted) "handshake busy" else "handshake timed out")
             val current = releaseSession(session, ManagerRuntimeAvailability.TimedOut)
             if (current) scheduleReconnect()
-            MagiskOtel.event(
-                name = "push.manager",
-                attributes = mapOf(
-                    "result" to "error",
-                    "duration_ms" to "0",
-                    "process" to "manager",
-                    "stage" to "client_handshake",
-                    "reason" to if (error.permitsExhausted) "busy" else "timeout",
-                ),
-                statusOk = false,
-            )
         } catch (error: CancellationException) {
             throw error
         } catch (_: SecurityException) {
             releaseSession(session, ManagerRuntimeAvailability.PermissionDenied)
-            MagiskOtel.event(
-                name = "push.manager",
-                attributes = mapOf(
-                    "result" to "error",
-                    "duration_ms" to "0",
-                    "process" to "manager",
-                    "stage" to "client_handshake",
-                    "reason" to "permission_denied",
-                ),
-                statusOk = false,
-            )
         } catch (_: DeadObjectException) {
             val current = releaseSession(
                 session,
                 ManagerRuntimeAvailability.TemporarilyDisconnected(DisconnectReason.BINDER_DIED),
             )
             if (current) scheduleReconnect()
-            MagiskOtel.event(
-                name = "push.manager",
-                attributes = mapOf(
-                    "result" to "error",
-                    "duration_ms" to "0",
-                    "process" to "manager",
-                    "stage" to "client_handshake",
-                    "reason" to "binder_died",
-                ),
-                statusOk = false,
-            )
         } catch (_: RemoteException) {
             val current = releaseSession(
                 session,
                 ManagerRuntimeAvailability.TemporarilyDisconnected(DisconnectReason.REMOTE_ERROR),
             )
             if (current) scheduleReconnect()
-            MagiskOtel.event(
-                name = "push.manager",
-                attributes = mapOf(
-                    "result" to "error",
-                    "duration_ms" to "0",
-                    "process" to "manager",
-                    "stage" to "client_handshake",
-                    "reason" to "remote_error",
-                ),
-                statusOk = false,
-            )
         } catch (_: RuntimeException) {
             releaseSession(session, ManagerRuntimeAvailability.Failed("handshake_failed"))
-            MagiskOtel.event(
-                name = "push.manager",
-                attributes = mapOf(
-                    "result" to "error",
-                    "duration_ms" to "0",
-                    "process" to "manager",
-                    "stage" to "client_handshake",
-                    "reason" to "handshake_failed",
-                ),
-                statusOk = false,
-            )
         }
     }
 

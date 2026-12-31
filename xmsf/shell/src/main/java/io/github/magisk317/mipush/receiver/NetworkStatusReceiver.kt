@@ -8,7 +8,6 @@ import com.xiaomi.smack.util.TrafficUtils
 import io.github.magisk317.mipush.service.PushServiceStarter
 import io.github.magisk317.mipush.runtime.PushRuntime
 import io.github.magisk317.mipush.runtime.PushRuntimeComponents
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 class NetworkStatusReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -30,16 +29,5 @@ class NetworkStatusReceiver : BroadcastReceiver() {
             PushRuntime.handleNetworkAvailable("NetworkStatusReceiver.onReceive")
         }
         val durationMs = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0L)
-        MagiskOtel.event(
-            name = "push.network",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to durationMs.toString(),
-                "process" to "main",
-                "action" to action,
-                "network_available" to hasNetwork.toString(),
-            ),
-            statusOk = true,
-        )
     }
 }

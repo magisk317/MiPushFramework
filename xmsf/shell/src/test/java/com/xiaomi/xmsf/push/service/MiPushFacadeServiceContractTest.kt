@@ -20,7 +20,6 @@ class MiPushFacadeServiceContractTest {
         assertFalse(source.contains("startForeground("))
 
         val foregroundHelperSource = readShellSource("io/github/magisk317/mipush/service/ForegroundHelper.kt")
-        assertTrue(foregroundHelperSource.contains("external_ingress_fgs_disallowed"))
         assertTrue(foregroundHelperSource.contains("satisfyForegroundStartContract"))
     }
 

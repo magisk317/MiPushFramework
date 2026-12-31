@@ -1,6 +1,5 @@
 package io.github.magisk317.mipush.runtime.android
 
-import io.github.magisk317.xposed.logging.MagiskOtel
 import io.github.magisk317.mipush.common.utils.Utils
 import io.github.magisk317.mipush.common.utils.logD
 import io.github.magisk317.mipush.common.utils.logE
@@ -134,19 +133,6 @@ object AndroidPushRuntime {
             reason = "boot_completed",
             androidUserId = androidUserId,
         )
-        MagiskOtel.event(
-            name = "push.boot",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to "runtime_boot",
-                "reason" to "boot_completed",
-                "source" to source,
-                "pending_count" to replayed.toString(),
-            ),
-            statusOk = true,
-        )
         return PushRuntimeRegistrationDispatchResult(
             frameworkRegistrationTriggered = frameworkTriggered,
             pendingAppReplayCount = replayed,
@@ -198,51 +184,14 @@ object AndroidPushRuntime {
     @JvmStatic
     fun requestConnection(source: String, reason: String? = null): Boolean {
         val host = state.withLock { executionHost } ?: run {
-            MagiskOtel.event(
-                name = "push.lifecycle",
-                attributes = mapOf(
-                    "result" to "skip",
-                    "duration_ms" to "0",
-                    "process" to "xmsf",
-                    "stage" to "runtime_connection",
-                    "reason" to "no_host",
-                    "source" to source,
-                ),
-                statusOk = true,
-            )
             return false
         }
         val ok = runCatching {
             host.ensureConnection(reason = RuntimeDeterministicCoordinator.buildReason(source, reason))
         }.getOrElse {
             logE("ensureConnection failed", it)
-            MagiskOtel.event(
-                name = "push.lifecycle",
-                attributes = mapOf(
-                    "result" to "error",
-                    "duration_ms" to "0",
-                    "process" to "xmsf",
-                    "stage" to "runtime_connection",
-                    "reason" to (reason ?: "ensure_failed"),
-                    "source" to source,
-                    "error_class" to it.javaClass.simpleName,
-                ),
-                statusOk = false,
-            )
             return false
         }
-        MagiskOtel.event(
-            name = "push.lifecycle",
-            attributes = mapOf(
-                "result" to if (ok) "ok" else "skip",
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to "runtime_connection",
-                "reason" to (reason ?: "ensure"),
-                "source" to source,
-            ),
-            statusOk = true,
-        )
         return ok
     }
 
@@ -269,19 +218,6 @@ object AndroidPushRuntime {
         androidUserId: Int,
     ): PushRuntimeApplicationDispatchResult {
         val host = state.withLock { executionHost } ?: run {
-            MagiskOtel.event(
-                name = "push.dispatch",
-                attributes = mapOf(
-                    "result" to "skip",
-                    "duration_ms" to "0",
-                    "process" to "xmsf",
-                    "stage" to "runtime_dispatch",
-                    "reason" to "no_host",
-                    "source" to source,
-                    "payload_size" to payload.size.toString(),
-                ) + (packageName?.let { mapOf("target_package" to it) } ?: emptyMap()),
-                statusOk = true,
-            )
             return PushRuntimeApplicationDispatchResult()
         }
         val result = runCatching {
@@ -293,20 +229,6 @@ object AndroidPushRuntime {
             )
         }.getOrElse {
             logE("dispatchDownstreamPayload failed", it)
-            MagiskOtel.event(
-                name = "push.dispatch",
-                attributes = mapOf(
-                    "result" to "error",
-                    "duration_ms" to "0",
-                    "process" to "xmsf",
-                    "stage" to "runtime_dispatch",
-                    "reason" to "dispatch_exception",
-                    "source" to source,
-                    "payload_size" to payload.size.toString(),
-                    "error_class" to it.javaClass.simpleName,
-                ) + (packageName?.let { mapOf("target_package" to it) } ?: emptyMap()),
-                statusOk = false,
-            )
             PushRuntimeApplicationDispatchResult()
         }
         if (result.dispatched) {
@@ -323,23 +245,6 @@ object AndroidPushRuntime {
                 broadcastFallbackDeliveryCount += 1
             }
         }
-        MagiskOtel.event(
-            name = "push.dispatch",
-            attributes = mapOf(
-                "result" to if (result.dispatched) "ok" else "skip",
-                "duration_ms" to "0",
-                "process" to "xmsf",
-                "stage" to "runtime_dispatch",
-                "reason" to when {
-                    result.deliveredByBroadcastFallback -> "broadcast_fallback"
-                    result.dispatched -> if (launchApp) "launch_app" else "direct_deliver"
-                    else -> "not_dispatched"
-                },
-                "source" to source,
-                "payload_size" to payload.size.toString(),
-            ) + (packageName?.let { mapOf("target_package" to it) } ?: emptyMap()),
-            statusOk = true,
-        )
         return result
     }
 

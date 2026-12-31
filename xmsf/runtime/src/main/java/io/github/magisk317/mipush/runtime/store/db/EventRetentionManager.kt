@@ -6,7 +6,6 @@ import io.github.magisk317.mipush.runtime.store.kmp.EventRetentionPolicy
 import io.github.magisk317.mipush.runtime.store.kmp.EventRetentionStart
 import io.github.magisk317.mipush.runtime.store.kmp.EventRetentionState
 import java.util.concurrent.atomic.AtomicReference
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 /**
  * 事件记录的保留期限清理编排。
@@ -62,33 +61,8 @@ object EventRetentionManager {
             runCatching {
                 deleteHistoryHandler?.invoke(start.retentionDays)
                     ?: error("EventRetentionManager delete history handler is not installed")
-                MagiskOtel.event(
-                    name = "push.control",
-                    attributes = mapOf(
-                        "result" to "ok",
-                        "duration_ms" to (((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0L)).toString(),
-                        "process" to "xmsf",
-                        "stage" to "event_retention",
-                        "reason" to "prune_now",
-                        "found_count" to start.retentionDays.toString(),
-                    ),
-                    statusOk = true,
-                )
             }.onFailure {
                 logE("EventRetentionManager.pruneNow failed", it)
-                MagiskOtel.event(
-                    name = "push.control",
-                    attributes = mapOf(
-                        "result" to "error",
-                        "duration_ms" to (((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0L)).toString(),
-                        "process" to "xmsf",
-                        "stage" to "event_retention",
-                        "reason" to "prune_now_failed",
-                        "error_class" to it.javaClass.simpleName,
-                        "found_count" to start.retentionDays.toString(),
-                    ),
-                    statusOk = false,
-                )
             }
         } finally {
             finishPrune()
@@ -110,33 +84,8 @@ object EventRetentionManager {
             runCatching {
                 deleteHistoryHandler?.invoke(start.retentionDays)
                     ?: error("EventRetentionManager delete history handler is not installed")
-                MagiskOtel.event(
-                    name = "push.control",
-                    attributes = mapOf(
-                        "result" to "ok",
-                        "duration_ms" to (((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0L)).toString(),
-                        "process" to "xmsf",
-                        "stage" to "event_retention",
-                        "reason" to "prune_after_insert",
-                        "found_count" to start.retentionDays.toString(),
-                    ),
-                    statusOk = true,
-                )
             }.onFailure { error ->
                 logE("EventRetentionManager.maybePrune failed", error)
-                MagiskOtel.event(
-                    name = "push.control",
-                    attributes = mapOf(
-                        "result" to "error",
-                        "duration_ms" to (((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0L)).toString(),
-                        "process" to "xmsf",
-                        "stage" to "event_retention",
-                        "reason" to "prune_after_insert_failed",
-                        "error_class" to error.javaClass.simpleName,
-                        "found_count" to start.retentionDays.toString(),
-                    ),
-                    statusOk = false,
-                )
             }
         } finally {
             finishPrune()

@@ -14,7 +14,6 @@ import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import io.github.magisk317.mipush.common.notification.iconpack.IconPackResolver
 import io.github.magisk317.xposed.logging.XLog
-import io.github.magisk317.xposed.logging.MagiskOtel
 import io.github.magisk317.mipush.notification.NotificationManagerEx
 import com.xiaomi.push.service.MIPushNotificationHelper
 import com.xiaomi.push.service.NotificationGroupHelper
@@ -94,11 +93,6 @@ object NotificationController {
             if (reason != null) {
                 attrs["reason"] = reason
             }
-            MagiskOtel.event(
-                name = "push.dispatch",
-                attributes = attrs,
-                statusOk = statusOk,
-            )
         }
 
         notificationBuilder.setChannelId(channelId)
@@ -679,6 +673,5 @@ object NotificationController {
             (uid.toLong() / PER_USER_RANGE).toInt()
         }.getOrElse { error("Unable to resolve notification user for $packageName: ${it.message}") }
     }
-
 
 }

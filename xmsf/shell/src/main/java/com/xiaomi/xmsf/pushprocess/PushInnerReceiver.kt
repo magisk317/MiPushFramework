@@ -10,23 +10,11 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.util.HashMap
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 class PushInnerReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val extras = intent?.extras
         if (extras == null) {
-            MagiskOtel.event(
-                name = "push.control",
-                attributes = mapOf(
-                    "result" to "skip",
-                    "duration_ms" to "0",
-                    "process" to "xmsf",
-                    "stage" to "inner",
-                    "reason" to "no_extras",
-                ),
-                statusOk = true,
-            )
             return
         }
         val message = parseControlMessage(
@@ -34,62 +22,18 @@ class PushInnerReceiver : BroadcastReceiver() {
             content = extras.getString(EXTRA_CONTENT),
         )
         if (message == null) {
-            MagiskOtel.event(
-                name = "push.control",
-                attributes = mapOf(
-                    "result" to "skip",
-                    "duration_ms" to "0",
-                    "process" to "xmsf",
-                    "stage" to "inner",
-                    "reason" to "malformed",
-                ),
-                statusOk = true,
-            )
             return
         }
 
         when (message.type) {
             TYPE_DELIVERY -> {
                 deliverKitMessage(context, message)
-                MagiskOtel.event(
-                    name = "push.control",
-                    attributes = mapOf(
-                        "result" to "ok",
-                        "duration_ms" to "0",
-                        "process" to "xmsf",
-                        "stage" to "inner",
-                        "reason" to "delivery",
-                    ),
-                    statusOk = true,
-                )
             }
             TYPE_COMMAND -> {
                 rejectPrivilegedCommand(message)
-                MagiskOtel.event(
-                    name = "push.control",
-                    attributes = mapOf(
-                        "result" to "skip",
-                        "duration_ms" to "0",
-                        "process" to "xmsf",
-                        "stage" to "inner",
-                        "reason" to "command_rejected",
-                    ),
-                    statusOk = true,
-                )
             }
             else -> {
                 XLog.tagged(TAG).w { "Rejected unsupported internal control target" }
-                MagiskOtel.event(
-                    name = "push.control",
-                    attributes = mapOf(
-                        "result" to "skip",
-                        "duration_ms" to "0",
-                        "process" to "xmsf",
-                        "stage" to "inner",
-                        "reason" to "unsupported_type",
-                    ),
-                    statusOk = true,
-                )
             }
         }
     }
