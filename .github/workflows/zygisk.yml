@@ -1,0 +1,227 @@
+name: Zygisk Build (arm)
+
+# Mirrors GitLab zygisk:build:arm (.gitlab-ci.yml .mipush_zygisk_build + the
+# arm job). allow_failure:true on the GitLab side carries over in spirit:
+# nothing on either platform consumes the GH/zygisk/* status, so a red leg
+# here gates nobody; the GitLab leg stays in place through the dual-run window.
+#
+# Port notes:
+#  - The job runs inside the same pre-baked image the GitLab runner uses
+#    (zygisk-rust:1.99.1: clang, lld, zip, unzip, ca-certificates and the
+#    Android rust targets are baked in). The image lives in the
+#    magisk3171/shared/magisk-ci-toolkit project (visibility public, glab
+#    2027-01-01), but its registry pull is NOT anonymous: the JWT auth
+#    endpoint issues no token without credentials (probed 2027-01-01,
+#    /jwt/auth scope repository:...:pull -> UNAUTHORIZED). GitLab pulls it
+#    with CI_JOB_TOKEN; the GH equivalent is container.credentials with the
+#    group's bot PAT (magisk3171-bot is group Developer, api scope covers
+#    registry read).
+#  - ANDROID_SDK_ROOT moves off /opt/android-sdk because
+#    scripts/ci/ensure_android_ndk.sh requires /opt/android-sdk itself to be a
+#    mount point (it is the persistent runner mount); any other existing
+#    writable root only needs mkdir. The NDK is NOT cached: the FULLSPECTRUM
+#    G3z verdict accepted the cold NDK/cargo cost (+2-4 min/run), and the
+#    unpacked NDK would eat most of the repo's Actions cache quota.
+#  - The cargo build lands in MiPushZygisk/module/target (build.sh collects
+#    target/$target/release/*.so relative to the module), so the cache
+#    restore step runs AFTER the pinned-source clone -- a restore before it
+#    would hand resolve_zygisk_source.sh a non-empty clone destination.
+#  - MAGISK_LINUX_USE_MIRROR=false: the TUNA crates mirror is a CN-runner
+#    accommodation; GitHub-hosted runners egress overseas (B2 mirror-inversion
+#    rule).
+#  - Triggers mirror the GitLab rules minus the MR leg (MR validation stays on
+#    GitLab, DETGH §1.1) and minus tags (GitLab rule: if: $CI_COMMIT_TAG ->
+#    never; release ABIs are zygisk:build:release on GitLab, not migrated).
+#    The schedule reflects the daily GitLab pipeline observed at 20:06 CN
+#    (12:06 UTC) on a prime minute offset.
+on:
+  push:
+    branches: [beta]
+  schedule:
+    - cron: '17 12 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # GitLab project numeric for the commit-status write-back below
+  # (glab api projects/magisk3171%2FMiPushFramework --jq .id, 2027-01-01).
+  GITLAB_PROJECT_ID: "83955143"
+
+jobs:
+  zygisk-arm:
+    name: Zygisk build arm64-v8a
+    runs-on: ubuntu-26.04
+    container:
+      image: registry.gitlab.com/magisk3171/shared/magisk-ci-toolkit/zygisk-rust:1.99.1
+      credentials:
+        username: magisk317-bot
+        password: ${{ secrets.GITLAB_TOKEN }}
+    # Cold run pays the NDK download + unzip and a full crates build; GitLab
+    # measured 16.5s warm / 63.5s on a cold-cache scheduled run.
+    timeout-minutes: 45
+    if: github.actor != 'dependabot[bot]'
+    env:
+      # Fleet container-job rule (safe.directory via GIT_CONFIG_COUNT, no
+      # on-disk git config) so tooling that shells out to git cannot swallow
+      # an ownership fatal as an empty result.
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: "safe.directory"
+      GIT_CONFIG_VALUE_0: ${{ github.workspace }}
+      CARGO_HOME: ${{ github.workspace }}/.cargo
+      MAGISK_LINUX_USE_MIRROR: "false"
+      MIPUSH_ZYGISK_RUNNER_GROUP: "arm"
+      MIPUSH_ZYGISK_BUILD_ABIS: "arm64-v8a"
+      # Non-/opt SDK root so ensure_android_ndk.sh skips the mount-point
+      # guard; the NDK home default ($SDK_ROOT/ndk/$REV) stays self-consistent.
+      ANDROID_SDK_ROOT: /opt/android-ci-sdk
+      ANDROID_NDK_HOME: /opt/android-ci-sdk/ndk/30.0.16248370
+
+    steps:
+      - name: Ensure base CLI tools in the job container
+        run: |
+          set -euo pipefail
+          # The GitLab before_script degrades to a skip when git is missing;
+          # here we simply guarantee git/curl/unzip exist (the rust image
+          # already ships them, so this normally installs nothing).
+          missing=()
+          for tool in git curl unzip zip flock ca-certificates; do
+            # command -v doubles as the report: it prints the resolved path
+            # when the tool is there and exits 1 with no output when it is not.
+            if ! command -v "$tool" >/dev/null 2>&1; then
+              missing+=("$tool")
+            fi
+          done
+          if [ "${#missing[@]}" -eq 0 ]; then
+            echo "container tools present: git curl unzip zip ca-certificates"
+            exit 0
+          fi
+          apt-get update
+          apt-get install -y --no-install-recommends "${missing[@]}"
+
+      - name: Authenticate GitLab source fetch when a token exists
+        # MiPushZygisk is public (glab api projects/magisk3171%2FMiPushZygisk
+        # --jq .visibility, 2027-01-01), so a missing token costs rate limit
+        # only. GitLab uses CI_JOB_TOKEN here; the equivalent GH surface is
+        # the global gitlab.com basic-auth header (B1-family shape).
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GITLAB_TOKEN:-}" ]; then
+            echo "::warning::GITLAB_TOKEN unset; fetching gitlab.com sources anonymously"
+            exit 0
+          fi
+          git config --global "http.https://gitlab.com/.extraheader" \
+            "AUTHORIZATION: basic $(printf 'oauth2:%s' "$GITLAB_TOKEN" | base64 -w0)"
+
+      - uses: actions/checkout@v7
+        # No submodules: the Zygisk leg resolves its source via
+        # scripts/resolve_zygisk_source.sh (external repo, pinned SHA) and
+        # never reads the kit submodule trees.
+
+      - name: Resolve the pinned MiPushZygisk source
+        # GitLab runs this inside its before_script (with a skip path for
+        # git-less runners); git is guaranteed here, so the hard-fail branch
+        # is the only one that can fire.
+        run: bash scripts/resolve_zygisk_source.sh "$GITHUB_WORKSPACE/MiPushZygisk"
+
+      - name: Restore cargo caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ github.workspace }}/.cargo/registry
+            ${{ github.workspace }}/.cargo/git
+            ${{ github.workspace }}/MiPushZygisk/module/target
+          # Mirrors GitLab's cache key role (ref + build inputs). The pinned
+          # ZYGISK_REF lives in .gitlab-ci.yml and is hashed here instead of
+          # duplicated, matching resolve_zygisk_source.sh's own parser.
+          key: ${{ runner.os }}-zygisk-cargo-${{ github.ref_name }}-${{ hashFiles('.gitlab-ci.yml', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-zygisk-cargo-${{ github.ref_name }}-
+
+      - name: Cargo git-fetch-with-cli + writable SDK root
+        # Port of the GitLab before_script cargo-config block minus the TUNA
+        # mirror (MAGISK_LINUX_USE_MIRROR=false on this runner face).
+        run: |
+          set -euo pipefail
+          mkdir -p "$CARGO_HOME"
+          cat > "$CARGO_HOME/config.toml" <<'EOF'
+          [net]
+          git-fetch-with-cli = true
+          EOF
+          mkdir -p "$ANDROID_SDK_ROOT"
+
+      - name: Ensure the pinned Android NDK
+        run: |
+          set -euo pipefail
+          bash scripts/ci/ensure_android_ndk.sh
+
+      - name: Build the arm64-v8a Zygisk payload
+        run: |
+          set -euo pipefail
+          # Verbatim port of the GitLab script body. CI_COMMIT_TAG is never
+          # set on these triggers (mirrors the GitLab tag->never rule), so the
+          # debug branch is what runs; CI_PIPELINE_CREATED_AT's GH equivalent
+          # is the run start time.
+          if [[ -n "${CI_COMMIT_TAG:-}" ]]; then
+            export MAGISK_BUILD_TYPE=release
+            unset MAGISK_BUILD_TIMESTAMP
+          else
+            export MAGISK_BUILD_TYPE=debug
+            MAGISK_BUILD_TIMESTAMP="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            export MAGISK_BUILD_TIMESTAMP
+          fi
+          source scripts/resolve_zygisk_version_env.sh
+          cd MiPushZygisk
+          ./build.sh
+          mkdir -p build
+          printf '%s\n' "built" > build/.zygisk-status
+
+      - name: Upload zygisk artifacts
+        # Mirrors the GitLab artifacts block (build/*.zip, magisk/zygisk/*.so,
+        # build/.zygisk-*). The skip-marker shape (source-unavailable) cannot
+        # happen on this face, so warn is enough when the glob is empty.
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: MiPushFramework-zygisk-arm-${{ github.ref_name }}
+          path: |
+            MiPushZygisk/build/*.zip
+            MiPushZygisk/magisk/zygisk/*.so
+            MiPushZygisk/build/.zygisk-*
+          if-no-files-found: warn
+          # Mirrors artifacts.expire_in: 14 days.
+          retention-days: 14
+
+      - name: Report status to GitLab
+        if: always()
+        continue-on-error: true
+        env:
+          GITLAB_STATUS_TOKEN: ${{ secrets.GITLAB_STATUS_TOKEN }}
+        run: |
+          set -u
+          if [ -z "${GITLAB_STATUS_TOKEN:-}" ]; then
+            echo "GITLAB_STATUS_TOKEN unset; skipping commit status write-back"
+            exit 0
+          fi
+          case "${{ job.status }}" in
+            success) state=success ;;
+            cancelled) state=canceled ;;
+            *) state=failed ;;
+          esac
+          curl -sf --request POST \
+            "https://gitlab.com/api/v4/projects/${GITLAB_PROJECT_ID}/statuses/${GITHUB_SHA}" \
+            --header "PRIVATE-TOKEN: ${GITLAB_STATUS_TOKEN}" \
+            --data-urlencode "state=${state}" \
+            --data-urlencode "name=GH/zygisk/zygisk-arm" \
+            --data-urlencode "ref=beta" \
+            --data-urlencode "target_url=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            --data-urlencode "description=GitHub Actions Zygisk arm build: ${state}" \
+            && echo "GitLab commit status written: ${state}" \
+            || echo "::warning::GitLab status write-back failed (visible-only by policy; not a gate)"
