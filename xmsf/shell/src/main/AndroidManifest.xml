@@ -194,8 +194,7 @@
         <provider
                 android:name="androidx.startup.InitializationProvider"
                 android:authorities="${applicationId}.androidx-startup"
-                android:exported="false"
-                tools:node="merge">
+                android:exported="false">
             <meta-data
                     android:name="com.xiaomi.xmsf.startup.LogInitializer"
                     android:value="androidx.startup" />
