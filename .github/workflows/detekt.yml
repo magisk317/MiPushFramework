@@ -1,0 +1,202 @@
+name: Scan with Detekt
+
+on:
+  push:
+    branches: [beta]
+    paths:
+      - '**.kt'
+      - '**.kts'
+      - '**/detekt.yml'
+      - 'detekt.yml'
+      - 'gradle/**'
+      - 'gradle.properties'
+      - '.github/workflows/detekt.yml'
+  schedule:
+    - cron: '13 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  security-events: write
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # GitLab project numeric for the drift sentinel and the commit-status
+  # write-back below (glab api projects/<path> --jq .id, 2027-01-01).
+  GITLAB_PROJECT_ID: "83955143"
+
+jobs:
+  scan:
+    name: Scan
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    if: github.actor != 'dependabot[bot]'
+    env:
+      GRADLE_OPTS: -Dorg.gradle.warning.mode=all
+
+    steps:
+      - name: Source-drift sentinel (warn-only)
+        # If sync:github ever breaks, the schedule would keep scanning stale
+        # SHAs and look green. Compare GitLab beta HEAD against GITHUB_SHA;
+        # warn-only by design, it never fails the run.
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+        run: |
+          set -u
+          if [ -z "${GITLAB_TOKEN:-}" ]; then
+            echo "::warning::GITLAB_TOKEN unset; skipping source-drift sentinel"
+            exit 0
+          fi
+          gl_head="$(curl -sf --header "PRIVATE-TOKEN: ${GITLAB_TOKEN}" \
+            "https://gitlab.com/api/v4/projects/${GITLAB_PROJECT_ID}/repository/commits/beta" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')" || {
+            echo "::warning::could not read GitLab beta HEAD; skipping source-drift sentinel"
+            exit 0
+          }
+          if [ "$gl_head" = "${GITHUB_SHA}" ]; then
+            echo "GH SHA in sync with GitLab beta (${gl_head})"
+            exit 0
+          fi
+          behind="$(curl -sf --header "PRIVATE-TOKEN: ${GITLAB_TOKEN}" \
+            "https://gitlab.com/api/v4/projects/${GITLAB_PROJECT_ID}/repository/compare?from=${GITHUB_SHA}&to=${gl_head}" \
+            | python3 -c 'import json,sys; d=json.load(sys.stdin); print(len(d.get("commits") or []))')" || behind="unknown"
+          if [ "$behind" != "unknown" ] && [ "$behind" -gt 50 ]; then
+            echo "::warning::GH mirror is ${behind} commits behind GitLab beta (gitlab=${gl_head} gh=${GITHUB_SHA}); sync:github may be broken"
+          else
+            echo "GH SHA differs from GitLab beta (behind=${behind}); within tolerance"
+          fi
+
+      - name: Configure GitLab submodule credentials
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+        run: |
+          if [[ -z "$GITLAB_TOKEN" ]]; then
+            echo "::error::GITLAB_TOKEN secret is not set; cannot clone gitlab.com submodules"
+            exit 1
+          fi
+          git config --global http.https://gitlab.com/.extraheader "AUTHORIZATION: basic $(printf 'oauth2:%s' "$GITLAB_TOKEN" | base64 -w0)"
+          echo "GITLAB_TOKEN=$GITLAB_TOKEN" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - uses: ./.github/actions/resolve-ci-toolkit
+        with:
+          ref: 4e36dd6e6e9bd9048703d6819be2725d35fa53df
+      - name: Setup Android CI
+        uses: ./.magisk-ci-toolkit/.github/actions/setup-android-ci
+        with:
+          checkout: 'false'
+          # The toolkit defaults to 26, but this project targets 27 (see
+          # gradle/libs.versions.toml: java / javaBytecode). Lint refuses to run on
+          # a JVM older than the target, and GitLab never sees that because its
+          # runner image already ships 27 -- only a GitHub-hosted runner does.
+          java-version: '27'
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+          fi
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "::error::sdkmanager not found; cannot accept Android SDK licenses"
+            exit 1
+          fi
+          # sdkmanager exits after the last prompt; yes then receives SIGPIPE.
+          # Capture sdkmanager's status explicitly so that expected writer exit
+          # does not fail CI while a real license failure still does.
+          set +e
+          set +o pipefail
+          yes 2>/dev/null | "$SDKMANAGER" --licenses >/dev/null
+          sdkmanager_status="${PIPESTATUS[1]}"
+          set -o pipefail
+          set -e
+          if [ "$sdkmanager_status" -ne 0 ]; then
+            exit "$sdkmanager_status"
+          fi
+
+      - name: Run Detekt
+        continue-on-error: true
+        uses: ./.magisk-ci-toolkit/.github/actions/run-gradle-with-retry
+        with:
+          # Verbatim mirror of GitLab's android:detekt effective command
+          # (MAGISK_GRADLE_ARGS default + MAGISK_ANDROID_DETEKT_TASKS,
+          # .gitlab-ci.yml android:detekt block). No --continue: GitLab's
+          # MiPush override dropped it; do not silently add it back.
+          arguments: --warning-mode all detekt qualityGateDetekt -PminifyDebug -Pkotlin.incremental=false
+
+      - name: Merge SARIF files
+        id: merge_sarif
+        if: always()
+        run: |
+          mkdir -p merged-sarif
+          mapfile -t sarif_files < <(find . -path '*/build/reports/detekt/detekt.sarif' -type f | sort)
+          if (( ${#sarif_files[@]} == 0 )); then
+            echo "No SARIF files found"
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          python3 - "${sarif_files[@]}" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          inputs = [Path(path) for path in sys.argv[1:]]
+          merged = None
+          merged_runs = []
+
+          for path in inputs:
+              data = json.loads(path.read_text())
+              if merged is None:
+                  merged = data
+                  merged["runs"] = []
+              merged_runs.extend(data.get("runs") or [])
+
+          if merged is None:
+              raise SystemExit("No SARIF inputs")
+
+          merged["runs"] = merged_runs
+          Path("merged-sarif/detekt.sarif").write_text(json.dumps(merged))
+          PY
+          echo "exists=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload merged SARIF results
+        uses: github/codeql-action/upload-sarif@v4
+        if: always() && steps.merge_sarif.outputs.exists == 'true'
+        continue-on-error: true
+        with:
+          sarif_file: merged-sarif/detekt.sarif
+          category: app
+
+      - name: Report status to GitLab
+        if: always()
+        continue-on-error: true
+        env:
+          GITLAB_STATUS_TOKEN: ${{ secrets.GITLAB_STATUS_TOKEN }}
+        run: |
+          set -u
+          if [ -z "${GITLAB_STATUS_TOKEN:-}" ]; then
+            echo "GITLAB_STATUS_TOKEN unset; skipping commit status write-back"
+            exit 0
+          fi
+          case "${{ job.status }}" in
+            success) state=success ;;
+            cancelled) state=canceled ;;
+            *) state=failed ;;
+          esac
+          curl -sf --request POST \
+            "https://gitlab.com/api/v4/projects/${GITLAB_PROJECT_ID}/statuses/${GITHUB_SHA}" \
+            --header "PRIVATE-TOKEN: ${GITLAB_STATUS_TOKEN}" \
+            --data-urlencode "state=${state}" \
+            --data-urlencode "name=GH/detekt" \
+            --data-urlencode "ref=beta" \
+            --data-urlencode "target_url=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            --data-urlencode "description=GitHub Actions detekt scan: ${state}" \
+            && echo "GitLab commit status written: ${state}" \
+            || echo "::warning::GitLab status write-back failed (visible-only by policy; not a gate)"
