@@ -140,7 +140,7 @@ jobs:
         run: bash scripts/resolve_zygisk_source.sh "$GITHUB_WORKSPACE/MiPushZygisk"
 
       - name: Restore cargo caches
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ${{ github.workspace }}/.cargo/registry
