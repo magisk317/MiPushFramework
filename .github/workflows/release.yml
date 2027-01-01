@@ -197,7 +197,14 @@ jobs:
       # release templates, under the input names that mirror those variables.
       apk_tasks: :xmsf:assembleRelease :mipush:assembleGithubRelease
       gradle_extra_args: -PbuildSplits=true -Pkotlin.incremental=false
-      aab_tasks: :mipush:bundlePlayRelease
+      # Play is paused for this app: the play flavor is commented out of
+      # magiskDistribution in the root build, and the GitLab chain keeps
+      # android:release:aab / publish-play commented out too. Passing the
+      # paused :mipush:bundlePlayRelease here (a migration leftover) made
+      # the reusable build-aab job fail with "Task not found"; empty keeps
+      # that job skipped, mirroring the paused GitLab state. Uncomment the
+      # task together with the GitLab blocks to resume Play distribution.
+      aab_tasks: ''
       apk_roots: xmsf/build/outputs/apk mipush/build/outputs/apk
       app_module: mipush
       play_track_override: production
