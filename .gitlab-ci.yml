@@ -75,6 +75,15 @@ variables:
   # 200 response on 2026-10-30. Keep this aligned with XposedSmsCode/xinyi-relay.
   MIPUSH_GITLAB_LINUX_ARM64_RUNNER_TAG: "magisk-arm64-linux"
   MIPUSH_BUNDLE_RUNNER_TAG: "ci-android"
+  # B0-mid (2027-01-01): the lightweight mechanics jobs (telegram:ci,
+  # sync:github, sync:readme-badges) and the MR-only android:check gate run on
+  # the GitLab-hosted small Linux runner; measured budget ~190/400 free-tier
+  # compute minutes per month. renovate:gitlab deliberately stays on the
+  # self-hosted pool (it alone would eat ~320 min/month = 80% of the quota).
+  # Rollback = flip these two variables back (project CI/CD override or revert
+  # this commit); the next pipeline is back on the self-hosted tags.
+  MIPUSH_MECH_RUNNER_TAG: "saas-linux-small-amd64"
+  MIPUSH_CHECK_RUNNER_TAG: "saas-linux-small-amd64"
   # Zygisk ARM builds cross-compile against the pinned NDK and must stay on the
   # ARM host. `ci-android` is shared with the amd64 ct101 runner, so using it
   # here let this job land on amd64 and burn ~64 min before failing. This tag
@@ -271,7 +280,7 @@ android:build:
 android:check:
   extends: .magisk_android_build
   tags:
-    - $MIPUSH_BUILD_RUNNER_TAG
+    - $MIPUSH_CHECK_RUNNER_TAG
   stage: quality
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -407,7 +416,7 @@ telegram:ci:
   stage: release
   allow_failure: true
   tags:
-    - $MIPUSH_GITLAB_LINUX_ARM64_RUNNER_TAG
+    - $MIPUSH_MECH_RUNNER_TAG
   variables:
     MAGISK_TELEGRAM_PROJECT_TAG: "📌 #MiPushFramework"
     MAGISK_TELEGRAM_PROJECT_NAME: "MiPushFramework"
@@ -880,6 +889,9 @@ sync:github:
   # It also runs on the arm64 utility runner instead of ci-android, so a mirror
   # push no longer occupies a slot in the Android build queue.
   extends: .magisk_github_sync
+  # Tag override is the documented consumer knob of the shared anchor.
+  tags:
+    - $MIPUSH_MECH_RUNNER_TAG
   # Mirror synchronization is a required beta delivery gate. The shared anchor
   # fails explicitly when the protected GitHub mirror credential is unavailable.
   rules:
@@ -987,4 +999,4 @@ sync:readme-badges:
     - .magisk_utility_base
     - .magisk_readme_badges
   tags:
-    - $MIPUSH_GITLAB_LINUX_ARM64_RUNNER_TAG
+    - $MIPUSH_MECH_RUNNER_TAG
