@@ -604,7 +604,7 @@ android:release:apk:
     MAGISK_ANDROID_RELEASE_APK_BUILD_TYPES: "release debug"
     MAGISK_ANDROID_RELEASE_MAX_APK_BYTES: "52428800"
     MAGISK_ANDROID_RELEASE_ALLOW_NON_DEBUGGABLE_DEBUG: "true"
-    MAGISK_ANDROID_RELEASE_GRADLE_EXTRA_ARGS: "-PbuildSplits=true -Pkotlin.incremental=false -PminifyDebug"
+    MAGISK_ANDROID_RELEASE_GRADLE_EXTRA_ARGS: "-PbuildSplits=true -Pkotlin.incremental=false -PminifyDebug -PcompileSdk=DEV"
   resource_group: mipush-android-release-apk
   stage: build
   tags:
