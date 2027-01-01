@@ -245,7 +245,7 @@ jobs:
             -x verifyModuleBoundaries
       - name: Upload JUnit results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: MiPushFramework-test-merged-${{ github.run_number }}
           if-no-files-found: warn
@@ -494,7 +494,7 @@ jobs:
           bash scripts/ci/run_test_shards.sh "$MAGISK_ANDROID_TEST_SHARDS"
       - name: Upload JUnit results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: MiPushFramework-pure-modules-${{ github.run_number }}
           if-no-files-found: warn
@@ -731,7 +731,7 @@ jobs:
             --toolkit "$MAGISK_CI_TOOLKIT_DIR"
       - name: Upload JUnit results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: MiPushFramework-shared-compat-${{ github.run_number }}
           if-no-files-found: warn
