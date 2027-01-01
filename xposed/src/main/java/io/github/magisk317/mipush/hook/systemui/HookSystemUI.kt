@@ -407,7 +407,7 @@ class HookSystemUI : BaseHook() {
                                 )
                                 // The module no longer authors tints: substituted glyphs are
                                 // monochrome by construction, everything else is native. This
-                                // hook now exists purely for the observability log.
+                                // hook now exists purely for the local log.
                                 XLog.i(
                                     TAG,
                                     "tint decision pkg=${sbn.packageName} managed=$isMiPushManaged " +
