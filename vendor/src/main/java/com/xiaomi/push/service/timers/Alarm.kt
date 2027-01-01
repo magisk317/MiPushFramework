@@ -29,6 +29,8 @@ object Alarm {
         val alarmFallbackReason: String?,
         val alarmRegisteredAtMs: Long,
         val nextTriggerAtMs: Long,
+        /** Registered trigger on the SystemClock.elapsedRealtime axis (monotonic); 0 = unarmed. */
+        val nextTriggerAtElapsedMs: Long,
         val lastTimerCallbackAtMs: Long,
         val lastTimerCallbackDelayMs: Long,
     )
@@ -48,6 +50,7 @@ object Alarm {
                 alarmFallbackReason = null,
                 alarmRegisteredAtMs = 0L,
                 nextTriggerAtMs = 0L,
+                nextTriggerAtElapsedMs = 0L,
                 lastTimerCallbackAtMs = 0L,
                 lastTimerCallbackDelayMs = 0L,
             )
@@ -143,7 +146,7 @@ object Alarm {
     fun diagnosticSnapshot(nowElapsedRealtime: Long, nowWallClockMs: Long): DiagnosticSnapshot =
         synchronized(this) {
             sAlarmInstance?.diagnosticSnapshot(nowElapsedRealtime, nowWallClockMs)
-                ?: DiagnosticSnapshot(null, false, null, null, 0L, 0L, 0L, 0L)
+                ?: DiagnosticSnapshot(null, false, null, null, 0L, 0L, 0L, 0L, 0L)
         }
 
     private fun createProductAlarm(context: Context): IAlarm? {

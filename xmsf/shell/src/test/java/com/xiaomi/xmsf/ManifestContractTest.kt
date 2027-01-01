@@ -460,16 +460,27 @@ class ManifestContractTest {
         )
     }
     @Test
-    fun xmsf_does_not_request_obsolete_account_or_clock_app_permissions() {
+    fun xmsf_does_not_request_obsolete_account_permissions() {
         val document = parseManifest()
 
         assertFalse(
             hasUsesPermission(document, "android.permission.GET_ACCOUNTS"),
             "XMSF no longer queries AccountManager and must not request GET_ACCOUNTS",
         )
-        assertFalse(
+    }
+
+    @Test
+    fun xmsf_declares_use_exact_alarm_for_reliable_heartbeat() {
+        val document = parseManifest()
+
+        // Feature-first decision (2027-01): distribution is GitLab/GitHub releases, not Play, so
+        // XMSF holds the install-granted USE_EXACT_ALARM and keeps the push heartbeat on exact
+        // alarms (the inexact fallback was batched away by MIUI for 58 minutes in the noon
+        // incident; see ChannelKeeper). AlarmManagerTimer still downgrades to inexact when the
+        // appop is revoked, so an external revocation cannot break scheduling.
+        assertTrue(
             hasUsesPermission(document, "android.permission.USE_EXACT_ALARM"),
-            "XMSF uses user-controlled exact alarms, not the clock/calendar-only permission",
+            "XMSF heartbeat requires exact alarms; a swallowed inexact heartbeat deadens the reconnect chain",
         )
     }
 

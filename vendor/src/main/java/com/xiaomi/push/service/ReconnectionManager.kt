@@ -1,6 +1,7 @@
 package com.xiaomi.push.service
 
 import com.xiaomi.channel.commonutils.logger.MyLog
+import com.xiaomi.push.service.timers.Alarm
 import com.xiaomi.stats.StatsHandler
 
 class ReconnectionManager(
@@ -42,6 +43,14 @@ class ReconnectionManager(
         when (reconnectPlan.action) {
             PushReconnectAction.SkipNoReconnect -> {
                 MyLog.v("should not reconnect as no client or network.")
+                // Channel keeper: a policy-blocked evaluation must not be terminal. When the
+                // heartbeat alarm is unarmed (falldown stop, init race) re-arm it here so a later
+                // tick re-evaluates; the "armed but swallowed" shape is caught by the shell-side
+                // ChannelWatchdogJobService deadline sweep.
+                if (reconnectPlan.eventAction == "reconnect_blocked_by_policy" && !Alarm.isAlive()) {
+                    MyLog.w("blocked reconnect with unarmed heartbeat alarm; re-arming ping")
+                    Alarm.registerPing(true)
+                }
                 return
             }
 

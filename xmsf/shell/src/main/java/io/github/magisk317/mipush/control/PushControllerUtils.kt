@@ -23,6 +23,7 @@ import com.xiaomi.channel.commonutils.misc.ScheduledJobManager
 import com.xiaomi.mipush.sdk.MiPushClient
 import com.xiaomi.push.service.PushServiceConstants
 import io.github.magisk317.mipush.app.FirstRegister
+import io.github.magisk317.mipush.service.ChannelWatchdogJobService
 import io.github.magisk317.mipush.app.RetryRegister
 import io.github.magisk317.mipush.service.PushServiceStarter
 import io.github.magisk317.mipush.receiver.BootReceiver
@@ -79,6 +80,18 @@ object PushControllerUtils {
     @JvmStatic
     fun setPrefsEnable(value: Boolean, context: Context) {
         getPrefs(context).edit().putBoolean(Constants.KEY_ENABLE_PUSH, value).apply()
+        if (value) {
+            // The watchdog cancels its persisted job while push is disabled (see
+            // ChannelWatchdogJobService.onStartJob); re-arm from this choke point so that
+            // re-enabling restores the keeper immediately instead of waiting for the next
+            // boot or app start.
+            runCatching { ChannelWatchdogJobService.scheduleIfEnabled(context) }
+                .onFailure { error -> logW("channel watchdog re-arm on enable failed: ${error.message}") }
+        } else {
+            // Symmetric to the re-arm: disabling push stops the persisted job immediately
+            // instead of letting it wake once more before its own disabled branch cancels it.
+            ChannelWatchdogJobService.cancelScheduled(context)
+        }
     }
 
     @JvmStatic

@@ -68,6 +68,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Feature-first decision (2027-01): this fork ships via GitLab/GitHub releases, not Google
+         Play, so it holds the clock/calendar exact-alarm permission outright. USE_EXACT_ALARM is
+         install-granted and keeps canScheduleExactAlarms() true so the push heartbeat stays on
+         exact alarms; the inexact fallback was batched away by MIUI for 58 minutes in the noon
+         incident (see ChannelKeeper). -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
@@ -473,6 +479,12 @@
                 android:exported="false" />
         <service
                 android:name="com.xiaomi.push.service.XMJobService"
+                android:enabled="true"
+                android:exported="false"
+                android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- Channel keeper backstop: platform-owned periodic channel evaluation. -->
+        <service
+                android:name="io.github.magisk317.mipush.service.ChannelWatchdogJobService"
                 android:enabled="true"
                 android:exported="false"
                 android:permission="android.permission.BIND_JOB_SERVICE" />

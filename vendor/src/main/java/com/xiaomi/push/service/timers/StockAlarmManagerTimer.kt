@@ -135,6 +135,7 @@ open class StockAlarmManagerTimer(
         alarmRegisteredAtMs = alarmRegisteredAtMs,
         nextTriggerAtMs = if (nextPingElapsedRealtime == 0L) 0L else
             nowWallClockMs + (nextPingElapsedRealtime - nowElapsedRealtime),
+        nextTriggerAtElapsedMs = nextPingElapsedRealtime,
         lastTimerCallbackAtMs = lastTimerCallbackAtMs,
         lastTimerCallbackDelayMs = lastTimerCallbackDelayMs,
     )

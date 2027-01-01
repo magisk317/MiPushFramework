@@ -20,6 +20,7 @@ import io.github.magisk317.xposed.logging.XLog
 import io.github.magisk317.xposed.logging.FixedWindowLogLimiter
 import io.github.magisk317.mipush.push.hook.HookTraceCompat
 import io.github.magisk317.mipush.push.pipeline.MiPushRuntimeBridge
+import io.github.magisk317.mipush.service.ChannelKeeper
 import io.github.magisk317.mipush.service.ForegroundHelper
 import io.github.magisk317.mipush.service.PushServiceStarter
 import io.github.magisk317.mipush.service.XMPushServiceLifecycleBridge
@@ -106,6 +107,12 @@ open class MiPushFacadeService : Service() {
         )
         intent?.let(::submitStartIntent)
         if (isExternalIngress) {
+            // Channel keeper touchpoint: an external MiPush start is evidence that some client
+            // needs the channel, independent of whether this payload passes the ingress gate.
+            // One throttled reconnection evaluation per window, so a rejected payload can no
+            // longer mean "touched a dead channel with zero connection checks" (2027-01 noon:
+            // 85 external starts, zero evaluations). The gate itself stays authoritative.
+            ChannelKeeper.touchpoint(this, "facade_ingress")
             // System clients may invoke this compatibility facade with startForegroundService.
             // It only dispatches to XMPushServiceCore, so clear its started state before Android's
             // foreground-service deadline; bound Messenger clients remain bound independently.

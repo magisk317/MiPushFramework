@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.Intent
 import com.xiaomi.push.service.ClientEventDispatcher
 import io.github.magisk317.mipush.app.XSpaceXmsfInstallKeeper
+import io.github.magisk317.mipush.common.utils.logW
 import io.github.magisk317.mipush.runtime.PushRuntime
+import io.github.magisk317.mipush.service.ChannelWatchdogJobService
 
 /**
  * Created by Trumeet on 2017/8/25.
@@ -34,6 +36,14 @@ class BootReceiver : BroadcastReceiver() {
                 )
                 runCatching {
                     XSpaceXmsfInstallKeeper.scheduleForced(context, "BootReceiver.BOOT_COMPLETED")
+                    // Persisted jobs normally survive reboot; this call covers first installs
+                    // and devices where the persisted job was dropped. An already-pending job
+                    // is deliberately left alone so its periodic window is not reset. Guarded
+                    // on its own: a keeper scheduling failure must not skip the notification
+                    // and runtime boot handling below (same posture as every other keeper
+                    // call site).
+                    runCatching { ChannelWatchdogJobService.scheduleIfEnabled(context) }
+                        .onFailure { error -> logW("channel watchdog boot schedule failed: ${error.message}") }
                     ClientEventDispatcher().notifyServiceStarted(
                         context,
                         io.github.magisk317.mipush.bridge.MiPushRuntimeObserverBridge.getOrInstall(context),

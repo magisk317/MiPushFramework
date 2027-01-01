@@ -49,6 +49,8 @@ import io.github.magisk317.mipush.notification.StaleTargetNotificationCleanup
 import io.github.magisk317.mipush.utils.Hooker
 import io.github.magisk317.mipush.control.PushControllerUtils
 import io.github.magisk317.mipush.control.PushControllerUtils.isAppMainProc
+import io.github.magisk317.mipush.network.PushNetworkConnectivityMonitor
+import io.github.magisk317.mipush.service.ChannelWatchdogJobService
 import io.github.magisk317.mipush.notification.NotificationController
 import io.github.magisk317.mipush.notification.NotificationChannelManager
 import io.github.magisk317.mipush.notification.NotificationController.CHANNEL_WARN
@@ -193,6 +195,13 @@ open class MiPushFrameworkApp : Application() {
         PushRuntimeExecutionBridge.attach(this)
         PushRuntimeChannelTracker.attach(this)
         PushControllerUtils.startServiceFromPrefs(this)
+        // Channel keeper layers: ConnectivityService-driven wake-ups plus the platform-owned
+        // periodic floor. Both re-evaluate through the stock timer/plan paths. Guarded like
+        // every other keeper path: app startup must never fail because of the keeper.
+        runCatching { PushNetworkConnectivityMonitor.register(this) }
+            .onFailure { error -> logW("channel keeper network monitor startup failed: ${error.message}") }
+        runCatching { ChannelWatchdogJobService.scheduleIfEnabled(this) }
+            .onFailure { error -> logW("channel keeper watchdog schedule failed: ${error.message}") }
         StockSurfaceBootstrap.bootstrap(this)
         requestDozeWhiteList()
         // Android 17: Check for memory limit warnings
