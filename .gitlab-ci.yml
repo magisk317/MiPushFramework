@@ -76,14 +76,19 @@ variables:
   MIPUSH_GITLAB_LINUX_ARM64_RUNNER_TAG: "magisk-arm64-linux"
   MIPUSH_BUNDLE_RUNNER_TAG: "ci-android"
   # B0-mid (2027-01-01): the lightweight mechanics jobs (telegram:ci,
-  # sync:github, sync:readme-badges) and the MR-only android:check gate run on
-  # the GitLab-hosted small Linux runner; measured budget ~190/400 free-tier
-  # compute minutes per month. renovate:gitlab deliberately stays on the
-  # self-hosted pool (it alone would eat ~320 min/month = 80% of the quota).
-  # Rollback = flip these two variables back (project CI/CD override or revert
-  # this commit); the next pipeline is back on the self-hosted tags.
+  # sync:github, sync:readme-badges) run on the GitLab-hosted small Linux
+  # runner; measured budget ~190/400 free-tier compute minutes per month.
+  # renovate:gitlab deliberately stays on the self-hosted pool (it alone would
+  # eat ~320 min/month = 80% of the quota).
+  # B0-mid follow-up (2027-01-01, MR !157 first ride): the MR-only android:check
+  # gate is NOT SaaS-fit and moves back to ci-android. SaaS shared runners
+  # carry no Android SDK channel preset (/opt/android-sdk/channels/DEV-38.0-beta2);
+  # on a cold SDK AGP auto-installs build-tools 38.0.0-rc2 (the repo pins rc1
+  # and the upstream DEV channel has drifted), which breaks the renamed
+  # platforms;android-DEV target ("Failed to find target with hash string").
+  # Rule: only zero-Android-toolchain jobs may read the *_RUNNER_TAG SaaS knobs.
   MIPUSH_MECH_RUNNER_TAG: "saas-linux-small-amd64"
-  MIPUSH_CHECK_RUNNER_TAG: "saas-linux-small-amd64"
+  MIPUSH_CHECK_RUNNER_TAG: "ci-android"
   # Zygisk ARM builds cross-compile against the pinned NDK and must stay on the
   # ARM host. `ci-android` is shared with the amd64 ct101 runner, so using it
   # here let this job land on amd64 and burn ~64 min before failing. This tag
