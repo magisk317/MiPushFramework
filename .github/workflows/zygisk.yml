@@ -62,6 +62,14 @@ jobs:
       credentials:
         username: magisk317-bot
         password: ${{ secrets.GITLAB_TOKEN }}
+    # Container jobs default every run: to `sh -e`, and the zygisk-rust
+    # image's /bin/sh is dash -- dash rejects bash arrays at parse time and
+    # does not know `set -o pipefail`. Every run: below is written in bash to
+    # match the GitLab before_script/script semantics it mirrors, so pin the
+    # interpreter job-wide instead of making six scripts POSIX-poor.
+    defaults:
+      run:
+        shell: bash
     # Cold run pays the NDK download + unzip and a full crates build; GitLab
     # measured 16.5s warm / 63.5s on a cold-cache scheduled run.
     timeout-minutes: 45
