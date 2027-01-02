@@ -116,6 +116,13 @@ variables:
   MAGISK_GRADLE_ARGS: "--warning-mode all"
   MAGISK_ANDROID_RELEASE_PACKAGE_NAME: "io.github.magisk317.mipush"
   MAGISK_ANDROID_RELEASE_PLAY_URL: "https://play.google.com/store/apps/details?id=io.github.magisk317.mipush"
+  # Play distribution is retired for MiPush (owner decision: no more Play
+  # releases; the listing stays dormant). The "Get it on Google Play" badge
+  # must not appear on any release surface: GitLab / GitHub /
+  # Xposed-Modules-Repo / Telegram. Global scope so every surface, including
+  # ones added later, inherits the off switch; the toolkit release renderer
+  # would otherwise append the badge by default.
+  MAGISK_ANDROID_RELEASE_SHOW_PLAY_LINK: "false"
   MAGISK_ANDROID_RELEASE_PUBLISH_PLAY: "true"
   # NOTE: the Play track is selected by MAGISK_PLAY_TRACK_OVERRIDE (consumed by
   # the toolkit's resolve_play_release.sh) and is set explicitly by
@@ -433,9 +440,8 @@ telegram:ci:
     MAGISK_TELEGRAM_OTA_VERSION_PATH: "ci-dist/io.github.magisk317.mipush/version.txt"
     MAGISK_TELEGRAM_OTA_RUNTIME_VERSION_PATH: "ci-dist/com.xiaomi.xmsf/version.txt"
     MAGISK_TELEGRAM_OTA_MARKER_PATH: "ci-dist/telegram-announcement.txt"
-    # MiPush no longer ships through Google Play; keep the Play store link out
-    # of release announcements (the toolkit template appends it by default).
-    MAGISK_ANDROID_RELEASE_SHOW_PLAY_LINK: "false"
+    # MAGISK_ANDROID_RELEASE_SHOW_PLAY_LINK=false now lives in the global
+    # variables block and covers this job.
     MAGISK_TELEGRAM_CI_ARTIFACT_PATTERNS: |-
       *arm64-v8a*.apk
       arm64-v8a_*.zip
@@ -728,10 +734,8 @@ telegram:release:
     MAGISK_TELEGRAM_RELEASE_ARTIFACT_PATTERNS: |-
       *arm64-v8a*.apk
       arm64-v8a_*.zip
-    # Play publishing is suspended pending store review; the announcement must
-    # not advertise a store page that cannot serve this version. Drop the
-    # override when the Play jobs come back.
-    MAGISK_ANDROID_RELEASE_SHOW_PLAY_LINK: "false"
+    # MAGISK_ANDROID_RELEASE_SHOW_PLAY_LINK=false now lives in the global
+    # variables block and covers this job.
     # Use TG_RELEASE_CHAT_ID instead of TG_CHAT_ID so that the project-level
     # TG_CHAT_ID (which retargets CI to the new room) does NOT override this.
     TG_RELEASE_CHAT_ID: "-1003532345372"
