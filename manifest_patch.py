@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # Applies Xiaomi HyperOS "小米Widget" registration markers + compliant widget names.
 # Run from the repo root: python3 manifest_patch.py
-import io
 
 BASE = "mipush/src/main"
 MANIFEST = f"{BASE}/AndroidManifest.xml"

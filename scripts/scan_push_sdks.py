@@ -18,7 +18,6 @@ import tempfile
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
 
 
 FAMILIES = {
