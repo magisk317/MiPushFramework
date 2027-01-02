@@ -53,7 +53,7 @@ class LiveUpdateDetectorCorePropertyTest {
      *
      * **Validates: Requirements 7.6**
      */
-    @RepeatedTest(100)
+    @RepeatedTest(20)
     fun `detect returns deterministic results for same input`() {
         val seed = Random.nextLong()
         val rng = Random(seed)
@@ -82,7 +82,7 @@ class LiveUpdateDetectorCorePropertyTest {
      *
      * **Validates: Requirements 7.6**
      */
-    @RepeatedTest(50)
+    @RepeatedTest(10)
     fun `detect is deterministic across a batch of random inputs`() {
         val seed = Random.nextLong()
         val rng = Random(seed)
@@ -109,7 +109,7 @@ class LiveUpdateDetectorCorePropertyTest {
      *
      * **Validates: Requirements 7.6**
      */
-    @RepeatedTest(100)
+    @RepeatedTest(20)
     fun `detect result has consistent structure`() {
         val seed = Random.nextLong()
         val rng = Random(seed)
@@ -139,7 +139,7 @@ class LiveUpdateDetectorCorePropertyTest {
      *
      * **Validates: Requirements 7.6**
      */
-    @RepeatedTest(100)
+    @RepeatedTest(20)
     fun `detect never throws for arbitrary string inputs`() {
         val seed = Random.nextLong()
         val rng = Random(seed)

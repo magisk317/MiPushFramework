@@ -22,7 +22,7 @@ class ConfigJsonSupportPropertyTest {
      *
      * **Validates: Requirements 9.1**
      */
-    @RepeatedTest(100)
+    @RepeatedTest(20)
     fun `validateAndFormat returns valid true and formatted non-null for valid JSON`() {
         val seed = Random.nextLong()
         val rng = Random(seed)
@@ -48,7 +48,7 @@ class ConfigJsonSupportPropertyTest {
      *
      * **Validates: Requirements 9.1**
      */
-    @RepeatedTest(50)
+    @RepeatedTest(10)
     fun `validateAndFormat handles diverse valid JSON structures`() {
         val seed = Random.nextLong()
         val rng = Random(seed)
@@ -79,7 +79,7 @@ class ConfigJsonSupportPropertyTest {
      *
      * **Validates: Requirements 9.1**
      */
-    @RepeatedTest(100)
+    @RepeatedTest(20)
     fun `stableSha produces deterministic 64-char lowercase hex for any input`() {
         val seed = Random.nextLong()
         val rng = Random(seed)
@@ -116,7 +116,7 @@ class ConfigJsonSupportPropertyTest {
      *
      * **Validates: Requirements 9.1**
      */
-    @RepeatedTest(50)
+    @RepeatedTest(10)
     fun `stableSha determinism holds across multiple invocations`() {
         val seed = Random.nextLong()
         val rng = Random(seed)

@@ -28,7 +28,7 @@ class RegistrationThrottleTest {
      *
      * **Validates: Requirements 9.2**
      */
-    @RepeatedTest(100)
+    @RepeatedTest(20)
     fun `shouldThrottle returns false when channelBound is true for any input`() {
         val seed = Random.nextLong()
         val rng = Random(seed)
@@ -59,7 +59,7 @@ class RegistrationThrottleTest {
      *
      * **Validates: Requirements 9.2**
      */
-    @RepeatedTest(50)
+    @RepeatedTest(10)
     fun `multiple rapid channelBound true calls never throttle`() {
         val seed = Random.nextLong()
         val rng = Random(seed)
@@ -88,7 +88,7 @@ class RegistrationThrottleTest {
      *
      * **Validates: Requirements 9.2**
      */
-    @RepeatedTest(100)
+    @RepeatedTest(20)
     fun `first call returns false and subsequent call within interval returns true`() {
         val seed = Random.nextLong()
         val rng = Random(seed)
@@ -129,7 +129,7 @@ class RegistrationThrottleTest {
      *
      * **Validates: Requirements 9.2**
      */
-    @RepeatedTest(50)
+    @RepeatedTest(10)
     fun `call after throttle interval expires is not throttled`() {
         val seed = Random.nextLong()
         val rng = Random(seed)

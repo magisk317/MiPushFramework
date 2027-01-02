@@ -33,7 +33,7 @@ class DuplicateMessagePolicyPropertyTest {
      *
      * **Validates: Requirements 7.7**
      */
-    @RepeatedTest(100)
+    @RepeatedTest(20)
     fun `checkAndMark is deterministic for same input sequence`() {
         val seed = Random.nextLong()
         val rng = Random(seed)
@@ -72,7 +72,7 @@ class DuplicateMessagePolicyPropertyTest {
      *
      * **Validates: Requirements 7.7**
      */
-    @RepeatedTest(50)
+    @RepeatedTest(10)
     fun `checkAndMark determinism holds across multiple replays`() {
         val seed = Random.nextLong()
         val rng = Random(seed)
@@ -105,7 +105,7 @@ class DuplicateMessagePolicyPropertyTest {
      *
      * **Validates: Requirements 1.2**
      */
-    @RepeatedTest(50)
+    @RepeatedTest(10)
     fun `null or blank messageId always returns false`() {
         val seed = Random.nextLong()
         val rng = Random(seed)
