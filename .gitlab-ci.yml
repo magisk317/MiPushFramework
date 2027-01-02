@@ -107,8 +107,6 @@ variables:
   # so the MR pipeline would otherwise run the quality stage on merged code.
   MAGISK_CANCEL_MERGED_MR_PIPELINES: "true"
   GIT_DEPTH: "0"
-  GIT_SUBMODULE_STRATEGY: recursive
-  GIT_SUBMODULE_DEPTH: "0"
   MAGISK_ANDROID_SDKMANAGER_CHANNEL: "3"
   MAGISK_ANDROID_COMPILE_SDK: "DEV"
   # Telegram announcements resolve bare #N changelog references here.
