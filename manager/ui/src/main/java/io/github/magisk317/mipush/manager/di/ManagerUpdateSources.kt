@@ -72,6 +72,11 @@ object ManagerUpdateSources {
         buildProvenance = { isCiOrDebugBuild },
         currentCommitHash = { BuildConfig.GIT_COMMIT },
         trackCiOverride = { preferences.trackCiBuildsOverride.first() },
+        // Naming the applicationId mounts the npm CI-index carrier leg (kit maps this id
+        // to @magisk317/mipush-ci) behind the GitLab CI artifact leg on the CI track; the
+        // carrier ships the same manifest as a domestic-fast fallback. See ui-kit's
+        // CiIndexUpdateSource for the chain order and fall-through contract.
+        ciIndexPackageName = { BuildConfig.APPLICATION_ID },
     )
 
     /**
