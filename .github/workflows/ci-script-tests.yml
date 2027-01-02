@@ -113,6 +113,23 @@ jobs:
             exit 1
           fi
 
+      - name: Shell lint (shellcheck)
+        run: |
+          # Fleet lint tri-gate batch (narrow posture): only error severity
+          # gates. Warning severity is counted for governance visibility and
+          # never fails the job.
+          git ls-files -z '*.sh' | xargs -0 -r shellcheck -S error
+          sc_json="$(git ls-files -z '*.sh' | xargs -0 -r shellcheck -S warning --format=json1 || true)"
+          warning_count="$(printf '%s\n' "$sc_json" | { grep -o '"level":"warning"' || true; } | wc -l)"
+          echo "shellcheck warning-severity findings (visibility only, not gating): ${warning_count}"
+
+      - name: Python lint (ruff F)
+        run: |
+          # Fleet lint tri-gate batch: F (pyflakes) rules only, scoped to the
+          # repo's two python faces. No format/import-sort scope here.
+          python3 -m pip install --user ruff==0.9.6
+          ~/.local/bin/ruff check --select F --output-format concise manifest_patch.py scripts/
+
       - name: Report status to GitLab
         if: always()
         continue-on-error: true
