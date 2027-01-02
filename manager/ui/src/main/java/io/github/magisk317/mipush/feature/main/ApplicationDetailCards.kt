@@ -56,9 +56,12 @@ internal fun ApplicationIdentityCard(info: ManagerApplication) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     AppIconImage(packageName = info.packageName, size = 64.dp)
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        // miuix bare Text defaulted to TextStyles.main (17.sp, bytecode-verified);
+                        // no kit role maps to main, so pin the size to stay byte-faithful.
                         AppText(
                             text = info.appName,
                             modifier = Modifier.basicMarquee(),
+                            fontSize = 17.sp,
                             fontWeight = MiuixListTitleWeight,
                             maxLines = 1,
                             softWrap = false,
