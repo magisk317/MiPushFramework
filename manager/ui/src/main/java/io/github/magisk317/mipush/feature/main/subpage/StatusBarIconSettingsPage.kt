@@ -30,13 +30,13 @@ import io.github.magisk317.mipush.manager.preferences.RuntimePreferenceWriteOutc
 import io.github.magisk317.uikit.common.AppSnackbarDuration
 import io.github.magisk317.uikit.common.AppSnackbarHostState
 import io.github.magisk317.uikit.preference.SectionCard
+import io.github.magisk317.uikit.surface.AppCard
 import io.github.magisk317.uikit.surface.SectionColumn
 import io.github.magisk317.uikit.theme.UiKitStyle
 import io.github.magisk317.uikit.theme.currentUiKitStyle
 import io.github.magisk317.uikit.theme.spacing
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AppSettings
 import top.yukonga.miuix.kmp.icon.symbol.Notifications
@@ -201,7 +201,7 @@ private fun StatusBarIconSettingsBody(
         ),
     ) {
         if (miuix) {
-            Card(modifier = Modifier.fillMaxWidth()) { items() }
+            AppCard(modifier = Modifier.fillMaxWidth()) { items() }
             return@SectionColumn
         }
         SectionCard(

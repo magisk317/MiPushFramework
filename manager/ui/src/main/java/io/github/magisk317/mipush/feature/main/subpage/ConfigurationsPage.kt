@@ -3,7 +3,6 @@
 package io.github.magisk317.mipush.feature.main.subpage
 
 import io.github.magisk317.uikit.surface.rememberSearchOverlayState
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import io.github.magisk317.uikit.surface.AppDialogTitle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.imePadding
@@ -692,7 +691,7 @@ fun ConfigurationEditor(
                             ) {
                                 if (miuix && selectedContent == null && uiState.isLoading) {
                                     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                                        CircularProgressIndicator()
+                                        AppCircularProgressIndicator()
                                     }
                                 } else if (selectedContent == null) {
                                     WorkspaceEmptyState(

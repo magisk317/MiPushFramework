@@ -23,9 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -52,7 +50,9 @@ import io.github.magisk317.mipush.common.BuildConfig
 import io.github.magisk317.mipush.manager.connection.SystemUiHookLiveness
 import io.github.magisk317.mipush.manager.connection.classifySystemUiHook
 import io.github.magisk317.mipush.manager.connection.systemUiHookCommitIsStale
+import io.github.magisk317.uikit.surface.AppAlertDialog
 import io.github.magisk317.uikit.surface.AppIcon
+import io.github.magisk317.uikit.surface.AppTextButton
 import io.github.magisk317.uikit.surface.DetailSectionCard
 import io.github.magisk317.uikit.surface.SectionColumn
 import io.github.magisk317.uikit.surface.WorkspaceListItem
@@ -304,7 +304,7 @@ private fun ModuleHookSection(
         )
     }
     if (showRestartDialog) {
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { showRestartDialog = false },
             title = {
                 AppText(
@@ -321,27 +321,21 @@ private fun ModuleHookSection(
                 )
             },
             confirmButton = {
-                TextButton(
+                AppTextButton(
+                    text = stringResource(R.string.connection_status_systemui_restart_dialog_confirm),
+                    color = appColor(AppColorRole.OnSurface),
                     onClick = {
                         showRestartDialog = false
                         viewModel.restartSystemUi()
                     },
-                ) {
-                    AppText(
-                        text = stringResource(R.string.connection_status_systemui_restart_dialog_confirm),
-                        role = AppTextRole.Body,
-                        color = appColor(AppColorRole.OnSurface),
-                    )
-                }
+                )
             },
             dismissButton = {
-                TextButton(onClick = { showRestartDialog = false }) {
-                    AppText(
-                        text = stringResource(R.string.connection_status_systemui_restart_dialog_cancel),
-                        role = AppTextRole.Body,
-                        color = appColor(AppColorRole.OnSurfaceVariant),
-                    )
-                }
+                AppTextButton(
+                    text = stringResource(R.string.connection_status_systemui_restart_dialog_cancel),
+                    color = appColor(AppColorRole.OnSurfaceVariant),
+                    onClick = { showRestartDialog = false },
+                )
             },
         )
     }

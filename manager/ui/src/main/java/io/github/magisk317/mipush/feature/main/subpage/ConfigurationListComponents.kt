@@ -36,6 +36,7 @@ import io.github.magisk317.mipush.main.viewmodel.IconLibraryEntry
 import io.github.magisk317.mipush.manager.R
 import io.github.magisk317.mipush.utils.ConfigDefaults
 import io.github.magisk317.uikit.preference.AppArrowItem
+import io.github.magisk317.uikit.surface.AppCard
 import io.github.magisk317.uikit.surface.AppCircularProgressIndicator
 import io.github.magisk317.uikit.surface.AppIcon
 import io.github.magisk317.uikit.surface.AppLinearProgressIndicator
@@ -53,7 +54,6 @@ import io.github.magisk317.uikit.theme.appShape
 import io.github.magisk317.uikit.theme.currentUiKitStyle
 import io.github.magisk317.uikit.theme.spacing
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.File
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -229,7 +229,7 @@ internal fun ConfigListEntry(
         val category = secondarySubtitle.takeUnless { it == item.path || it.all(Char::isDigit) }
         val update = item.local?.lastModified?.takeIf { it > 0L }?.asReadableTime()
             ?: item.remote?.updatedAt.asReadableRemoteTime()
-        Card(Modifier.fillMaxWidth()) {
+        AppCard(modifier = Modifier.fillMaxWidth()) {
             AppArrowItem(
                 title = primaryTitle,
                 summary = listOfNotNull(category, update?.substringBefore(' ')).joinToString(" · "),
@@ -351,7 +351,7 @@ internal fun IconLibraryEntryRow(
         }
     }
     if (currentUiKitStyle() == UiKitStyle.Miuix) {
-        Card(modifier.fillMaxWidth()) {
+        AppCard(modifier = modifier.fillMaxWidth()) {
             BasicComponent(
                 title = entry.label.ifBlank { entry.packageName },
                 summary = buildList {

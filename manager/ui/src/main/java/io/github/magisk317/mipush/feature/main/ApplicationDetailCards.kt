@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -44,49 +43,48 @@ import io.github.magisk317.uikit.theme.UiKitStyle
 import io.github.magisk317.uikit.theme.appColor
 import io.github.magisk317.uikit.theme.currentUiKitStyle
 import io.github.magisk317.uikit.theme.spacing
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun ApplicationIdentityCard(info: ManagerApplication) {
     if (currentUiKitStyle() == UiKitStyle.Miuix) {
         val colors = MiuixTheme.colorScheme
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            insideMargin = PaddingValues(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AppIconImage(packageName = info.packageName, size = 64.dp)
-                Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                    Text(
-                        text = info.appName,
-                        modifier = Modifier.basicMarquee(),
-                        fontWeight = MiuixListTitleWeight,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                    Text(
-                        text = info.packageName,
-                        modifier = Modifier.basicMarquee(),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = colors.onSurfaceVariantSummary,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                    Text(
-                        text = stringResource(RegistrationStateStyle.registrationLabelResOf(info)) + " · " +
-                            stringResource(if (info.existServices) R.string.app_detail_service_ready else R.string.mipush_services_not_found),
-                        fontSize = 12.sp,
-                        color = colors.onSurfaceVariantSummary,
-                    )
-                    val lastPush = if (info.lastReceiveTimeMs > 0L) {
-                        stringResource(R.string.app_detail_last_push) + "  " + formatTime(info.lastReceiveTimeMs)
-                    } else {
-                        stringResource(R.string.app_detail_no_push_yet)
+        AppCard(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AppIconImage(packageName = info.packageName, size = 64.dp)
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        AppText(
+                            text = info.appName,
+                            modifier = Modifier.basicMarquee(),
+                            fontWeight = MiuixListTitleWeight,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                        AppText(
+                            text = info.packageName,
+                            modifier = Modifier.basicMarquee(),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = colors.onSurfaceVariantSummary,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                        AppText(
+                            text = stringResource(RegistrationStateStyle.registrationLabelResOf(info)) + " · " +
+                                stringResource(if (info.existServices) R.string.app_detail_service_ready else R.string.mipush_services_not_found),
+                            fontSize = 12.sp,
+                            color = colors.onSurfaceVariantSummary,
+                        )
+                        val lastPush = if (info.lastReceiveTimeMs > 0L) {
+                            stringResource(R.string.app_detail_last_push) + "  " + formatTime(info.lastReceiveTimeMs)
+                        } else {
+                            stringResource(R.string.app_detail_no_push_yet)
+                        }
+                        AppText(text = lastPush, fontSize = 12.sp, color = colors.onSurfaceVariantSummary)
                     }
-                    Text(lastPush, fontSize = 12.sp, color = colors.onSurfaceVariantSummary)
                 }
             }
         }

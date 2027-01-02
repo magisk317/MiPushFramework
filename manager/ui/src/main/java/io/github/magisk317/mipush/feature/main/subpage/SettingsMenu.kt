@@ -3,6 +3,7 @@ package io.github.magisk317.mipush.feature.main.subpage
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -29,6 +30,7 @@ import io.github.magisk317.uikit.common.AppSnackbarHost
 import io.github.magisk317.uikit.common.AppSnackbarHostState
 import io.github.magisk317.uikit.preference.AppArrowItem
 import io.github.magisk317.uikit.preference.SectionCard
+import io.github.magisk317.uikit.surface.AppCard
 import io.github.magisk317.uikit.surface.DoubleTapToTopOverlay
 import io.github.magisk317.uikit.surface.PageScaffoldExpressive
 import io.github.magisk317.uikit.surface.PageScaffoldMiuix
@@ -37,7 +39,6 @@ import io.github.magisk317.uikit.theme.UiKitStyle
 import io.github.magisk317.uikit.theme.currentUiKitStyle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ControlCenter
 import top.yukonga.miuix.kmp.icon.symbol.Notifications
@@ -88,14 +89,18 @@ internal enum class SettingsDetail(@StringRes val title: Int, @StringRes val pag
 }
 
 /**
- * Track-adaptive menu card: the raw Miuix card preserves the established Miuix
- * home look byte-for-byte while the Expressive track gets the kit's section
- * card, mirroring the ThemeGroup precedent in the theme page.
+ * Track-adaptive menu card: the Miuix track keeps the established home look
+ * through the kit's AppCard shell while the Expressive track gets the kit's
+ * section card, mirroring the ThemeGroup precedent in the theme page.
  */
 @Composable
 internal fun SettingsMenuCard(content: @Composable ColumnScope.() -> Unit) {
     if (currentUiKitStyle() == UiKitStyle.Miuix) {
-        Card(modifier = Modifier.fillMaxWidth(), content = content)
+        AppCard(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                content()
+            }
+        }
     } else {
         SectionCard(title = null, content = content)
     }

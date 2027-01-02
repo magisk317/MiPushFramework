@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import io.github.magisk317.mipush.manager.R
 import io.github.magisk317.mipush.manager.application.ManagerApplication
 import io.github.magisk317.uikit.preference.SettingsChoiceRow
+import io.github.magisk317.uikit.surface.AppCard
 import io.github.magisk317.uikit.surface.AppCircularProgressIndicator
 import io.github.magisk317.uikit.surface.AppPrimaryButton
 import io.github.magisk317.uikit.surface.AppTextButton
@@ -27,7 +28,6 @@ import io.github.magisk317.uikit.theme.UiKitStyle
 import io.github.magisk317.uikit.theme.appColor
 import io.github.magisk317.uikit.theme.currentUiKitStyle
 import io.github.magisk317.uikit.theme.spacing
-import top.yukonga.miuix.kmp.basic.Card
 
 @Composable
 internal fun ApplicationRegistrationCard(
@@ -145,7 +145,7 @@ internal fun ApplicationRegistrationCard(
         }
     }
     if (miuix) {
-        Card(Modifier.fillMaxWidth()) { content() }
+        AppCard(modifier = Modifier.fillMaxWidth()) { content() }
     } else {
         DetailSectionCard(title = title) { content() }
     }

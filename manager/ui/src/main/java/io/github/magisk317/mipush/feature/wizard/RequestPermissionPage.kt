@@ -68,6 +68,7 @@ import io.github.magisk317.uikit.onboarding.OnboardingActionRowCard
 import io.github.magisk317.uikit.onboarding.OnboardingInfoCard
 import io.github.magisk317.uikit.onboarding.OnboardingItemState
 import io.github.magisk317.uikit.onboarding.OnboardingLogCard
+import io.github.magisk317.uikit.surface.AppCard
 import io.github.magisk317.uikit.surface.AppIcon
 import io.github.magisk317.uikit.surface.AppIconButton
 import io.github.magisk317.uikit.surface.AppPrimaryButton
@@ -85,8 +86,6 @@ import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val TAG = "WizardPermission"
@@ -384,10 +383,10 @@ private fun PermissionSinglePage(
     ) {
         if (miuix) {
             item {
-                Text(
+                AppText(
                     text = stringResource(R.string.wizard_report_granted, grantedCount, totalCount),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    style = MiuixTheme.textStyles.body2,
+                    role = AppTextRole.BodySmall,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
@@ -447,8 +446,10 @@ private fun PermissionSinglePage(
                     stringResource(resId, entry.title)
                 }
                 if (miuix) {
-                    Card(Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
-                        Text(lines.joinToString("\n"), style = MiuixTheme.textStyles.body2)
+                    AppCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            AppText(text = lines.joinToString("\n"), role = AppTextRole.BodySmall)
+                        }
                     }
                 } else {
                     OnboardingLogCard(lines = lines)
@@ -462,10 +463,10 @@ private fun PermissionSinglePage(
                 }
             }
             item {
-                Text(
+                AppText(
                     text = wizardIntroSummary(),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                    style = MiuixTheme.textStyles.body2,
+                    role = AppTextRole.BodySmall,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
