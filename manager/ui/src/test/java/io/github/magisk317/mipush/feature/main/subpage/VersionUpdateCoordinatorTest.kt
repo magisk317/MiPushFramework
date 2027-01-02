@@ -436,6 +436,98 @@ class VersionUpdateCoordinatorTest {
     }
 
     @Test
+    fun `startup probe badges the rows but never opens the paired dialog`() = runBlocking {
+        val controller = mockk<VersionUpdateController>(relaxed = true)
+        val delivery = FakeXmsfDelivery(latest = XmsfLatestCheck.Available(runtimeManifest("1.0.10")))
+        val coordinator = coordinator(
+            manager = UpdateCheckResult.Available(
+                managerManifest("2.0.0", force = false, branch = "beta"), 1900, "1.0.9", force = false,
+            ),
+            controller = controller,
+            delivery = delivery,
+        )
+
+        coordinator.checkOnStartup()
+
+        // 2027-01-02 owner decision: the voluntary CI offer is a row badge,
+        // not a dialog. The hints light both rows; nothing opens, adopts or
+        // installs behind the user's back.
+        assertFalse(coordinator.pairedVisible.value)
+        assertTrue(coordinator.managerHint.value is VersionRowHint.Available)
+        assertTrue(coordinator.runtimeHint.value is VersionRowHint.Available)
+        assertEquals(emptyList<String>(), delivery.installCalls)
+        verify(exactly = 0) { controller.check(any()) }
+        verify(exactly = 0) { controller.adoptAvailable(any()) }
+    }
+
+    @Test
+    fun `a manual row check still opens the paired dialog without any forced flag`() = runBlocking {
+        val controller = mockk<VersionUpdateController>(relaxed = true)
+        val coordinator = coordinator(
+            manager = UpdateCheckResult.Available(
+                managerManifest("2.0.0", force = false, branch = "beta"), 1900, "1.0.9", force = false,
+            ),
+            controller = controller,
+            // A consistent pair: matching version names keep the warning away.
+            delivery = FakeXmsfDelivery(latest = XmsfLatestCheck.Available(runtimeManifest("2.0.0"))),
+        )
+
+        val report = coordinator.checkAndShowPaired()
+
+        assertTrue(report != null)
+        assertTrue(coordinator.pairedVisible.value)
+        assertEquals(null, coordinator.pairedMismatch.value)
+    }
+
+    @Test
+    fun `a non-forced CI offer still surfaces the manager runtime mismatch in the dialog`() = runBlocking {
+        val controller = mockk<VersionUpdateController>(relaxed = true)
+        val coordinator = coordinator(
+            manager = UpdateCheckResult.Available(
+                managerManifest("2.0.0", force = false, branch = "beta"), 1900, "1.0.9", force = false,
+            ),
+            controller = controller,
+            delivery = FakeXmsfDelivery(latest = XmsfLatestCheck.Available(runtimeManifest("1.0.10"))),
+        )
+
+        coordinator.checkAndShowPaired()
+
+        // force is gone from CI manifests (ui-kit v1.2.0); the CI track itself
+        // (the branch-named staging) keeps the consistency check alive and the
+        // paired dialog carries the warning verbatim before the user starts.
+        assertTrue(coordinator.pairedVisible.value)
+        assertEquals(
+            "runtime version does not match manager version",
+            coordinator.pairedMismatch.value,
+        )
+    }
+
+    @Test
+    fun `the legacy guard still blocks a CI-track manager alone without force`() = runBlocking {
+        val controller = mockk<VersionUpdateController>(relaxed = true)
+        val delivery = FakeXmsfDelivery(latest = XmsfLatestCheck.Available(runtimeManifest("1.0.10")))
+        val coordinator = coordinator(
+            manager = UpdateCheckResult.Available(
+                managerManifest("2.0.0", force = false, branch = "beta"), 1900, "1.0.9", force = false,
+            ),
+            controller = controller,
+            delivery = delivery,
+        )
+
+        coordinator.checkAndUpdate()
+
+        // installLocked's correctness guard survives the force retirement:
+        // on the CI track the reason turns the runtime row red and the
+        // manager refuses to go alone against a mismatched runtime.
+        assertEquals(
+            VersionRowHint.Failed("runtime version does not match manager version"),
+            coordinator.runtimeHint.value,
+        )
+        assertEquals(emptyList<String>(), delivery.installCalls)
+        verify(exactly = 0) { controller.check(any()) }
+    }
+
+    @Test
     fun `retired pair on startup does not open the dialog`() = runBlocking {
         val journal = InMemoryPairedOtaJournal().apply {
             begin(2000L, "2.0.0", "1.0.9")
@@ -500,11 +592,16 @@ class VersionUpdateCoordinatorTest {
         }
     }
 
-    private fun managerManifest(versionName: String, force: Boolean = false) = UpdateManifest(
+    private fun managerManifest(
+        versionName: String,
+        force: Boolean = false,
+        branch: String = "",
+    ) = UpdateManifest(
         versionCode = 2000,
         versionName = versionName,
         apkUrl = "https://example.com/mipush.apk",
         force = force,
+        branch = branch,
     )
 
     private fun runtimeManifest(versionName: String) = XmsfRuntimeManifest(

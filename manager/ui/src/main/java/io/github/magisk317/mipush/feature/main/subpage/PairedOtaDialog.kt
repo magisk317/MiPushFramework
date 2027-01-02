@@ -74,6 +74,7 @@ internal fun PairedOtaDialog(
     val managerInstallStarted by coordinator.managerInstallStarted.collectAsState()
     val managerHint by coordinator.managerHint.collectAsState()
     val runtimeHint by coordinator.runtimeHint.collectAsState()
+    val mismatch by coordinator.pairedMismatch.collectAsState()
     val managerState by controller.state.collectAsState()
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -142,6 +143,16 @@ internal fun PairedOtaDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
+                // Pair-consistency warning for a voluntary CI-track offer:
+                // it says what disagrees, it never takes the Start choice away
+                // (2027-01-02: the paired dialog went advisory, not coercive).
+                mismatch?.takeIf { !started }?.let { reason ->
+                    AppText(
+                        text = reason,
+                        role = AppTextRole.BodySmall,
+                        color = appColor(AppColorRole.Tertiary),
+                    )
+                }
                 PairedOtaRow(
                     title = stringResource(R.string.paired_ota_manager),
                     model = managerRow,

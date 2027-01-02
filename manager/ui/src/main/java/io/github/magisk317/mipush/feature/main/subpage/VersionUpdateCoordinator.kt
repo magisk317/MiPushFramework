@@ -240,6 +240,15 @@ internal class VersionUpdateCoordinator(
     private val _managerInstallStarted = MutableStateFlow(false)
     val managerInstallStarted: StateFlow<Boolean> = _managerInstallStarted.asStateFlow()
 
+    /**
+     * Pair-consistency warning for the dialog currently open (see
+     * [pairedRuntimeReason]): non-null right before the user starts a
+     * voluntary CI-track transaction whose manager and runtime legs disagree.
+     * Advisory only — starting is never blocked by it.
+     */
+    private val _pairedMismatch = MutableStateFlow<String?>(null)
+    val pairedMismatch: StateFlow<String?> = _pairedMismatch.asStateFlow()
+
     private var latestReport: VersionCheckReport? = null
 
     // Auto-clear timers for the terminal no-op states; writes come from both the
@@ -376,12 +385,19 @@ internal class VersionUpdateCoordinator(
     fun dismissPaired() {
         if (_pairedStarted.value && !managerCompleted.value && pairedOtaJournal.read() != null) return
         _pairedVisible.value = false
+        _pairedMismatch.value = null
         if (_managerHint.value is VersionRowHint.Installed) _managerHint.value = VersionRowHint.Hidden
         if (_runtimeHint.value is VersionRowHint.Installed) _runtimeHint.value = VersionRowHint.Hidden
     }
 
     private fun preparePaired(report: VersionCheckReport) {
         latestReport = report
+        // The dialog re-reads consistency on every open, keyed off the CI
+        // track rather than force (2027-01-02): a voluntary offer that
+        // disagrees with its runtime leg says so inside the dialog instead of
+        // hiding the fact or blocking the choice.
+        _pairedMismatch.value = (report.manager as? UpdateCheckResult.Available)
+            ?.let { pairedRuntimeReason(it.manifest, report.runtime) }
         if (!hasPairedUpdate(report)) {
             _pairedVisible.value = false
             return
@@ -426,10 +442,16 @@ internal class VersionUpdateCoordinator(
      * Cold-start entry point. CI builds always reach this method through the
      * shared startup policy; non-CI builds retain their existing
      * channel policy. A pending manager-first transaction is resumed before
-     * probing a new update. A transaction whose manager leg already landed
+     * probing a new update — that resume dialog is recovery UX for a started
+     * transaction and stays. A transaction whose manager leg already landed
      * only opens the dialog when the runtime step still owes something, so a
      * transaction that merely missed its journal clear never shows a dead
      * dialog.
+     *
+     * A fresh background probe never opens the dialog by itself (2027-01-02
+     * owner decision, paired offers went voluntary): the version-row badges
+     * fed by these very hints are the reminder surface, and the dialog opens
+     * from a manual [checkAndShowPaired] row tap instead.
      */
     suspend fun checkOnStartup() = mutex.withLock {
         val pending = pairedOtaJournal.read()
@@ -464,8 +486,11 @@ internal class VersionUpdateCoordinator(
             _pairedVisible.value = resumePendingRuntime()
             return@withLock
         }
-        val report = checkBothLocked()
-        preparePaired(report)
+        // Silent: refresh the row hints (an Available hint is what lights the
+        // row badge) without opening anything and without adopting the offer
+        // into the controller — a later manual check re-probes and adopts.
+        checkBothLocked()
+        _pairedMismatch.value = null
     }
 
     /**
@@ -744,11 +769,24 @@ internal class VersionUpdateCoordinator(
         }
     }
 
+    /**
+     * Pair-consistency check for the manager leg of a transaction: a build
+     * staged on the CI track travels manager+runtime version- and commit-
+     * locked, and installing across that lock would pair a new manager with a
+     * stale runtime. The gate is the CI track itself rather than
+     * [UpdateManifest.force] (2027-01-02, force retired from CI manifests):
+     * a staged CI manifest names its branch ([UpdateManifest.branch] is
+     * non-empty exactly for CI/testing stagings), while a release-track offer
+     * carries an empty branch and is never paired here. The reason surfaces
+     * as the dialog's warning (see [pairedMismatch]) and, on the legacy path,
+     * is what stops [installLocked] from sending the manager alone against an
+     * unusable runtime.
+     */
     private fun pairedRuntimeReason(
         manager: UpdateManifest,
         runtime: XmsfLatestCheck,
     ): String? {
-        if (!manager.force) return null
+        if (manager.branch.isBlank()) return null
         return when (runtime) {
             is XmsfLatestCheck.Available -> {
                 val latest = runtime.latest

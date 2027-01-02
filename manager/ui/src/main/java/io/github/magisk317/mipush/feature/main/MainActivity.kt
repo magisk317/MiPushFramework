@@ -127,7 +127,8 @@ open class MainActivity : AppCompatActivity() {
             var launchRouteHandled by rememberSaveable { mutableStateOf(false) }
             val updateController = koinInject<AppUpdateController>()
             val updateCoordinator = koinInject<VersionUpdateCoordinator>()
-            // 冷启动静默检测更新：后台不打扰用户，强制更新照常弹窗。
+            // 冷启动静默检测更新：后台不打扰用户，可更新只点亮版本行红点；
+            // 成对对话框改由手动检查或未完成的安装事务恢复打开（2027-01-02 去强制）。
             // 走 kit 的统一规则：CI 轨道必检，release 听开关，商店包根本不走这里。
             val pairedUpdates = !BuildConfig.HAS_BILLING && ManagerUpdateSources.isCiOrDebugBuild
             LaunchedEffect(Unit) {
