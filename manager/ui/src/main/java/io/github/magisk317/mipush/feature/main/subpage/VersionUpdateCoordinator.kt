@@ -392,16 +392,19 @@ internal class VersionUpdateCoordinator(
 
     private fun preparePaired(report: VersionCheckReport) {
         latestReport = report
+        if (!hasPairedUpdate(report)) {
+            _pairedVisible.value = false
+            _pairedMismatch.value = null
+            return
+        }
         // The dialog re-reads consistency on every open, keyed off the CI
         // track rather than force (2027-01-02): a voluntary offer that
         // disagrees with its runtime leg says so inside the dialog instead of
-        // hiding the fact or blocking the choice.
+        // hiding the fact or blocking the choice. The advisory is computed
+        // only alongside a dialog this call can show, so it never lingers
+        // from a probe that found nothing to offer.
         _pairedMismatch.value = (report.manager as? UpdateCheckResult.Available)
             ?.let { pairedRuntimeReason(it.manifest, report.runtime) }
-        if (!hasPairedUpdate(report)) {
-            _pairedVisible.value = false
-            return
-        }
         _managerInstallStarted.value = false
         _managerCompleted.value = report.manager !is UpdateCheckResult.Available
         _pairedStarted.value = false
