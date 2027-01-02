@@ -5,7 +5,9 @@
 # .magisk-version-code. Staging runs in android:build's blocking script, prefers
 # the export when available, and falls back to the toolkit helper reading the
 # workspace file. This test runs the stager without an inherited export and
-# asserts the manifest carries the allocated code from that file.
+# asserts the manifest carries the allocated code from that file. It also pins
+# the voluntary-update pair (2027-01-02 policy): every normally staged manager
+# manifest declares force=false and minSupportedVersionCode=0.
 set -euo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root_dir="$(cd "$script_dir/../../.." && pwd)"
@@ -70,8 +72,13 @@ grep -Fq '"versionCode": 1623' "$manifest" || {
   cat "$manifest" >&2
   exit 1
 }
-grep -Fq '"minSupportedVersionCode": 1623' "$manifest" || {
-  echo "FAIL: minSupportedVersionCode does not carry the allocated code:" >&2
+grep -Fq '"force": false' "$manifest" || {
+  echo "FAIL: the staged manifest must not force an update (voluntary policy):" >&2
+  cat "$manifest" >&2
+  exit 1
+}
+grep -Fq '"minSupportedVersionCode": 0' "$manifest" || {
+  echo "FAIL: minSupportedVersionCode must stay 0 (voluntary policy):" >&2
   cat "$manifest" >&2
   exit 1
 }

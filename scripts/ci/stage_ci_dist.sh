@@ -17,11 +17,15 @@
 # and verify the sha256 before anything installs, so a staged set must always
 # travel complete: APK + .sha256 + manifest.
 #
-# Version gates ride the allocated versionCode — the same number the APK itself
-# carries (the build template allocates it and exports MAGISK_VERSION_CODE) — so
-# old managers never pull a build they cannot run. It is deliberately NOT the
-# pipeline iid any more: the in-app updater judges a build by this manifest's
-# versionCode, and the iid is no longer that number.
+# The manifest's versionCode is the allocated number the APK itself carries (the
+# build template allocates it and exports MAGISK_VERSION_CODE). It is deliberately
+# NOT the pipeline iid any more: the in-app updater judges a build by this
+# manifest's versionCode, and the iid is no longer that number. The forced-update
+# pair follows the voluntary policy (2027-01-02): every normally staged manager
+# manifest declares force=false and minSupportedVersionCode=0, so CI builds are
+# always opt-in red dots; the runtime channel's minManagerVersionCode below is a
+# payload-compatibility gate, not a forced rollout, and stays on the allocated
+# manager code.
 #
 # The toolkit writes the allocated number to .magisk-version-code and exports
 # MAGISK_VERSION_CODE for the build script. Staging prefers that exported value
@@ -79,8 +83,8 @@ cat > "$mipush_dir/mipush-ci-manifest.json" <<EOF
   "versionName": "$mipush_version",
   "versionCode": $version_code,
   "sha256": "$mipush_sha",
-  "force": true,
-  "minSupportedVersionCode": $version_code,
+  "force": false,
+  "minSupportedVersionCode": 0,
   "branch": "$manager_branch",
   "commit": "$manager_commit"
 }
