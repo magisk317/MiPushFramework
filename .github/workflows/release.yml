@@ -13,8 +13,9 @@
 # docs/hosting-cutover.md, "GitHub fallback release chain".
 #
 # This file replaces the in-repo chain that duplicated those ~560 lines here.
-# `name: Release` is kept: notification.yml still keys off a completed run of
-# the workflow called "Release".
+# `name: Release` is kept for continuity: notification.yml, the one consumer
+# of completed-run events from this workflow, was retired here on 2027-01-02
+# (disabled since the 2026-10-25 manual-only policy, last run 2026-06-27).
 #
 # Deploying this file does not enable publishing. GitHub publishes only while the
 # repository variable RELEASE_OWNER is exactly `github`:
@@ -52,7 +53,8 @@
 #     holds, and the GitLab Release is cut from the same tag by the same scripts
 #     once the fleet returns.
 #   * Telegram. The release card is reviewed by a human before it goes out
-#     (notification.yml stays workflow_dispatch only), so nothing here sends it.
+#     the notification workflow was retired here 2027-01-02), so nothing here
+#     sends it.
 #   * sync:github. The mirror is exactly what is down; the operator pushes the
 #     tag by hand in step 2 above.
 #   * scripts/release/publish_mipush_release.sh validate-assets, the full
