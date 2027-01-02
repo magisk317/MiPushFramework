@@ -88,6 +88,12 @@ variables:
   # platforms;android-DEV target ("Failed to find target with hash string").
   # Rule: only zero-Android-toolchain jobs may read the *_RUNNER_TAG SaaS knobs.
   MIPUSH_MECH_RUNNER_TAG: "saas-linux-small-amd64"
+  # Telegram egress from the GitLab SaaS pool is blackholed (api.telegram.org
+  # connect timeouts on the 01-02 beta pipelines), so the CI card job reads its
+  # own tag pinned to the Oracle arm64 host instead of the shared SaaS MECH
+  # knob. sync:* jobs stay on MECH: their GitHub egress from SaaS works and the
+  # self-hosted pool is the current queue-latency source.
+  MIPUSH_TELEGRAM_RUNNER_TAG: "magisk-arm64-linux"
   MIPUSH_CHECK_RUNNER_TAG: "ci-android"
   # Zygisk ARM builds cross-compile against the pinned NDK and must stay on the
   # ARM host. `ci-android` is shared with the amd64 ct101 runner, so using it
@@ -421,7 +427,7 @@ telegram:ci:
   stage: release
   allow_failure: true
   tags:
-    - $MIPUSH_MECH_RUNNER_TAG
+    - $MIPUSH_TELEGRAM_RUNNER_TAG
   variables:
     MAGISK_TELEGRAM_PROJECT_TAG: "📌 #MiPushFramework"
     MAGISK_TELEGRAM_PROJECT_NAME: "MiPushFramework"
