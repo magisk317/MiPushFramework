@@ -487,6 +487,9 @@ jobs:
           bash "$MAGISK_CI_TOOLKIT_DIR/ci/tests/test_telegram_ota_marker.sh"
           bash scripts/ci/tests/test_gitlab_ci_config.sh
           bash scripts/ci/tests/test_quality_stage_order.sh
+          # Pins scripts/config/android-test-tasks.json against the shard runner;
+          # re-homed here from the retired legacy ci.yml (January 2027).
+          bash scripts/ci/tests/test_android_test_tasks_config.sh
           selected_file="$(mktemp)"
           trap 'rm -f "$selected_file"' EXIT
           printf '%s\n' "$MAGISK_ANDROID_TEST_SHARDS" > "$selected_file"

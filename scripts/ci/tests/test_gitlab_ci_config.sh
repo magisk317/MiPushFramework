@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Static regression checks for GitLab CI behavior that shell tests cannot see.
-# Pins blocking artifact staging and the combined optional
-# Detekt/God File Limits job.
+# Pins blocking artifact staging and the optional Zygisk leg. The combined
+# optional Detekt job retired to the GitHub mirror (.github/workflows/
+# detekt.yml) in January 2027; its pin did not die with the job, it moved
+# below and is enforced from the mirror workflow instead.
 set -euo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root_dir="$(cd "$script_dir/../../.." && pwd)"
@@ -83,17 +85,32 @@ if any("stage_ci_dist.sh" in line and not line.lstrip().startswith("#")
        for line in after_script):
     fail("stage_ci_dist.sh must not run from after_script")
 
-# Keep the combined optional Detekt job, as approved.
-detekt = get_job("android:detekt")
-if not any(re.fullmatch(r"  allow_failure:\s*true\s*(?:#.*)?", line)
-           for line in detekt):
-    fail("android:detekt must keep allow_failure: true")
-detekt_variables = get_field(detekt, "variables")
-if not any(line.strip() == "MAGISK_ANDROID_DETEKT_TASKS: >-" for line in detekt_variables):
-    fail("android:detekt must retain its combined MAGISK_ANDROID_DETEKT_TASKS list")
+# The combined optional Detekt job retired to the GitHub mirror. The same
+# invariants must survive there: a non-blocking Detekt step (in GitHub,
+# continue-on-error answers GitLab's allow_failure) still running the
+# combined detekt + qualityGateDetekt task list.
+detekt_workflow = path.parent / ".github" / "workflows" / "detekt.yml"
+if not detekt_workflow.is_file():
+    fail("the Detekt mirror workflow .github/workflows/detekt.yml is missing")
+detekt_lines = detekt_workflow.read_text(encoding="utf-8").splitlines()
+run_index = next((i for i, line in enumerate(detekt_lines)
+                  if line.strip() == "- name: Run Detekt"), None)
+if run_index is None:
+    fail("the Detekt mirror workflow no longer has a 'Run Detekt' step")
+step_end = next((i for i in range(run_index + 1, len(detekt_lines))
+                 if re.match(r"\s*- name:", detekt_lines[i])), len(detekt_lines))
+step = detekt_lines[run_index + 1:step_end]
+if not any(re.fullmatch(r"\s*continue-on-error:\s*true\s*(?:#.*)?", line)
+           for line in step):
+    fail("the Detekt mirror step must stay non-blocking (continue-on-error: true), "
+         "the way android:detekt kept allow_failure: true")
+arguments = next((line for line in step if re.match(r"\s*arguments:", line)), None)
+if arguments is None:
+    fail("the Detekt mirror 'Run Detekt' step lost its Gradle arguments line")
 for task in ("detekt", "qualityGateDetekt"):
-    if not any(line.strip() == task for line in detekt_variables):
-        fail(f"android:detekt task list must include {task}")
+    if not re.search(rf"(?:\s){task}(?:\s|$)", f" {arguments.strip()}"):
+        fail(f"the Detekt mirror arguments must keep the combined task {task}")
 
-print("OK: Android staging is blocking; beta Zygisk is optional; Detekt contracts are retained")
+print("OK: Android staging is blocking; beta Zygisk is optional; "
+      "the Detekt contracts survive in the GitHub mirror workflow")
 PY

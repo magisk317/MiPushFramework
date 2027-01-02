@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Keeps scripts/config/android-test-tasks.json honest against two things it cannot see:
-# the shard names run_test_shards.sh actually implements, and the unit of work GitLab's
-# android:test:pure-modules runs. Both drifted silently before; this is the same
-# pin-with-a-test move as test_stage_ci_dist.sh made for the allocated versionCode.
+# the shard names run_test_shards.sh actually implements, and the unit of work the
+# android-pure-modules job runs (since January 2027 that job lives in the GitHub
+# mirror .github/workflows/android-tests.yml; this test ran there ever since too).
+# Both drifted silently before; this is the same pin-with-a-test move as
+# test_stage_ci_dist.sh made for the allocated versionCode.
 set -euo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root_dir="$(cd "$script_dir/../../.." && pwd)"
@@ -28,14 +30,15 @@ if data.get("unknown") != "full":
     raise SystemExit('unknown must be "full", so an unmapped path escalates instead of silently skipping tests')
 if data["full_tasks"] != ["android-pure-modules"]:
     raise SystemExit(
-        "full_tasks must be exactly the shard GitLab's android:test:pure-modules runs, got %r"
+        "full_tasks must be exactly the shard the android-pure-modules job runs, got %r"
         % (data["full_tasks"],))
 if data["full_paths"] != [
     "build.gradle*", "settings.gradle*", "gradle.properties", "gradle/*",
     "build-logic/*", ".gitmodules", "scripts/*", ".magisk-ci-toolkit/*",
 ]:
     raise SystemExit("full_paths changed; a build-definition edit must still select everything, "
-                     "so check GitLab before editing this list")
+                     "so check the CI consumers (android-tests.yml, verify_test_task_mapping.py) "
+                     "before editing this list")
 
 names = set(data["full_tasks"])
 for rule in data["rules"]:
@@ -107,7 +110,7 @@ if [[ -f "$selector" ]]; then
     fi
   done
   # Documentation and workflow edits must select nothing at all.
-  printf 'impact\ndocs/a.md\n.github/workflows/ci.yml\n' > "$tmp_dir/paths.txt"
+  printf 'impact\ndocs/a.md\n.github/workflows/android-tests.yml\n' > "$tmp_dir/paths.txt"
   selected="$(
     env -u CI_COMMIT_TAG -u CI_COMMIT_BRANCH -u GITHUB_REF_TYPE -u GITHUB_REF_NAME \
       python3 "$selector" --root "$root_dir" --toolkit "$toolkit" \
